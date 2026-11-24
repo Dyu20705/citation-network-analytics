@@ -1,0 +1,33 @@
+# Dataset
+data/raw/
+data/interim/
+data/processed/
+data/external/
+
+# Generated outputs
+results/generated/
+outputs/
+logs/
+
+# Java / Maven
+target/
+*.class
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.log
+*.tmp
