@@ -1,0 +1,5 @@
+﻿relative_path,size_bytes,format,sha256,physical_lines,encoding,newline
+dblp-ref/dblp-ref-0.json,1293823315,JSON,e2976cf353ce092c57124a65f9c36a8255f6878c5e682dd294364b238431f615,1000000,"UTF-8 (no BOM, sample)",LF
+dblp-ref/dblp-ref-1.json,1524492609,JSON,71ef6ec038804fb912baf3abc5af78595f697efe1531fd5d7a1009f5c9cabfb1,1000000,"UTF-8 (no BOM, sample)",LF
+dblp-ref/dblp-ref-2.json,1467129164,JSON,318a0236b63adb5049164c69bc12aabf9f1976125990127d0d1b848218a4ae9f,1000000,"UTF-8 (no BOM, sample)",LF
+dblp-ref/dblp-ref-3.json,95898307,JSON,d8b018cfdf1ef2902ab6a74a6fa30afa255711637971748d4a666162c5902c4f,79007,"UTF-8 (no BOM, sample)",LF
