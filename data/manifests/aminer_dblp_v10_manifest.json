@@ -1,0 +1,19 @@
+﻿{
+    "dataset_name":  "DBLP-Citation-network",
+    "version":  "V10",
+    "release_date":  "2017-10-27",
+    "source_page_url":  "https://www.aminer.cn/aboutus/en-US/articles/655db2202ab17a072284bc0c",
+    "download_url":  "https://lfs.aminer.cn/lab-datasets/citation/dblp.v10.zip",
+    "downloaded_at":  "2026-11-26T15:53:28+07:00",
+    "downloaded_by":  "curl",
+    "filename":  "dblp.v10.zip",
+    "archive_format":  "ZIP",
+    "archive_size_bytes":  1848832450,
+    "archive_size_GB":  1.849,
+    "archive_size_GiB":  1.722,
+    "extracted_size_bytes":  null,
+    "extracted_size_GB":  null,
+    "extraction_status":  "Not recorded",
+    "sha256":  "dde23905afdb1c5432a10d73601bfc0645e4a8950fe231b2b70bff280fad7efd",
+    "usage_note":  "Research purpose only. Check AMiner terms before redistribution."
+}
