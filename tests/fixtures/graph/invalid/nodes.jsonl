@@ -1,0 +1,2 @@
+{"paper_id": "A", "title": "Paper A", "authors": ["Author A"], "venue": "Test", "year": 2020, "n_citation_source": 2, "abstract": "Test", "metadata_quality_flags": [], "extra_fields_json": null}
+{"paper_id": "B", "title": "Paper B", "authors": ["Author B"], "venue": "Test", "year": 2021, "n_citation_source": 1, "abstract": "Test", "metadata_quality_flags": [], "extra_fields_json": null}

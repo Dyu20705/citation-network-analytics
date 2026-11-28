@@ -1,72 +1,87 @@
-# Second Full Processing Run Readiness Checklist
+# Second Processing Run and Graph Handoff Readiness
 
-**Status:** `CONTRACT APPROVED — READY FOR SECOND-RUN IMPLEMENTATION`  
-**Authoritative Contract:** [data-contract-v1.md](file:///d:/Src/citation-network-analytics/docs/data/data-contract-v1.md) (`v1.0.0`)  
+**Status:** `CONTRACT APPROVED — SECOND-RUN IMPLEMENTATION READY; OFFICIAL GRAPH HANDOFF BLOCKED PENDING RECONCILIATION`
+**Authoritative Contract:** [data-contract-v1.md](../../docs/data/data-contract-v1.md) (`v1.0.0`)
 **Approval Record:** Project Lead (`Dyu20705`) — `2026-11-28` (`Asia/Ho_Chi_Minh`)
 
 > [!IMPORTANT]
-> The second full processing run has **NOT** been executed yet, and second-run canonical output has **NOT** been generated. Contract approval unblocks implementation and testing, not downstream graph execution.
+> The second full processing run has not been executed and its canonical output has not been generated. Contract approval unblocks implementation and testing, but does not confirm a DE-07 handoff or authorize an official graph run.
 
----
+## 1. Confirmed contract decisions
 
-## 1. First-Run Outputs Remain Exploratory & Non-Canonical
+- Data contract version: `1.0.0`.
+- Citation direction: `paper_id -> reference_id`, mapped to `citing_paper_id -> cited_paper_id`; manifest status must be `RESOLVED`.
+- `authors` may be null; otherwise it is an array of strings.
+- Every node has the `extra_fields_json` key; its value may be null.
+- Canonical unresolved-target filename: `reference_targets_unresolved.jsonl`; it is audit-only and never creates graph nodes or internal edges.
+- JSONL is UTF-8, has no BOM, and uses LF line endings only.
+- Duplicate directed edges, self-loops, dangling endpoints, malformed records, and count/checksum mismatches fail or block graph validation; they are not silently removed.
+- Graph statistics exclude degree, PageRank, and HITS. For a successfully validated graph with fewer than two nodes, density is `0.0`; when validation fails, density is `null`.
+- Staging, successful runs, and failed-run diagnostics remain separate. Successful runs use unique IDs and are immutable.
 
-The first full run at `data/processed/aminer_dblp_v10/v1/` was an exploratory/diagnostic run (`data_contract_version: null`, `reference_direction_status: "UNRESOLVED"`):
+## 2. Existing `v1/` status must be reconciled
 
-- `data/processed/aminer_dblp_v10/v1/manifest.json` (`data_contract_version: null`, `UNRESOLVED`)
-- `data/processed/aminer_dblp_v10/v1/reference_pairs_internal_unoriented.jsonl` (unoriented intermediate pairs only)
-- `data/processed/aminer_dblp_v10/v1/papers_clean.jsonl` (generated under pre-contract draft rules)
+Earlier readiness records describe `data/processed/aminer_dblp_v10/v1/` as exploratory, with `data_contract_version: null` and unresolved direction. The current manifest is reported to say contract `1.0.0`, `RESOLVED`, and `SUCCESS`. These records conflict; manifest fields alone do not establish canonical status.
 
-**Rules:**
-- First-run `v1/` **MUST NOT** be treated as canonical `v1.0.0` output.
-- First-run `v1/` **MUST NOT** be deleted or overwritten; the second full run **MUST** write to a new versioned output directory (e.g., `data/processed/aminer_dblp_v10/v2/` or `processed-v1/`).
+Project Lead and DE-07 must reconcile the provenance and status of `v1/` and identify which handoff, if any, is eligible for official use. Until then, do not treat `v1/` as canonical, overwrite it, or use it for an official graph run. Do not edit the source data or manifest as a substitute for reconciliation.
 
----
+## 3. Completed approval gates (DE-04)
 
-## 2. Completed Approval Gates (DE-04)
+- [x] Approve citation direction as `citing_paper_id -> cited_paper_id` (`reference_direction_status: RESOLVED`), supported by the reference-direction evidence (99.30% `paper_year >= ref_year`; 463,764 papers have `n_citation = 0` with non-empty `references`). Approved by the Project Lead on `2026-11-28`.
+- [x] Approve the `PaperRecord` schema, including nullable `authors`, required `extra_fields_json`, audit-only `reference_targets_unresolved.jsonl`, abstract alias handling, validation/quarantine policies, and UTF-8 LF JSONL serialization.
+- [x] Freeze Data Contract v1.0.0 in [data-contract-v1.md](../../docs/data/data-contract-v1.md) and update [contract_decision_matrix.md](contract_decision_matrix.md).
 
-- [x] **Approve Citation Direction (DE-04):** `paper_id -> reference_id` mapped to `citing_paper_id -> cited_paper_id` (`reference_direction_status: "RESOLVED"`), supported by [reference_direction_evidence.json](file:///d:/Src/citation-network-analytics/data/processed/aminer_dblp_v10/v1/reports/reference_direction_evidence.json) (99.30% `paper_year >= ref_year`, 463,764 `n_citation = 0` with non-empty `references`) — *Approved by Project Lead (`Dyu20705`) on `2026-11-28`*.
-- [x] **Approve `PaperRecord` Schema (`data-contract-v1.md`):**
-  - [x] `authors: array<string> | null` (missing remains `null`, accommodating the 4 `MISSING_AUTHORS` records).
-  - [x] `extra_fields_json: string | null` (deterministically serialized with sorted keys on every canonical `PaperRecord`).
-  - [x] `reference_targets_unresolved.jsonl` (`{"paper_id": "string", "reference_id": "string"}`, audit-only).
-  - [x] Abstract alias resolution (`abstract` vs `abtract`), year/citation validation, duplicate handling, quarantine provenance, UTF-8 LF JSONL serialization, and `data_contract_version = 1.0.0`.
-- [x] **Freeze Data Contract v1.0.0** in [data-contract-v1.md](file:///d:/Src/citation-network-analytics/docs/data/data-contract-v1.md) and update [contract_decision_matrix.md](file:///d:/Src/citation-network-analytics/reports/data/contract_decision_matrix.md).
+## 4. Pending implementation gates
 
----
-
-## 3. Pending Implementation Gates (Required Before Second Run)
-
-- [ ] Update `scripts/aminer_v10/normalizer.py` to emit `extra_fields_json: string | null` consistently on every `papers_clean.jsonl` record (and flag empty string elements inside `authors` if any).
-- [ ] Update `scripts/aminer_v10/pipeline.py` to aggregate `metadata_quality_flags` counts (including `ABSTRACT_FROM_ABTRACT_TYPO`, `BOTH_ABSTRACT_AND_ABTRACT_PRESENT`, `ABSTRACT_ABTRACT_CONFLICT`, `OUT_OF_RANGE_YEAR`, `NEGATIVE_N_CITATION`) and `year` / `n_citation` min/max/zero stats into `reports/data_quality/quality_summary.json`.
-- [ ] Update `scripts/aminer_v10/pipeline.py` to emit `reference_targets_unresolved.jsonl` (replacing `citation_edges_external.jsonl`) and place/reference `reference_direction_evidence.json` consistently with the handoff layout (`README_HANDOFF.md` + `manifest.json`).
+- [ ] Update `scripts/aminer_v10/normalizer.py` to emit `extra_fields_json: string | null` consistently on every `papers_clean.jsonl` record and flag empty string elements inside `authors`, if any.
+- [ ] Update `scripts/aminer_v10/pipeline.py` to aggregate `metadata_quality_flags` counts and `year` / `n_citation` min, max, and zero statistics in `reports/data_quality/quality_summary.json`.
+- [ ] Update the producer to emit `reference_targets_unresolved.jsonl` and place/reference `reference_direction_evidence.json` consistently in the handoff layout.
 - [ ] Add file logging (`logs/processing.log`) alongside console logging.
-- [ ] Update unit tests in `tests/test_prepare_graph_data.py` to assert the approved `1.0.0` schema (`extra_fields_json`, `reference_targets_unresolved.jsonl`, summary aggregates).
+- [ ] Update and pass `tests/test_prepare_graph_data.py` for the approved v1.0.0 schema, canonical unresolved filename, and summary aggregates.
 
----
+## 5. Handoff prerequisites for an official graph run
 
-## 4. Pending Execution Gates & Expected Second-Run Output Contract
+- [ ] DE-07 supplies a handoff manifest whose `output_files` entries and published handoff location resolve the node, internal-edge, and unresolved-target files. The unresolved-target entry must use exactly `reference_targets_unresolved.jsonl`; legacy filenames are not aliases.
+- [ ] Verify `papers_clean.jsonl` has all required node keys, including `extra_fields_json`, and that field types/nullability match v1.0.0. Null `authors` values are valid.
+- [ ] Verify internal edge records have `citing_paper_id` and `cited_paper_id` and follow the approved direction.
+- [ ] Verify all declared JSONL files are UTF-8, BOM-free, and LF-only; compare byte sizes, SHA-256 values, and record counts with the manifest.
+- [ ] Verify DE-07 quality and reconciliation evidence and resolve any mismatch before graph preflight.
+- [ ] Agree on a new output location for an eligible run. Do not overwrite or reclassify the existing `v1/` directory.
+- [ ] Run only after all inputs pass preflight. Any duplicate directed edges, self-loops, dangling endpoints, malformed records, missing keys, or count/checksum mismatch must block or fail the run.
 
-Before starting the second full run:
+## 6. Pending second-run execution gates
+
+Before starting the second full processing run:
+
 - [ ] All unit tests pass (`pytest -v tests/test_prepare_graph_data.py`).
-- [ ] Target output directory is a clean, new versioned directory (`data/processed/aminer_dblp_v10/v2/` or `processed-v1/`).
-- [ ] CLI invoked with `--contract-direction paper_to_ref --data-contract-version 1.0.0`.
-- [ ] Second full processing run executed and verified (not yet run).
-- [ ] Final `manifest.json` verified to declare `"data_contract_version": "1.0.0"`, `"reference_direction_status": "RESOLVED"`, and `"reference_direction_convention": "citing_paper_id -> cited_paper_id"`.
+- [ ] Target output is a clean, new versioned directory, such as `data/processed/aminer_dblp_v10/v2/`.
+- [ ] Invoke the CLI with `--contract-direction paper_to_ref --data-contract-version 1.0.0`.
+- [ ] Execute and verify the second full processing run.
+- [ ] Verify the final manifest declares `data_contract_version: 1.0.0`, `reference_direction_status: RESOLVED`, and `reference_direction_convention: citing_paper_id -> cited_paper_id`.
 
-Expected second-run canonical output layout (to be generated):
+Expected output layout:
+
 ```text
 <new-versioned-output-dir>/
-├── papers_clean.jsonl                       # Canonical PaperRecord rows (with extra_fields_json)
-├── citation_edges_internal.jsonl            # {"citing_paper_id", "cited_paper_id"} rows
-├── reference_targets_unresolved.jsonl       # {"paper_id", "reference_id"} audit-only rows
+├── papers_clean.jsonl
+├── citation_edges_internal.jsonl
+├── reference_targets_unresolved.jsonl
 ├── quarantine/
 │   ├── records.jsonl
 │   └── reference_entries.jsonl
 ├── reports/
-│   ├── data_quality/
-│   │   └── quality_summary.json             # includes flag aggregates & year/n_citation stats
+│   ├── data_quality/quality_summary.json
 │   └── reference_direction_evidence.json
-├── manifest.json                            # data_contract_version="1.0.0", status="RESOLVED"
-└── README_HANDOFF.md                        # for Google Drive handoff to CG-01
+├── manifest.json
+└── README_HANDOFF.md
 ```
+
+## 7. Legacy producer filenames and scope
+
+The current processor emits `reference_pairs_external_unresolved.jsonl` and, when directed output is enabled, `citation_edges_external.jsonl`. These are legacy names and do not satisfy the canonical unresolved-target filename requirement without an approved migration rule. DE-07 must align the producer and handoff; do not rename a file, fabricate an empty file, or alter a manifest merely to pass graph preflight.
+
+Graph construction consumes canonical nodes and internal directed edges only. The unresolved-target dataset is verified and recorded for audit, but excluded from the graph. This workstream does not compute degree, degree distributions, PageRank, or HITS.
+
+## 8. Run manifests and diagnostics
+
+A `graph_manifest.json` in a successful `runs/` directory describes a graph that passed validation and was published. For `BLOCKED` or `FAILED` attempts, the pipeline may retain a diagnostic `graph_manifest.json` with the run under `failed/`; that diagnostic does not establish that a valid graph was published. Staging, successful runs, and failed-run diagnostics remain separate, and successful runs are not overwritten.

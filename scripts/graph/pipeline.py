@@ -1,0 +1,711 @@
+"""Spark pipeline for validating and publishing directed citation graphs."""
+
+import argparse
+import json
+import sys
+from datetime import datetime, timezone
+
+from pyspark.sql import SparkSession
+
+from scripts.graph.run_manager import (
+    BLOCKED,
+    FAILED,
+    PASS_WITH_WARNINGS,
+    SUCCESS,
+    HadoopFileSystem,
+    LocalFileSystem,
+    RunConflictError,
+    RunManager,
+    RunManagerError,
+    SourceManifestResult,
+    filesystem_for_path as _file_system_for,
+    build_graph_manifest,
+    get_execution_environment,
+    get_git_revision,
+    new_run_id,
+    preflight_source_manifest,
+    paths_overlap,
+    serialize_graph_manifest,
+    utc_timestamp,
+    validate_run_id,
+)
+from scripts.graph.schemas import (
+    DATA_CONTRACT_VERSION,
+    EDGE_SCHEMA,
+    GRAPH_CONTRACT_VERSION,
+    NODE_SCHEMA,
+)
+from scripts.graph.stats import build_graph_stats
+from scripts.graph.validation import validate_graph
+
+DEFAULT_GRAPH_ROOT = "/project/citation-network/v10/graph/v1"
+EXIT_SUCCESS = 0
+EXIT_FAILED = 2
+EXIT_BLOCKED = 3
+EXIT_ERROR = 1
+REQUIRED_RUNTIME_FIELDS = (
+    "spark_version",
+    "hadoop_version",
+    "python_version",
+    "application_id",
+)
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Validate and publish a directed citation graph run."
+    )
+    parser.add_argument(
+        "--nodes",
+        default=None,
+        help="Optional node path; must match the source manifest.",
+    )
+    parser.add_argument(
+        "--edges",
+        default=None,
+        help="Optional internal-edge path; must match the source manifest.",
+    )
+    parser.add_argument(
+        "--unresolved-references",
+        default=None,
+        help=(
+            "Optional unresolved-reference path; must match the source "
+            "manifest's reference_targets_unresolved.jsonl entry."
+        ),
+    )
+    parser.add_argument(
+        "--source-manifest",
+        default=None,
+        help="Path to the upstream DE-07 manifest; required to publish.",
+    )
+    parser.add_argument(
+        "--output-root",
+        "--base-dir",
+        dest="output_root",
+        default=DEFAULT_GRAPH_ROOT,
+        help="Graph root containing _staging/, runs/, and failed/.",
+    )
+    parser.add_argument(
+        "--run-id",
+        default=None,
+        help=(
+            "Optional run ID in YYYYMMDDTHHMMSSZ-<full_git_sha>-<uuid4> "
+            "format; defaults to a new ID."
+        ),
+    )
+    parser.add_argument(
+        "--data-contract-version",
+        default=None,
+        help=(
+            "Optional required source version. Must match both the supported "
+            "version and the source manifest."
+        ),
+    )
+    return parser.parse_args(argv)
+
+
+def _status_manifest(
+    *,
+    manager,
+    run,
+    preflight,
+    runtime,
+    nodes_input_path,
+    edges_input_path,
+    unresolved_references_input_path,
+    counts,
+    validation_status,
+):
+    filesystem = manager.filesystem
+    publishable = validation_status in {SUCCESS, PASS_WITH_WARNINGS}
+    return build_graph_manifest(
+        graph_contract_version=GRAPH_CONTRACT_VERSION,
+        data_contract_version=preflight.data_contract_version,
+        run_id=run.run_id,
+        created_at=run.created_at,
+        code_revision=run.code_revision,
+        reference_direction_status=preflight.reference_direction_status,
+        reference_direction_convention=(
+            preflight.reference_direction_convention
+        ),
+        source_manifest_path=preflight.path,
+        source_manifest_sha256=preflight.sha256,
+        nodes_input_path=nodes_input_path,
+        edges_input_path=edges_input_path,
+        unresolved_references_input_path=unresolved_references_input_path,
+        nodes_output_path=(
+            filesystem.join(run.published_path, "nodes")
+            if publishable
+            else None
+        ),
+        edges_output_path=(
+            filesystem.join(
+                run.published_path,
+                "edges",
+                "internal",
+            )
+            if publishable
+            else None
+        ),
+        execution_environment=runtime,
+        counts=counts,
+        validation_status=validation_status,
+    )
+
+
+def _empty_graph_validation_report(run, status, reason):
+    return {
+        "report_type": "graph_validation",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "run_id": run.run_id,
+        "validation_status": status,
+        "reason": reason,
+        "node_count": None,
+        "candidate_edge_count": None,
+        "valid_edge_count": None,
+        "checks": None,
+    }
+
+
+def _empty_stats_report(status, reason):
+    return {
+        "report_type": "graph_stats",
+        "contract_version": GRAPH_CONTRACT_VERSION,
+        "validation_status": status,
+        "node_count": None,
+        "candidate_edge_count": None,
+        "valid_edge_count": None,
+        "density": None,
+        "density_definition": (
+            "|E| / (|V| * (|V| - 1)); "
+            "directed simple graph without self-loops"
+        ),
+        "validation_counts": None,
+        "reason": reason,
+    }
+
+
+def _write_graph_data(dataframe, output_path):
+    """Write schema-preserving JSONL without collecting graph rows."""
+    (
+        dataframe.write
+        .mode("errorifexists")
+        .option("ignoreNullFields", "false")
+        .json(output_path)
+    )
+
+
+def _write_blocked_run(
+    manager,
+    run,
+    preflight,
+    runtime,
+    input_report,
+    reason,
+    nodes_input_path,
+    edges_input_path,
+    unresolved_references_input_path,
+):
+    graph_report = _empty_graph_validation_report(run, BLOCKED, reason)
+    stats = _empty_stats_report(BLOCKED, reason)
+    graph_manifest = _status_manifest(
+        manager=manager,
+        run=run,
+        preflight=preflight,
+        runtime=runtime,
+        nodes_input_path=nodes_input_path,
+        edges_input_path=edges_input_path,
+        unresolved_references_input_path=unresolved_references_input_path,
+        counts={
+            "node_count": None,
+            "candidate_edge_count": None,
+            "valid_edge_count": None,
+            "published_edge_count": None,
+        },
+        validation_status=BLOCKED,
+    )
+    manager.write_json(run, "reports/input_validation.json", input_report)
+    manager.write_json(run, "reports/graph_validation.json", graph_report)
+    manager.write_json(run, "reports/graph_stats.json", stats)
+    manager.write_bytes(
+        run,
+        "manifest/graph_manifest.json",
+        serialize_graph_manifest(graph_manifest),
+    )
+    manager.fail(
+        run,
+        BLOCKED,
+        reason,
+        {
+            "input_validation": input_report,
+            "graph_validation": graph_report,
+        },
+    )
+
+
+def _write_exception_diagnostics(
+    manager,
+    run,
+    exception,
+    preflight,
+    runtime,
+    nodes_input_path,
+    edges_input_path,
+    unresolved_references_input_path,
+    validation,
+):
+    """Fill missing diagnostic reports before retaining an exceptional run."""
+    filesystem = manager.filesystem
+    failure_reason = f"{type(exception).__name__}: {exception}"
+    report_specs = (
+        ("reports/input_validation.json", {
+            **preflight.as_report(),
+            "status": FAILED,
+            "failure_reason": failure_reason,
+        }),
+        (
+            "reports/graph_validation.json",
+            _empty_graph_validation_report(run, FAILED, failure_reason),
+        ),
+        ("reports/graph_stats.json", _empty_stats_report(FAILED, failure_reason)),
+    )
+    diagnostic_errors = []
+    for relative_path, report in report_specs:
+        destination = filesystem.join(run.staging_path, relative_path)
+        if not filesystem.exists(destination):
+            try:
+                manager.write_json(run, relative_path, report)
+            except Exception as diagnostic_exception:
+                diagnostic_errors.append(str(diagnostic_exception))
+
+    manifest_path = filesystem.join(
+        run.staging_path,
+        "manifest",
+        "graph_manifest.json",
+    )
+    if not filesystem.exists(manifest_path):
+        counts = {
+            "node_count": None,
+            "candidate_edge_count": None,
+            "valid_edge_count": None,
+            "published_edge_count": None,
+        }
+        if validation is not None:
+            counts.update(
+                {
+                    "node_count": validation.get("node_count"),
+                    "candidate_edge_count": validation.get(
+                        "candidate_edge_count"
+                    ),
+                    "valid_edge_count": validation.get("valid_edge_count"),
+                }
+            )
+        try:
+            manifest = _status_manifest(
+                manager=manager,
+                run=run,
+                preflight=preflight,
+                runtime=runtime,
+                nodes_input_path=nodes_input_path,
+                edges_input_path=edges_input_path,
+                unresolved_references_input_path=(
+                    unresolved_references_input_path
+                ),
+                counts=counts,
+                validation_status=FAILED,
+            )
+            manager.write_bytes(
+                run,
+                "manifest/graph_manifest.json",
+                serialize_graph_manifest(manifest),
+            )
+        except Exception as diagnostic_exception:
+            diagnostic_errors.append(str(diagnostic_exception))
+
+    manager.fail(
+        run,
+        FAILED,
+        failure_reason,
+        {
+            "exception_type": type(exception).__name__,
+            "diagnostic_errors": diagnostic_errors,
+        },
+    )
+
+
+def run_pipeline(args, spark=None):
+    code_revision = get_git_revision()
+    try:
+        if not isinstance(code_revision, str):
+            raise RunManagerError(
+                "Cannot start graph run: current Git commit SHA is unavailable."
+            )
+        run_id = getattr(args, "run_id", None) or new_run_id(code_revision)
+        validate_run_id(run_id, code_revision)
+    except RunManagerError as exc:
+        print(
+            json.dumps(
+                {
+                    "status": BLOCKED,
+                    "reason": str(exc),
+                },
+                indent=2,
+            )
+        )
+        return EXIT_BLOCKED
+    created_at = utc_timestamp()
+
+    owns_spark = spark is None
+    if spark is None:
+        spark = (
+            SparkSession.builder
+            .appName("DirectedCitationGraphValidation")
+            .getOrCreate()
+        )
+    spark.sparkContext.setLogLevel("WARN")
+
+    run = None
+    manager = None
+    preflight = SourceManifestResult(status=BLOCKED)
+    runtime = get_execution_environment(spark)
+    validation = None
+    nodes_input_path = getattr(args, "nodes", None)
+    edges_input_path = getattr(args, "edges", None)
+    unresolved_references_input_path = getattr(
+        args,
+        "unresolved_references",
+        None,
+    )
+    try:
+        output_root = getattr(
+            args,
+            "output_root",
+            getattr(args, "base_dir", DEFAULT_GRAPH_ROOT),
+        )
+        output_filesystem = _file_system_for(output_root, spark)
+        run_root = (
+            output_filesystem.to_uri(output_root)
+            if isinstance(output_filesystem, LocalFileSystem)
+            else output_root
+        )
+        manager = RunManager(
+            run_root,
+            output_filesystem,
+        )
+        try:
+            run = manager.allocate_run(
+                run_id,
+                code_revision=code_revision,
+                created_at=created_at,
+            )
+        except RunConflictError as exc:
+            print(
+                json.dumps(
+                    {
+                        "run_id": run_id,
+                        "status": BLOCKED,
+                        "reason": str(exc),
+                    },
+                    indent=2,
+                )
+            )
+            return EXIT_BLOCKED
+
+        source_manifest_path = getattr(args, "source_manifest", None)
+        input_location = (
+            source_manifest_path
+            or nodes_input_path
+            or edges_input_path
+            or output_root
+        )
+        input_filesystem = _file_system_for(input_location, spark)
+        if source_manifest_path:
+            input_root = input_filesystem.parent(source_manifest_path)
+            if paths_overlap(
+                run_root,
+                input_root,
+                output_filesystem,
+                input_filesystem,
+            ):
+                print(
+                    json.dumps(
+                        {
+                            "run_id": run.run_id,
+                            "status": BLOCKED,
+                            "reason": (
+                                "Graph output root overlaps the "
+                                "manifest-declared input root."
+                            ),
+                            "output_root": run_root,
+                            "input_root": input_root,
+                        },
+                        indent=2,
+                    )
+                )
+                return EXIT_BLOCKED
+        try:
+            preflight = preflight_source_manifest(
+                input_filesystem,
+                source_manifest_path,
+                nodes_input_path,
+                edges_input_path,
+                {DATA_CONTRACT_VERSION},
+                getattr(args, "data_contract_version", None),
+                unresolved_references_input_path,
+            )
+        except Exception as exc:
+            preflight = SourceManifestResult(
+                status=BLOCKED,
+                path=source_manifest_path,
+                reasons=[f"Source manifest preflight failed: {exc}"],
+            )
+
+        missing_runtime = [
+            field
+            for field in REQUIRED_RUNTIME_FIELDS
+            if not isinstance(runtime.get(field), str) or not runtime[field]
+        ]
+        if missing_runtime:
+            preflight.status = BLOCKED
+            preflight.reasons.extend(
+                f"Required runtime metadata unavailable: {field}."
+                for field in missing_runtime
+            )
+
+        try:
+            manager.begin_run(run)
+        except RunConflictError as exc:
+            print(
+                json.dumps(
+                    {
+                        "run_id": run.run_id,
+                        "status": BLOCKED,
+                        "reason": str(exc),
+                    },
+                    indent=2,
+                )
+            )
+            return EXIT_BLOCKED
+
+        if preflight.status == BLOCKED:
+            input_report = {
+                **preflight.as_report(),
+                "status": BLOCKED,
+            }
+            reason = "Required source-manifest or runtime prerequisites are blocked."
+            _write_blocked_run(
+                manager,
+                run,
+                preflight,
+                runtime,
+                input_report,
+                reason,
+                nodes_input_path,
+                edges_input_path,
+                unresolved_references_input_path,
+            )
+            return EXIT_BLOCKED
+
+        nodes_input_path = preflight.nodes_path
+        edges_input_path = preflight.edges_path
+        unresolved_references_input_path = (
+            preflight.unresolved_references_path
+        )
+        if isinstance(input_filesystem, LocalFileSystem):
+            nodes_input_path = input_filesystem.to_uri(nodes_input_path)
+            edges_input_path = input_filesystem.to_uri(edges_input_path)
+            unresolved_references_input_path = input_filesystem.to_uri(
+                unresolved_references_input_path
+            )
+        nodes = (
+            spark.read
+            .schema(NODE_SCHEMA)
+            .option("mode", "FAILFAST")
+            .json(nodes_input_path)
+        )
+        edges = (
+            spark.read
+            .schema(EDGE_SCHEMA)
+            .option("mode", "FAILFAST")
+            .json(edges_input_path)
+        )
+
+        observed_node_records = nodes.count()
+        observed_edge_records = edges.count()
+        validation = validate_graph(nodes, edges)
+        count_mismatches = []
+        if observed_node_records != preflight.expected_node_count:
+            count_mismatches.append(
+                "Node record count differs from source manifest: "
+                f"{observed_node_records} != {preflight.expected_node_count}."
+            )
+        if observed_edge_records != preflight.expected_edge_count:
+            count_mismatches.append(
+                "Edge record count differs from source manifest: "
+                f"{observed_edge_records} != {preflight.expected_edge_count}."
+            )
+
+        if count_mismatches:
+            validation_status = BLOCKED
+        elif not validation["passed"]:
+            validation_status = FAILED
+        elif preflight.warnings:
+            validation_status = PASS_WITH_WARNINGS
+        else:
+            validation_status = SUCCESS
+        validation["validation_status"] = validation_status
+
+        input_report = {
+            **preflight.as_report(),
+            "status": (
+                BLOCKED
+                if count_mismatches
+                else preflight.status
+            ),
+            "observed_node_records": observed_node_records,
+            "observed_edge_records": observed_edge_records,
+            "count_mismatches": count_mismatches,
+        }
+        manager.write_json(run, "reports/input_validation.json", input_report)
+
+        published_count = None
+        if validation_status in {SUCCESS, PASS_WITH_WARNINGS}:
+            staged_nodes_path = manager.filesystem.join(
+                run.staging_path,
+                "nodes",
+            )
+            staged_edges_path = manager.filesystem.join(
+                run.staging_path,
+                "edges",
+                "internal",
+            )
+            _write_graph_data(nodes, staged_nodes_path)
+            _write_graph_data(edges, staged_edges_path)
+            published_count = validation["valid_edge_count"]
+
+        report_validation = {
+            **validation,
+            "passed": validation_status in {SUCCESS, PASS_WITH_WARNINGS},
+            "validation_status": validation_status,
+        }
+        if validation_status == BLOCKED:
+            report_validation["passed"] = False
+        graph_report = {
+            "report_type": "graph_validation",
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "run_id": run.run_id,
+            "validation_status": validation_status,
+            "node_count": validation["node_count"],
+            "candidate_edge_count": validation["candidate_edge_count"],
+            "valid_edge_count": validation["valid_edge_count"],
+            "checks": validation["checks"],
+            "count_mismatches": count_mismatches,
+        }
+        stats = {
+            **build_graph_stats(report_validation),
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "input": {
+                "nodes": nodes_input_path,
+                "edges": edges_input_path,
+                "unresolved_references": unresolved_references_input_path,
+            },
+        }
+        if published_count is not None:
+            stats["published_edge_count"] = published_count
+
+        graph_manifest = _status_manifest(
+            manager=manager,
+            run=run,
+            preflight=preflight,
+            runtime=runtime,
+            nodes_input_path=nodes_input_path,
+            edges_input_path=edges_input_path,
+            unresolved_references_input_path=(
+                unresolved_references_input_path
+            ),
+            counts={
+                "node_count": validation["node_count"],
+                "candidate_edge_count": validation["candidate_edge_count"],
+                "valid_edge_count": validation["valid_edge_count"],
+                "published_edge_count": published_count,
+            },
+            validation_status=validation_status,
+        )
+        manager.write_json(run, "reports/graph_validation.json", graph_report)
+        manager.write_json(run, "reports/graph_stats.json", stats)
+        manager.write_bytes(
+            run,
+            "manifest/graph_manifest.json",
+            serialize_graph_manifest(graph_manifest),
+        )
+
+        if validation_status == BLOCKED:
+            manager.fail(
+                run,
+                BLOCKED,
+                "Source manifest record counts do not match input datasets.",
+                {
+                    "input_validation": input_report,
+                    "graph_validation": graph_report,
+                },
+            )
+            return EXIT_BLOCKED
+        if validation_status == FAILED:
+            manager.fail(
+                run,
+                FAILED,
+                "Structural graph validation failed.",
+                graph_report,
+            )
+            return EXIT_FAILED
+
+        published_path = manager.publish(
+            run,
+            validation,
+            preflight.status,
+        )
+        print(
+            json.dumps(
+                {
+                    "run_id": run.run_id,
+                    "validation_status": validation_status,
+                    "published_path": published_path,
+                },
+                indent=2,
+            )
+        )
+        return EXIT_SUCCESS
+
+    except Exception as exc:
+        if run is not None and manager is not None and run.state == "STAGING":
+            _write_exception_diagnostics(
+                manager,
+                run,
+                exc,
+                preflight,
+                runtime,
+                nodes_input_path,
+                edges_input_path,
+                unresolved_references_input_path,
+                validation,
+            )
+        raise
+    finally:
+        if owns_spark:
+            spark.stop()
+
+
+def main(argv=None, spark=None):
+    args = parse_args(argv)
+    try:
+        return run_pipeline(args, spark=spark)
+    except Exception as exc:
+        print(
+            f"Graph pipeline failed: {exc}",
+            file=sys.stderr,
+        )
+        return EXIT_ERROR
+
+
+if __name__ == "__main__":
+    sys.exit(main())

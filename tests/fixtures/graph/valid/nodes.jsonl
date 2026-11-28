@@ -1,0 +1,3 @@
+{"paper_id": "A", "title": "Paper A", "authors": null, "venue": "Test", "year": 2020, "n_citation_source": 2, "abstract": "Test paper A", "metadata_quality_flags": [], "extra_fields_json": null}
+{"paper_id": "B", "title": "Paper B", "authors": ["Author B"], "venue": "Test", "year": 2021, "n_citation_source": 1, "abstract": "Test paper B", "metadata_quality_flags": [], "extra_fields_json": null}
+{"paper_id": "C", "title": "Paper C", "authors": ["Author C"], "venue": "Test", "year": 2022, "n_citation_source": 0, "abstract": "Test paper C", "metadata_quality_flags": [], "extra_fields_json": null}

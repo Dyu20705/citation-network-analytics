@@ -1,0 +1,191 @@
+"""Distributed validation for directed citation graphs."""
+
+from typing import Any
+
+from pyspark.sql import DataFrame
+from pyspark.sql import functions as F
+
+
+def _blank_id_condition(column: str):
+    """Match non-null IDs containing only whitespace characters."""
+    return (
+        F.col(column).isNotNull()
+        & (
+            F.length(
+                F.regexp_replace(F.col(column), r"\s", "")
+            )
+            == 0
+        )
+    )
+
+
+def _invalid_id_condition(column: str):
+    return F.col(column).isNull() | _blank_id_condition(column)
+
+
+def _excess_duplicate_count(
+    records: DataFrame,
+    key_columns: list[str],
+) -> int:
+    """Count duplicate records beyond the first row for each key."""
+    duplicate_groups = (
+        records
+        .groupBy(*key_columns)
+        .count()
+        .filter(F.col("count") > 1)
+    )
+    result = duplicate_groups.agg(
+        F.coalesce(
+            F.sum(F.col("count") - F.lit(1)),
+            F.lit(0),
+        ).alias("duplicate_count")
+    ).first()
+    return result["duplicate_count"]
+
+
+def validate_graph(
+    nodes: DataFrame,
+    edges: DataFrame,
+) -> dict[str, Any]:
+    """Validate graph invariants using distributed Spark operations.
+
+    Duplicate counts are excess records beyond the first row for each
+    valid node ID or directed edge pair. Dangling counts include only
+    edges whose endpoints are both non-null and non-empty.
+    """
+
+    required_node_columns = {"paper_id"}
+    required_edge_columns = {
+        "citing_paper_id",
+        "cited_paper_id",
+    }
+
+    missing_nodes = required_node_columns - set(nodes.columns)
+    missing_edges = required_edge_columns - set(edges.columns)
+
+    if missing_nodes:
+        raise ValueError(
+            f"Node DataFrame missing columns: {sorted(missing_nodes)}"
+        )
+
+    if missing_edges:
+        raise ValueError(
+            f"Edge DataFrame missing columns: {sorted(missing_edges)}"
+        )
+
+    node_ids = nodes.select("paper_id")
+    edge_records = edges.select(
+        "citing_paper_id",
+        "cited_paper_id",
+    )
+
+    null_node_id_count = node_ids.filter(
+        F.col("paper_id").isNull()
+    ).count()
+    empty_node_id_count = node_ids.filter(
+        _blank_id_condition("paper_id")
+    ).count()
+
+    valid_node_ids = (
+        node_ids
+        .filter(~_invalid_id_condition("paper_id"))
+        .distinct()
+    )
+    node_count = valid_node_ids.count()
+    duplicate_node_count = _excess_duplicate_count(
+        node_ids.filter(~_invalid_id_condition("paper_id")),
+        ["paper_id"],
+    )
+
+    candidate_edge_count = edge_records.count()
+    null_endpoint_condition = (
+        F.col("citing_paper_id").isNull()
+        | F.col("cited_paper_id").isNull()
+    )
+    null_edge_endpoint_count = edge_records.filter(
+        null_endpoint_condition
+    ).count()
+    empty_edge_endpoint_count = edge_records.filter(
+        ~null_endpoint_condition
+        & (
+            _blank_id_condition("citing_paper_id")
+            | _blank_id_condition("cited_paper_id")
+        )
+    ).count()
+
+    well_formed_edges = edge_records.filter(
+        ~_invalid_id_condition("citing_paper_id")
+        & ~_invalid_id_condition("cited_paper_id")
+    )
+
+    duplicate_edge_count = _excess_duplicate_count(
+        well_formed_edges,
+        ["citing_paper_id", "cited_paper_id"],
+    )
+    self_loop_count = well_formed_edges.filter(
+        F.col("citing_paper_id") == F.col("cited_paper_id")
+    ).count()
+
+    node_ids_for_source = valid_node_ids.select(
+        F.col("paper_id").alias("node_id")
+    )
+    node_ids_for_target = valid_node_ids.select(
+        F.col("paper_id").alias("node_id")
+    )
+    dangling_source_edges = well_formed_edges.join(
+        node_ids_for_source,
+        well_formed_edges.citing_paper_id == node_ids_for_source.node_id,
+        "left_anti",
+    )
+    dangling_target_edges = well_formed_edges.join(
+        node_ids_for_target,
+        well_formed_edges.cited_paper_id == node_ids_for_target.node_id,
+        "left_anti",
+    )
+    dangling_source_count = dangling_source_edges.count()
+    dangling_target_count = dangling_target_edges.count()
+
+    valid_edge_count = (
+        well_formed_edges
+        .filter(
+            F.col("citing_paper_id")
+            != F.col("cited_paper_id")
+        )
+        .join(
+            node_ids_for_source,
+            well_formed_edges.citing_paper_id
+            == node_ids_for_source.node_id,
+            "left_semi",
+        )
+        .join(
+            node_ids_for_target,
+            well_formed_edges.cited_paper_id
+            == node_ids_for_target.node_id,
+            "left_semi",
+        )
+        .select("citing_paper_id", "cited_paper_id")
+        .distinct()
+        .count()
+    )
+
+    checks = {
+        "duplicate_node_count": duplicate_node_count,
+        "null_node_id_count": null_node_id_count,
+        "empty_node_id_count": empty_node_id_count,
+        "null_edge_endpoint_count": null_edge_endpoint_count,
+        "empty_edge_endpoint_count": empty_edge_endpoint_count,
+        "duplicate_edge_count": duplicate_edge_count,
+        "self_loop_count": self_loop_count,
+        "dangling_source_count": dangling_source_count,
+        "dangling_target_count": dangling_target_count,
+    }
+
+    passed = all(count == 0 for count in checks.values())
+    return {
+        "passed": passed,
+        "validation_status": "SUCCESS" if passed else "FAILED",
+        "node_count": node_count,
+        "candidate_edge_count": candidate_edge_count,
+        "valid_edge_count": valid_edge_count,
+        "checks": checks,
+    }
