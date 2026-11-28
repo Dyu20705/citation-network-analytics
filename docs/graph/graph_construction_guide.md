@@ -1,109 +1,86 @@
-# Hướng dẫn cho Người 3 — Nhận dữ liệu & Xây dựng Citation Graph (CG-01 → CG-EPIC)
+# Hướng dẫn cho Người 3 — Nhận dữ liệu và Xây dựng Citation Graph
 
-Tài liệu này hướng dẫn thành viên phụ trách **Graph Construction (Người 3)** tiếp nhận bộ dữ liệu đã xử lý `processed-v1/` từ Google Drive, xác minh tính toàn vẹn ở bước **CG-01**, và dựng Citation Graph trên Spark/HDFS theo đúng phạm vi **CG-EPIC (#11)**.
+Tài liệu này tóm tắt các quyết định graph-facing đã xác nhận cho Data Contract `1.0.0`; không thay thế toàn bộ Data Contract. `docs/data/data-contract-v1.md` hiện chưa có trong repository. Tài liệu này cũng không xác nhận DE-07 đã hoàn tất handoff và không xác nhận dữ liệu `v1/` là canonical.
 
----
+## 1. Điều kiện trước khi chạy (CG-01)
 
-## 1. Bước CG-01: Tải dữ liệu & Xác minh Checksum (Input Validation)
+Chỉ bắt đầu graph run khi DE-07 cung cấp manifest handoff có thể kiểm tra:
 
-Sau khi tải thư mục `processed-v1/` từ Google Drive về máy/cluster, **bắt buộc** kiểm tra SHA-256 so với `manifest.json` trước khi đưa vào HDFS:
+- `data_contract_version` là `1.0.0`.
+- `processing_status` là `SUCCESS`.
+- `reference_direction_status` là `RESOLVED`.
+- `reference_direction_convention` là `citing_paper_id -> cited_paper_id`.
+- `output_files` khai báo `papers_clean.jsonl`, `citation_edges_internal.jsonl` và `reference_targets_unresolved.jsonl`, cùng đường dẫn, kích thước, SHA-256 và record count cần thiết để xác minh từng file.
+- Ba JSONL là UTF-8, không BOM, dùng LF (không CRLF); node và edge records có đầy đủ key và đúng kiểu dữ liệu.
 
-### Linux / macOS
-```bash
-cd processed-v1
-sha256sum papers_clean.jsonl citation_edges_internal.jsonl citation_edges_external.jsonl
-cat manifest.json
-```
+Đối chiếu checksum, byte size và record count với manifest trước khi đọc bằng Spark. Nếu thiếu file/entry, không khớp metadata, sai schema/encoding, hoặc manifest không có trạng thái/chiều cạnh được yêu cầu thì đánh dấu `BLOCKED`; không sửa input để vượt qua kiểm tra. Nếu quality report thuộc handoff, kiểm tra trạng thái chất lượng do DE-07 công bố và báo mọi sai lệch cho upstream owner.
 
-### Windows (PowerShell)
-```powershell
-cd processed-v1
-Get-FileHash papers_clean.jsonl, citation_edges_internal.jsonl, citation_edges_external.jsonl -Algorithm SHA256
-Get-Content manifest.json
-```
+## 2. Resolve input paths từ manifest
 
-### Tiêu chí đánh dấu `READY`
-- `manifest.json` có `"processing_status": "SUCCESS"`, `"reference_direction_status": "RESOLVED"`, `"reference_direction_convention": "citing_paper_id -> cited_paper_id"`, `"data_contract_version": "1.0.0"`.
-- SHA-256 và byte size của `papers_clean.jsonl` (`3,079,007` dòng, `3,493,211,273` bytes) và `citation_edges_internal.jsonl` (`25,166,994` dòng, `2,969,705,292` bytes) khớp 100% với `manifest.json`.
-- `reports/data_quality/quality_summary.json` có `"all_passed": true`.
-- Nếu sai checksum hoặc thiếu file → **KHÔNG** chạy Spark job, đánh dấu `BLOCKED` và báo lại cho Người 2.
+Không suy ra đường dẫn từ tên thư mục, không tự chọn một file có tên gần giống. Dùng `output_files` trong manifest để resolve vị trí thực tế của:
 
----
+1. `papers_clean.jsonl` — node records.
+2. `citation_edges_internal.jsonl` — candidate directed edges.
+3. `reference_targets_unresolved.jsonl` — audit-only targets.
 
-## 2. Đưa dữ liệu lên HDFS
+Unresolved-reference entry phải mang đúng tên canonical `reference_targets_unresolved.jsonl`; nếu entry hoặc file thiếu, preflight phải block. `citation_edges_external.jsonl` và `reference_pairs_external_unresolved.jsonl` là tên legacy, không phải alias hợp lệ nếu chưa có migration rule được phê duyệt. Không đưa unresolved targets vào node set hoặc internal edge set.
 
-Giữ nguyên JSONL plain text (UTF-8, không BOM) để HDFS/Spark chia block và đọc song song:
+Khi chuyển file lên HDFS, giữ nguyên bytes và đối chiếu checksum sau khi chuyển. Dùng các đường dẫn do manifest khai báo; không di chuyển hay ghi đè input DE-07.
 
-```bash
-hdfs dfs -mkdir -p /project/citation-network/v10/processed/v1/papers_clean
-hdfs dfs -mkdir -p /project/citation-network/v10/processed/v1/citation_edges_internal
-hdfs dfs -mkdir -p /project/citation-network/v10/processed/v1/citation_edges_external
+## 3. Đọc bằng explicit Spark schemas
 
-hdfs dfs -put papers_clean.jsonl /project/citation-network/v10/processed/v1/papers_clean/
-hdfs dfs -put citation_edges_internal.jsonl /project/citation-network/v10/processed/v1/citation_edges_internal/
-hdfs dfs -put citation_edges_external.jsonl /project/citation-network/v10/processed/v1/citation_edges_external/
-```
-
----
-
-## 3. Đọc dữ liệu trong PySpark bằng Explicit Schema (Không dùng `inferSchema`)
-
-Không dùng `inferSchema` trên dữ liệu lớn (~3.49 GB nodes + ~2.97 GB edges) và **không** dùng `.collect()`. Khai báo tường minh `StructType`:
+Không dùng `inferSchema` và không dùng `.collect()` để tải toàn bộ graph lên driver. Dùng schema trong graph implementation, đồng thời đọc từ ba đường dẫn đã resolve ở bước trước:
 
 ```python
-from pyspark.sql import SparkSession
-from pyspark.sql.types import StructType, StructField, StringType, IntegerType, ArrayType
+from scripts.graph.schemas import EDGE_SCHEMA, NODE_SCHEMA
 
-spark = SparkSession.builder.appName("CitationGraphConstruction-V10").getOrCreate()
-
-paper_schema = StructType([
-    StructField("paper_id", StringType(), nullable=False),
-    StructField("title", StringType(), nullable=True),
-    StructField("authors", ArrayType(StringType()), nullable=True),  # 4 records have null authors
-    StructField("venue", StringType(), nullable=True),
-    StructField("year", IntegerType(), nullable=True),
-    StructField("n_citation_source", IntegerType(), nullable=True),
-    StructField("abstract", StringType(), nullable=True),
-    StructField("metadata_quality_flags", ArrayType(StringType()), nullable=False),
-])
-
-edge_schema = StructType([
-    StructField("citing_paper_id", StringType(), nullable=False),
-    StructField("cited_paper_id", StringType(), nullable=False),
-])
-
-nodes_df = spark.read.schema(paper_schema).json(
-    "/project/citation-network/v10/processed/v1/papers_clean/"
+nodes_df = (
+    spark.read.schema(NODE_SCHEMA)
+    .option("mode", "FAILFAST")
+    .json(nodes_path)
 )
-edges_df = spark.read.schema(edge_schema).json(
-    "/project/citation-network/v10/processed/v1/citation_edges_internal/"
+edges_df = (
+    spark.read.schema(EDGE_SCHEMA)
+    .option("mode", "FAILFAST")
+    .json(edges_path)
 )
 ```
 
----
+Node contract gồm `paper_id`, `title`, `authors`, `venue`, `year`, `n_citation_source`, `abstract`, `metadata_quality_flags` và `extra_fields_json`. `authors` có thể null; nếu không null phải là array of strings. `extra_fields_json` là key bắt buộc, giá trị có thể null. Edge có `citing_paper_id` và `cited_paper_id`; hướng luôn là `citing_paper_id -> cited_paper_id`. Unresolved targets chỉ được kiểm tra/audit, không đọc thành graph edges.
 
-## 4. Kiểm tra Graph Invariants trước khi Materialize (`/project/citation-network/v10/graph/v1/`)
+Explicit schema không thay thế schema preflight: phải phát hiện key thiếu trước khi Spark có thể biểu diễn field đó thành null.
 
-Thực hiện các kiểm tra sau bằng Spark DataFrame API (ghi kết quả vào `input_validation.json` và `graph_validation.json`):
+## 4. Preflight và graph invariants
 
-1. **Node uniqueness:** `nodes_df.count() == nodes_df.select("paper_id").distinct().count()` (kỳ vọng `3,079,007`).
-2. **No null IDs:** `nodes_df.filter("paper_id IS NULL").count() == 0` và `edges_df.filter("citing_paper_id IS NULL OR cited_paper_id IS NULL").count() == 0`.
-3. **No self-loops:** `edges_df.filter("citing_paper_id = cited_paper_id").count() == 0`.
-4. **No duplicate directed edges:** `edges_df.count() == edges_df.distinct().count()` (kỳ vọng `25,166,994`).
-5. **Referential integrity (no dangling endpoints):**
-   - `edges_df.join(nodes_df, edges_df.citing_paper_id == nodes_df.paper_id, "left_anti").count() == 0`
-   - `edges_df.join(nodes_df, edges_df.cited_paper_id == nodes_df.paper_id, "left_anti").count() == 0`
+Ghi kết quả vào `reports/input_validation.json` và `reports/graph_validation.json`. Trước Spark read, kiểm tra JSONL theo kiểu streaming: UTF-8 nghiêm ngặt, không BOM, LF-only, JSON hợp lệ, các key bắt buộc hiện diện và kiểu field đúng. Không nạp toàn bộ file vào RAM.
 
----
+Trước khi publish, structural validation phải xác nhận:
 
-## 5. Lưu trữ Graph Output & Bàn giao cho Hadoop MapReduce
+1. Node `paper_id` không null/rỗng và duy nhất.
+2. Edge endpoints không null/rỗng.
+3. Không có self-loop.
+4. Không có duplicate directed edge.
+5. Cả hai endpoint của mọi internal edge tồn tại trong node set.
+6. Số lượng records khớp manifest.
+7. Unresolved target không được tạo thành node hoặc internal edge.
 
-- Lưu nodes & internal edges (edge list, không tạo adjacency matrix) vào HDFS theo cấu trúc:
-  - `/project/citation-network/v10/graph/v1/nodes/` (ví dụ Parquet để MapReduce/Spark đọc nhanh, hoặc JSONL nếu MapReduce job yêu cầu plain text — thống nhất với `@DHieu2105`).
-  - `/project/citation-network/v10/graph/v1/edges/internal/`
-- Xuất các báo cáo:
-  - `reports/input_validation.json`
-  - `reports/graph_validation.json`
-  - `reports/graph_stats.json` (chỉ chứa `node_count`, `edge_count`, `density`, validation counts — **không** tính `in_degree`, `out_degree`, `degree_distribution`, hay `PageRank` vì thuộc phạm vi thành viên khác).
-  - `manifest/graph_manifest.json` (ghi rõ `data_contract_version: "1.0.0"`, `citing_paper_id -> cited_paper_id`, Spark version, HDFS paths, counts).
-- Chỉ ghi vào thư mục staging trước, kiểm tra invariants đạt 100% mới publish sang `/graph/v1/`.
+Duplicate edges, self-loops, dangling endpoints, schema/format errors hoặc sai counts làm run `FAILED`/`BLOCKED`. Không âm thầm loại, deduplicate, sửa hoặc đảo chiều dữ liệu.
+
+## 5. Output, báo cáo và publish
+
+Tách staging, successful runs và failed diagnostics:
+
+- Trước khi khởi tạo Spark, pipeline tạo `run_id` theo dạng `YYYYMMDDTHHMMSSZ-<full_git_sha>-<uuid4>`: timestamp UTC, Git SHA đầy đủ của commit hiện tại và UUID4. Nếu không xác minh được Git SHA hợp lệ, không bắt đầu run; SHA này cũng phải được ghi vào `code_revision` và khớp phần SHA trong `run_id` để được publish.
+- Graph output root không được trùng, nằm bên trong hoặc chứa input root khai báo qua source manifest. Pipeline chuẩn hóa local/HDFS paths trước khi so sánh; nếu overlap, run bị `BLOCKED` trước khi ghi graph outputs.
+- Candidate outputs và reports chỉ ghi vào `graph/v1/_staging/run_id=<unique-id>/`.
+- Chỉ publish khi input preflight và toàn bộ graph invariants đạt; publish staging thành một run bất biến với ID duy nhất.
+- `graph_manifest.json` trong `graph/v1/runs/` là manifest của graph đã publish thành công. Pipeline có thể ghi `graph_manifest.json` chẩn đoán cho run `BLOCKED` hoặc `FAILED`; các diagnostics này được chuyển cùng run vào `graph/v1/failed/` và không chứng minh rằng một graph hợp lệ đã được publish.
+- Không ghi đè successful run. Lỗi hoặc blocker được lưu trong `graph/v1/failed/`, không xuất hiện trong `graph/v1/runs/`.
+
+Graph output gồm `nodes/`, `edges/internal/`, `reports/input_validation.json`, `reports/graph_validation.json`, `reports/graph_stats.json` và `manifest/graph_manifest.json`. Manifest graph ghi lại source manifest identity và đường dẫn đã resolve cho nodes, internal edges, unresolved targets cùng output paths.
+
+`graph_stats.json` chỉ chứa counts, density và validation counters. Với graph đã validation thành công có ít hơn hai node, density là `0.0`; nếu validation thất bại, density là `null`. Không tính degree, degree distribution, PageRank hoặc HITS. Không tạo adjacency matrix và không gom graph lên driver.
+
+## 6. Trạng thái handoff
+
+Các quy tắc direction/schema/filename nêu trên là quyết định contract đã xác nhận; chúng không chứng minh DE-07 đã bàn giao dữ liệu. Readiness record và manifest hiện có cách diễn giải canonical/exploratory không thống nhất. Project Lead và DE-07 cần reconcile status, phát hành/khẳng định manifest phù hợp, và xác minh đúng schema cùng canonical unresolved file trước official graph run. Không mặc định `v1/` là canonical.

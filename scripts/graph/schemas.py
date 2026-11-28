@@ -1,0 +1,51 @@
+from pyspark.sql.types import (
+    ArrayType,
+    IntegerType,
+    StringType,
+    StructField,
+    StructType,
+)
+
+from scripts.graph.contract import EDGE_REQUIRED_COLUMNS, NODE_REQUIRED_COLUMNS
+
+GRAPH_CONTRACT_VERSION = "1.0.0"
+DATA_CONTRACT_VERSION = "1.0.0"
+
+NODE_SCHEMA = StructType(
+    [
+        StructField("paper_id", StringType(), nullable=False),
+        StructField("title", StringType(), nullable=True),
+        StructField(
+            "authors",
+            ArrayType(StringType(), containsNull=False),
+            nullable=True,
+        ),
+        StructField("venue", StringType(), nullable=True),
+        StructField("year", IntegerType(), nullable=True),
+        StructField("n_citation_source", IntegerType(), nullable=True),
+        StructField("abstract", StringType(), nullable=True),
+        StructField(
+            "metadata_quality_flags",
+            ArrayType(StringType(), containsNull=False),
+            nullable=False,
+        ),
+        StructField("extra_fields_json", StringType(), nullable=True),
+    ]
+)
+
+# Approved direction: citing_paper_id -> cited_paper_id.
+EDGE_SCHEMA = StructType(
+    [
+        StructField("citing_paper_id", StringType(), nullable=False),
+        StructField("cited_paper_id", StringType(), nullable=False),
+    ]
+)
+
+def get_node_schema() -> StructType:
+    """Return the explicit schema for canonical graph nodes."""
+    return NODE_SCHEMA
+
+
+def get_edge_schema() -> StructType:
+    """Return the explicit schema for directed graph edges."""
+    return EDGE_SCHEMA

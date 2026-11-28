@@ -10,29 +10,28 @@
 1. Keep DE-07 canonical inputs immutable; do not copy or rename them unless the handoff contract requires it.
 2. Store graph nodes and edges separately. The edge list is the primary representation.
 3. Separate temporary staging, immutable published runs, and failed-run diagnostics.
-4. Use a unique run identifier and never overwrite a successful published run.
+4. Use a unique composite run identifier and never overwrite a successful published run.
 5. Keep JSONL splittable and distributed; do not collect full datasets to the Spark driver.
 6. Store reports and manifest alongside the graph output so downstream jobs can validate provenance before reading it.
 
 ## 2. Proposed HDFS layout
 
-Base path (subject to DE-07/Project Lead confirmation):
+Illustrative graph base path (subject to environment confirmation). The processed-input paths are **not** prescribed here; resolve each input from the DE-07 manifest:
 
 ```text
 /project/citation-network/v10/
 ├── processed/
-│   └── v1/                              # DE-07 canonical handoff (read-only)
-│       ├── papers_clean/
-│       ├── citation_edges_internal/
-│       ├── citation_edges_external/     # unresolved targets; audit only
-│       ├── manifest/
-│       └── reports/
+│   └── <manifest-declared-input-location>/  # do not infer canonical status
+│       ├── papers_clean.jsonl
+│       ├── citation_edges_internal.jsonl
+│       ├── reference_targets_unresolved.jsonl  # audit only
+│       └── manifest.json
 └── graph/
     └── v1/
         ├── _staging/
-        │   └── run_id=<UTC timestamp>-<short git sha>/
+        │   └── run_id=<YYYYMMDDTHHMMSSZ>-<full_git_sha>-<uuid4>/
         ├── runs/
-        │   └── run_id=<UTC timestamp>-<short git sha>/
+        │   └── run_id=<YYYYMMDDTHHMMSSZ>-<full_git_sha>-<uuid4>/
         │       ├── nodes/
         │       ├── edges/
         │       │   └── internal/
@@ -43,30 +42,40 @@ Base path (subject to DE-07/Project Lead confirmation):
         │       └── manifest/
         │           └── graph_manifest.json
         └── failed/
-            └── run_id=<UTC timestamp>-<short git sha>/
+            └── run_id=<YYYYMMDDTHHMMSSZ>-<full_git_sha>-<uuid4>/
                 ├── reports/
+                ├── manifest/
+                │   └── graph_manifest.json  # diagnostic only, when written
                 └── failure.json
 ```
 
-The layout above is a logical proposal. The actual DE-07 manifest is authoritative for the canonical input directory names. If DE-07 already stores the files directly under a different layout, configure the Spark job with explicit input paths rather than moving upstream data.
+The layout above is a logical illustration, not a claim that DE-07 has completed its handoff or that the current `v1/` data is canonical. The manifest's `output_files` entries are authoritative for input paths. The unresolved-target entry must be named `reference_targets_unresolved.jsonl`; absence of that entry or file blocks preflight. Historical names `citation_edges_external.jsonl` and `reference_pairs_external_unresolved.jsonl` are legacy and are not accepted as substitutes without an approved migration rule. Keep all source data immutable.
+
+Each run ID has the form `YYYYMMDDTHHMMSSZ-<full_git_sha>-<uuid4>`. The timestamp is UTC, the Git SHA is the current repository commit, and the final component is a UUID4. Allocate this ID before Spark session startup; if the repository SHA cannot be verified, do not start a run. A successful graph manifest must record a valid `code_revision` matching the SHA embedded in the run ID. Missing or invalid revision blocks publication.
+
+The pipeline creates a unique staging directory, rejects existing staging, successful, and failed destinations, and moves a run into `runs/` only after input preflight, graph validation, output writing, and graph-manifest creation succeed. A blocked or failed attempt is retained under `failed/` with diagnostics. The configured graph output root must not equal, contain, or be contained by the manifest-declared input root; overlapping paths block the run before graph outputs are written. Normalize local and HDFS paths before comparison rather than relying on string prefixes.
 
 ## 3. Staging and publish protocol
 
-1. Generate a unique `run_id` before starting the job.
-2. Read canonical inputs from the exact paths in the DE-07 manifest.
-3. Write candidate outputs and reports under `graph/v1/_staging/run_id=...`.
-4. Run all input and graph invariants against the staged datasets.
-5. Write `graph_manifest.json` with `validation_status=SUCCESS` only after all required checks pass.
-6. Atomically rename the staging directory to `graph/v1/runs/run_id=...` on the same HDFS filesystem.
-7. If validation or writing fails, move diagnostics to `graph/v1/failed/run_id=...`; do not publish the run.
-8. Never replace an existing `runs/run_id=...` directory. A rerun gets a new run ID.
+1. Before Spark startup, generate a unique `run_id` in `YYYYMMDDTHHMMSSZ-<full_git_sha>-<uuid4>` format. The timestamp is UTC; fail to start if the current repository SHA is missing or invalid.
+2. Resolve nodes, internal edges, and unresolved targets from the DE-07 manifest; verify manifest-declared checksums, byte sizes, and record counts.
+3. Normalize the graph output root and manifest-declared input root. If either root equals, contains, or is contained by the other, block before writing graph outputs.
+4. Write candidate outputs and reports under `graph/v1/_staging/run_id=...`.
+5. Require Data Contract `1.0.0`, `reference_direction_status=RESOLVED`, and `citing_paper_id -> cited_paper_id`.
+6. Validate JSONL encoding/schema and all graph invariants. Duplicate directed edges, self-loops, and dangling endpoints fail validation; do not silently remove or repair them. Unresolved targets are audit-only and never become nodes or internal edges.
+7. A `graph_manifest.json` for a successful published graph is written only when all required metadata is available, `code_revision` is a valid Git SHA matching the run ID, and validation is `SUCCESS` or `PASS_WITH_WARNINGS`.
+8. Atomically rename the staging directory to `graph/v1/runs/run_id=...` on the same filesystem; check the rename result and destination.
+9. For `BLOCKED` or `FAILED` attempts, the pipeline may write a diagnostic `graph_manifest.json` in staging before moving the attempt and its diagnostics to `graph/v1/failed/run_id=...`. A manifest in `failed/` is diagnostic only; it does not mean a valid graph was published. Do not publish the run.
+10. Never replace an existing `runs/run_id=...` directory. A rerun gets a new run ID.
+
+The repository's `data/manifests/aminer_dblp_v10_manifest.json` describes the downloaded archive, not the processed DE-07 handoff. The repository's v1 manifest and readiness records have conflicting canonical/exploratory interpretations. Do not select or publish either interpretation as canonical without reconciliation by Project Lead and DE-07. The authoritative `docs/data/data-contract-v1.md` is absent; obtain it from its owner rather than recreating it.
 
 HDFS directory rename is the publish boundary. Do not write a mutable `latest` directory as the sole reference; downstream consumers should pin the exact run ID from the manifest or orchestration configuration.
 
 ## 4. File format and partitioning
 
-- Initial interoperable format: JSONL (UTF-8, no BOM, LF), matching the canonical input contract.
-- Nodes retain the approved canonical node fields.
+- Input and output format: JSONL, UTF-8, no BOM, LF only (no CRLF).
+- Every node contains the approved keys, including `extra_fields_json`; its value and `authors` may be null. Non-null `authors` is an array of strings.
 - Internal edges contain only `citing_paper_id` and `cited_paper_id`.
 - Write multiple reasonably sized part files; do not use `coalesce(1)` for multi-million-row datasets.
 - Do not use a partition key that creates millions of tiny directories/files. Initial output should be a bounded number of partitions chosen from input size and cluster capacity.
@@ -76,12 +85,12 @@ HDFS directory rename is the publish boundary. Do not write a mutable `latest` d
 
 | Artifact | Required content |
 |---|---|
-| `input_validation.json` | Input paths, manifest identity, expected/observed byte sizes, checksums, record counts, schema checks, upstream processing status |
+| `input_validation.json` | Manifest-resolved paths for nodes, internal edges, and unresolved targets; manifest identity; byte sizes, checksums, record counts, JSONL/schema checks; upstream status |
 | `graph_validation.json` | Node uniqueness, null/empty IDs, duplicate edges, self-loops, dangling source/target endpoints, unresolved-edge exclusion, status |
-| `graph_stats.json` | Node count, edge count, density, validation counters; **no** in-degree, out-degree, degree distribution, PageRank or HITS |
-| `graph_manifest.json` | Graph/data contract versions, run ID/time, code revision, Spark/Hadoop/Python versions, source manifest, input/output paths/formats, counts, sizes/checksums where feasible, validation status |
+| `graph_stats.json` | Node count, candidate/valid edge counts, published edge count when available, density and validation counters; **no** in-degree, out-degree, degree distribution, PageRank or HITS |
+| `graph_manifest.json` | Graph/data contract versions, run ID/time, code revision, Spark/Hadoop/Python versions, source manifest path/SHA-256, all manifest-resolved input paths including unresolved targets, output paths/formats, counts, validation status |
 
-Density is (|E|/(|V|(|V|-1))) for a simple directed graph without self-loops. If (|V|<2), record density as null and explain why. Do not compute degree metrics in this workstream.
+Density is (|E|/(|V|(|V|-1))) for a simple directed graph without self-loops. For a successfully validated graph with (|V|<2), record density as `0.0`. If graph validation fails, density is `null`. Do not compute degree metrics in this workstream.
 
 ## 6. Downstream interface
 
