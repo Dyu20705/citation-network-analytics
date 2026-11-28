@@ -46,7 +46,7 @@ python3 scripts/prepare_graph_data.py \
 - `--overwrite`: Cho phép ghi đè nếu `--output-dir` đã tồn tại và có dữ liệu. Mặc định script sẽ từ chối ghi đè để bảo vệ dữ liệu đã publish.
 - `--progress-interval`: Số dòng vật lý giữa mỗi lần log tiến độ (mặc định `100000`, đặt `0` để tắt).
 - `--temp-dir`: Thư mục lưu SQLite index tạm thời (mặc định nằm trong staging directory của `--output-dir`).
-- `--contract-direction`: Chỉ sử dụng sau khi DE-04 Data Contract đã được phê duyệt (`paper_to_ref` hoặc `ref_to_paper`) để sinh thêm `citation_edges_internal.jsonl` và `citation_edges_external.jsonl`. Nếu bỏ trống, `reference_direction_status` được ghi là `UNRESOLVED`.
+- `--contract-direction`: Sử dụng sau khi DE-04 Data Contract đã được phê duyệt (giá trị chuẩn: `paper_to_ref` cho quy ước `citing_paper_id -> cited_paper_id` theo [data-contract-v1.md](file:///d:/Src/citation-network-analytics/docs/data/data-contract-v1.md)). Lưu ý: script v1 hiện tại xuất `citation_edges_external.jsonl` và đang chờ cập nhật sang `reference_targets_unresolved.jsonl` trước khi chạy second run. Nếu bỏ trống, `reference_direction_status` được ghi là `UNRESOLVED`.
 - `--data-contract-version`: Phiên bản Data Contract (ví dụ `1.0.0`).
 
 ## 4. Cấu trúc Output
