@@ -1,6 +1,6 @@
 # Hướng dẫn cho Người 3 — Nhận dữ liệu và Xây dựng Citation Graph
 
-Tài liệu này tóm tắt các quyết định graph-facing đã xác nhận cho Data Contract `1.0.0`; không thay thế toàn bộ Data Contract. `docs/data/data-contract-v1.md` hiện chưa có trong repository. Tài liệu này cũng không xác nhận DE-07 đã hoàn tất handoff và không xác nhận dữ liệu `v1/` là canonical.
+Tài liệu này hướng dẫn Graph Construction (Người 3) tiêu thụ dữ liệu theo [Data Contract v1.0.0](../data/data-contract-v1.md), được Project Lead phê duyệt ngày `2026-11-28`. Contract là nguồn chuẩn cho schema và citation semantics; việc phê duyệt không tự xác nhận DE-07 đã hoàn tất handoff hoặc một thư mục dữ liệu cụ thể là canonical. Chỉ chạy graph job sau khi xác minh handoff; không mặc định dữ liệu exploratory `v1/` là canonical.
 
 ## 1. Điều kiện trước khi chạy (CG-01)
 
@@ -10,14 +10,14 @@ Chỉ bắt đầu graph run khi DE-07 cung cấp manifest handoff có thể ki�
 - `processing_status` là `SUCCESS`.
 - `reference_direction_status` là `RESOLVED`.
 - `reference_direction_convention` là `citing_paper_id -> cited_paper_id`.
-- `output_files` khai báo `papers_clean.jsonl`, `citation_edges_internal.jsonl` và `reference_targets_unresolved.jsonl`, cùng đường dẫn, kích thước, SHA-256 và record count cần thiết để xác minh từng file.
+- `output_files` khai báo `papers_clean.jsonl`, `citation_edges_internal.jsonl` và `reference_targets_unresolved.jsonl`, cùng record count, byte size và SHA-256 để xác minh từng file. Dùng đường dẫn được cung cấp trong handoff/manifest; không tự suy diễn vị trí.
 - Ba JSONL là UTF-8, không BOM, dùng LF (không CRLF); node và edge records có đầy đủ key và đúng kiểu dữ liệu.
 
-Đối chiếu checksum, byte size và record count với manifest trước khi đọc bằng Spark. Nếu thiếu file/entry, không khớp metadata, sai schema/encoding, hoặc manifest không có trạng thái/chiều cạnh được yêu cầu thì đánh dấu `BLOCKED`; không sửa input để vượt qua kiểm tra. Nếu quality report thuộc handoff, kiểm tra trạng thái chất lượng do DE-07 công bố và báo mọi sai lệch cho upstream owner.
+Đối chiếu checksum, byte size và record count với manifest trước khi đọc bằng Spark. Nếu handoff có `reports/data_quality/quality_summary.json`, kiểm tra các invariant và trạng thái chất lượng; chỉ chấp nhận khi `all_passed` là `true`. Nếu thiếu file/entry, metadata không khớp, schema/encoding sai, hoặc manifest không có trạng thái/chiều cạnh cần thiết, đánh dấu `BLOCKED`; không sửa input để vượt qua kiểm tra và báo sai lệch cho upstream owner.
 
 ## 2. Resolve input paths từ manifest
 
-Không suy ra đường dẫn từ tên thư mục, không tự chọn một file có tên gần giống. Dùng `output_files` trong manifest để resolve vị trí thực tế của:
+Không suy ra đường dẫn từ tên thư mục hoặc tự chọn file có tên gần giống. Resolve từ các entry `output_files` và vị trí handoff đã công bố cho:
 
 1. `papers_clean.jsonl` — node records.
 2. `citation_edges_internal.jsonl` — candidate directed edges.

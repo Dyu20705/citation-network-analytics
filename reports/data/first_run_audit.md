@@ -1,9 +1,10 @@
 # First Full Processing Run Audit — AMiner DBLP-Citation V10
 
 **Audit Date:** 2026-11-27  
-**Audited Run Output:** `data/processed/aminer_dblp_v10/v1/`  
+**Audited Run Output:** `data/processed/aminer_dblp_v10/v1/` (exploratory pre-contract run; **not** canonical `v1.0.0`)  
 **Manifest Timestamp:** `2026-11-27T15:07:20.021680+00:00`  
-**Parser Version:** `1.0.0` (`scripts/prepare_graph_data.py`, `scripts/aminer_v10/*`)
+**Parser Version:** `1.0.0` (`scripts/prepare_graph_data.py`, `scripts/aminer_v10/*`)  
+**Subsequent Approved Contract:** [data-contract-v1.md](file:///d:/Src/citation-network-analytics/docs/data/data-contract-v1.md) (`v1.0.0`, approved `2026-11-28`)
 
 ---
 
@@ -17,7 +18,7 @@ The first full processing run of AMiner DBLP-Citation-network V10 completed with
 - **Metadata completeness gaps** were observed in `authors` (4 missing), `venue` (506,699 empty strings `""`, 16.46%), `abstract` (530,475 missing, 17.23%), and `references` (362,865 missing + 212,019 empty `[]`, 18.67%).
 - **Citation direction** remains `UNRESOLVED` pending DE-04 Project Lead approval, though statistical evidence strongly favors `paper_id -> reference_id` (`citing_paper_id -> cited_paper_id`) with **99.30%** year-ordering consistency (`paper_year >= ref_year`) across all 25,166,994 pairs.
 
-**Overall Assessment:** The first run is **diagnostically sound** for understanding V10's structure, but **must NOT be treated as the final canonical handoff** until the Data Contract (DE-04) is approved and the implementation gaps identified in Section 5 are addressed.
+**Overall Assessment:** The first run is **diagnostically sound** for understanding V10's structure, was generated under pre-contract draft rules, and **must NOT be treated or retroactively labeled as the canonical `v1.0.0` handoff**. Following Project Lead approval of [data-contract-v1.md](file:///d:/Src/citation-network-analytics/docs/data/data-contract-v1.md) on `2026-11-28`, the implementation gaps identified in Section 5 must be resolved before running the second full processing run into a new versioned output directory.
 
 ---
 
@@ -130,7 +131,7 @@ total_reference_entries (25,166,994)
 
 ## 5. Risks Requiring Correction Before Second Full Run
 
-1. **DE-04 Direction Approval:** Without Project Lead approval of `paper_id -> reference_id` as `citing_paper_id -> cited_paper_id`, downstream Spark Graph Construction (CG-EPIC) remains blocked from producing canonical directed edges.
-2. **Schema Alignment on `authors` Nullability & `extra_fields`:** Issue #6's proposed schema listed `"authors": ["string"]` without `null`, yet 4 real papers have `MISSING_AUTHORS` (`authors: null`). And `extra_fields` needs a fixed Spark-safe type (`string|null` JSON-serialized or `MAP<STRING, STRING>`).
+1. **DE-04 Direction Approval (Resolved Post-Audit on 2026-11-28):** At the time of the first run, Project Lead approval of `paper_id -> reference_id` as `citing_paper_id -> cited_paper_id` was pending. This decision has since been approved in [data-contract-v1.md](file:///d:/Src/citation-network-analytics/docs/data/data-contract-v1.md), unblocking the second-run implementation.
+2. **Schema Alignment on `authors` Nullability & `extra_fields_json`:** Issue #6's original proposal listed `"authors": ["string"]` without `null`, yet 4 real papers have `MISSING_AUTHORS` (`authors: null`). Approved Contract `1.0.0` sets `authors: array<string> | null` and `extra_fields_json: string | null`.
 3. **Summary Completeness:** `quality_summary.json` should aggregate `metadata_quality_flags` counts (including `abtract` typo and `extra_fields` counts) and basic `year`/`n_citation` min/max/zero stats so future runs are auditable without rescanning 3M records.
-4. **Terminology Alignment:** Rename `citation_edges_external.jsonl` to `reference_targets_unresolved.jsonl` (or `citation_edges_unresolved.jsonl`) so unresolved targets are not mislabeled as external.
+4. **Terminology Alignment:** Rename `citation_edges_external.jsonl` to `reference_targets_unresolved.jsonl` (approved in Contract `1.0.0`) so unresolved targets are not mislabeled as external.
