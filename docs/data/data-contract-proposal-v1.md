@@ -1,6 +1,9 @@
 # Data Contract Proposal — AMiner DBLP-Citation V10 (v1.0.0)
 
-**STATUS: DRAFT — PENDING PROJECT LEAD APPROVAL**
+**STATUS: SUPERSEDED** — Approved as [docs/data/data-contract-v1.md](file:///d:/Src/citation-network-analytics/docs/data/data-contract-v1.md) (`v1.0.0`, approved by Project Lead `Dyu20705` on `2026-11-28`, `Asia/Ho_Chi_Minh`).
+
+> [!IMPORTANT]
+> This proposal is retained for historical context only. Do **not** use this draft as the canonical specification; refer to [docs/data/data-contract-v1.md](file:///d:/Src/citation-network-analytics/docs/data/data-contract-v1.md) as the single source of truth.
 
 ---
 

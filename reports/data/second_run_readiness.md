@@ -1,57 +1,65 @@
 # Second Full Processing Run Readiness Checklist
 
-**Status:** `BLOCKED — WAITING FOR PROJECT LEAD APPROVAL (DE-04)`
+**Status:** `CONTRACT APPROVED — READY FOR SECOND-RUN IMPLEMENTATION`  
+**Authoritative Contract:** [data-contract-v1.md](file:///d:/Src/citation-network-analytics/docs/data/data-contract-v1.md) (`v1.0.0`)  
+**Approval Record:** Project Lead (`Dyu20705`) — `2026-11-28` (`Asia/Ho_Chi_Minh`)
+
+> [!IMPORTANT]
+> The second full processing run has **NOT** been executed yet, and second-run canonical output has **NOT** been generated. Contract approval unblocks implementation and testing, not downstream graph execution.
 
 ---
 
-## 1. First-Run Outputs Not Canonical
+## 1. First-Run Outputs Remain Exploratory & Non-Canonical
 
-The first full run at `data/processed/aminer_dblp_v10/v1/` was an exploratory/diagnostic run (`data_contract_version: null`, `reference_direction_status: "UNRESOLVED"`). It **MUST NOT** be treated as the final canonical handoff for Spark Graph Construction:
+The first full run at `data/processed/aminer_dblp_v10/v1/` was an exploratory/diagnostic run (`data_contract_version: null`, `reference_direction_status: "UNRESOLVED"`):
 
 - `data/processed/aminer_dblp_v10/v1/manifest.json` (`data_contract_version: null`, `UNRESOLVED`)
 - `data/processed/aminer_dblp_v10/v1/reference_pairs_internal_unoriented.jsonl` (unoriented intermediate pairs only)
 - `data/processed/aminer_dblp_v10/v1/papers_clean.jsonl` (generated under pre-contract draft rules)
 
-*Do not delete or overwrite `v1/` until the second run is ready to publish to a new versioned directory (e.g., `v2/` or `processed-v1/` after contract sign-off).*
+**Rules:**
+- First-run `v1/` **MUST NOT** be treated as canonical `v1.0.0` output.
+- First-run `v1/` **MUST NOT** be deleted or overwritten; the second full run **MUST** write to a new versioned output directory (e.g., `data/processed/aminer_dblp_v10/v2/` or `processed-v1/`).
 
 ---
 
-## 2. Decisions Requiring Project Lead Approval Before Second Run
+## 2. Completed Approval Gates (DE-04)
 
-- [ ] **Approve Citation Direction (DE-04):** Confirm `paper_id -> reference_id` maps to `citing_paper_id -> cited_paper_id` based on [reference_direction_evidence.json](file:///d:/Src/citation-network-analytics/data/processed/aminer_dblp_v10/v1/reports/reference_direction_evidence.json) (99.30% `paper_year >= ref_year`, 463,764 `n_citation = 0` with non-empty `references`).
-- [ ] **Approve `PaperRecord` Schema (`data-contract-proposal-v1.md`):**
-  - [ ] Confirm `authors: ["string"] | null` (accommodating the 4 `MISSING_AUTHORS` records).
-  - [ ] Confirm `extra_fields_json: string | null` for Spark static schema compatibility.
-  - [ ] Confirm `reference_targets_unresolved.jsonl` (or `citation_edges_external.jsonl`) naming.
-- [ ] **Freeze Data Contract v1.0.0** in `docs/data/data-contract-v1.md` and update Issue #6.
+- [x] **Approve Citation Direction (DE-04):** `paper_id -> reference_id` mapped to `citing_paper_id -> cited_paper_id` (`reference_direction_status: "RESOLVED"`), supported by [reference_direction_evidence.json](file:///d:/Src/citation-network-analytics/data/processed/aminer_dblp_v10/v1/reports/reference_direction_evidence.json) (99.30% `paper_year >= ref_year`, 463,764 `n_citation = 0` with non-empty `references`) — *Approved by Project Lead (`Dyu20705`) on `2026-11-28`*.
+- [x] **Approve `PaperRecord` Schema (`data-contract-v1.md`):**
+  - [x] `authors: array<string> | null` (missing remains `null`, accommodating the 4 `MISSING_AUTHORS` records).
+  - [x] `extra_fields_json: string | null` (deterministically serialized with sorted keys on every canonical `PaperRecord`).
+  - [x] `reference_targets_unresolved.jsonl` (`{"paper_id": "string", "reference_id": "string"}`, audit-only).
+  - [x] Abstract alias resolution (`abstract` vs `abtract`), year/citation validation, duplicate handling, quarantine provenance, UTF-8 LF JSONL serialization, and `data_contract_version = 1.0.0`.
+- [x] **Freeze Data Contract v1.0.0** in [data-contract-v1.md](file:///d:/Src/citation-network-analytics/docs/data/data-contract-v1.md) and update [contract_decision_matrix.md](file:///d:/Src/citation-network-analytics/reports/data/contract_decision_matrix.md).
 
 ---
 
-## 3. Required Implementation Changes Before Second Run
+## 3. Pending Implementation Gates (Required Before Second Run)
 
-*(Do not implement until Project Lead approves the contract; list for the implementation PR after approval)*
-
-- [ ] Update `normalizer.py` to emit `extra_fields_json: string | null` consistently on every `papers_clean.jsonl` record (and flag empty string elements inside `authors` if any).
-- [ ] Update `pipeline.py` to aggregate `metadata_quality_flags` counts (including `ABSTRACT_FROM_ABTRACT_TYPO`, `HAS_EXTRA_FIELDS`) and `year` / `n_citation` min/max/zero stats into `reports/data_quality/quality_summary.json`.
-- [ ] Align unresolved reference filename (`reference_targets_unresolved.jsonl`) and copy/place `reference_direction_evidence.json` consistently with the Google Drive handoff layout (`README_HANDOFF.md` + `manifest.json`).
+- [ ] Update `scripts/aminer_v10/normalizer.py` to emit `extra_fields_json: string | null` consistently on every `papers_clean.jsonl` record (and flag empty string elements inside `authors` if any).
+- [ ] Update `scripts/aminer_v10/pipeline.py` to aggregate `metadata_quality_flags` counts (including `ABSTRACT_FROM_ABTRACT_TYPO`, `BOTH_ABSTRACT_AND_ABTRACT_PRESENT`, `ABSTRACT_ABTRACT_CONFLICT`, `OUT_OF_RANGE_YEAR`, `NEGATIVE_N_CITATION`) and `year` / `n_citation` min/max/zero stats into `reports/data_quality/quality_summary.json`.
+- [ ] Update `scripts/aminer_v10/pipeline.py` to emit `reference_targets_unresolved.jsonl` (replacing `citation_edges_external.jsonl`) and place/reference `reference_direction_evidence.json` consistently with the handoff layout (`README_HANDOFF.md` + `manifest.json`).
 - [ ] Add file logging (`logs/processing.log`) alongside console logging.
-- [ ] Update unit tests in `tests/test_prepare_graph_data.py` to assert the frozen `1.0.0` schema and new summary fields.
+- [ ] Update unit tests in `tests/test_prepare_graph_data.py` to assert the approved `1.0.0` schema (`extra_fields_json`, `reference_targets_unresolved.jsonl`, summary aggregates).
 
 ---
 
-## 4. Pre-Run Validation & Expected Second-Run Output Contract
+## 4. Pending Execution Gates & Expected Second-Run Output Contract
 
 Before starting the second full run:
 - [ ] All unit tests pass (`pytest -v tests/test_prepare_graph_data.py`).
-- [ ] Target output directory is clean or versioned (`data/processed/aminer_dblp_v10/v2/` or `processed-v1/`).
+- [ ] Target output directory is a clean, new versioned directory (`data/processed/aminer_dblp_v10/v2/` or `processed-v1/`).
 - [ ] CLI invoked with `--contract-direction paper_to_ref --data-contract-version 1.0.0`.
+- [ ] Second full processing run executed and verified (not yet run).
+- [ ] Final `manifest.json` verified to declare `"data_contract_version": "1.0.0"`, `"reference_direction_status": "RESOLVED"`, and `"reference_direction_convention": "citing_paper_id -> cited_paper_id"`.
 
-Expected second-run canonical outputs:
+Expected second-run canonical output layout (to be generated):
 ```text
-<output-dir>/
-├── papers_clean.jsonl                       # 3,079,007 canonical PaperRecord rows
-├── citation_edges_internal.jsonl            # 25,166,994 {"citing_paper_id", "cited_paper_id"} rows
-├── reference_targets_unresolved.jsonl       # 0 rows (verified by invariant)
+<new-versioned-output-dir>/
+├── papers_clean.jsonl                       # Canonical PaperRecord rows (with extra_fields_json)
+├── citation_edges_internal.jsonl            # {"citing_paper_id", "cited_paper_id"} rows
+├── reference_targets_unresolved.jsonl       # {"paper_id", "reference_id"} audit-only rows
 ├── quarantine/
 │   ├── records.jsonl
 │   └── reference_entries.jsonl

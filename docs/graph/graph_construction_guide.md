@@ -1,54 +1,58 @@
 # Hướng dẫn cho Người 3 — Nhận dữ liệu & Xây dựng Citation Graph (CG-01 → CG-EPIC)
 
-Tài liệu này hướng dẫn thành viên phụ trách **Graph Construction (Người 3)** tiếp nhận bộ dữ liệu đã xử lý `processed-v1/` từ Google Drive, xác minh tính toàn vẹn ở bước **CG-01**, và dựng Citation Graph trên Spark/HDFS theo đúng phạm vi **CG-EPIC (#11)**.
+Tài liệu này hướng dẫn thành viên phụ trách **Graph Construction (Người 3)** tiếp nhận bộ dữ liệu canonical đã xử lý theo [Data Contract v1.0.0](file:///d:/Src/citation-network-analytics/docs/data/data-contract-v1.md) (`processed-v1/` hoặc thư mục versioned của second run) từ Google Drive, xác minh tính toàn vẹn ở bước **CG-01**, và dựng Citation Graph trên Spark/HDFS theo đúng phạm vi **CG-EPIC (#11)**.
+
+> [!NOTE]
+> **Nguồn chuẩn schema:** [docs/data/data-contract-v1.md](file:///d:/Src/citation-network-analytics/docs/data/data-contract-v1.md) (`data_contract_version = 1.0.0`, đã được Project Lead `Dyu20705` phê duyệt ngày `2026-11-28`). Không sử dụng dữ liệu exploratory `v1/` trước khi phê duyệt contract làm đầu vào canonical.
 
 ---
 
 ## 1. Bước CG-01: Tải dữ liệu & Xác minh Checksum (Input Validation)
 
-Sau khi tải thư mục `processed-v1/` từ Google Drive về máy/cluster, **bắt buộc** kiểm tra SHA-256 so với `manifest.json` trước khi đưa vào HDFS:
+Sau khi tải thư mục bàn giao canonical từ Google Drive về máy/cluster, **bắt buộc** kiểm tra SHA-256 so với `manifest.json` trước khi đưa vào HDFS:
 
 ### Linux / macOS
 ```bash
 cd processed-v1
-sha256sum papers_clean.jsonl citation_edges_internal.jsonl citation_edges_external.jsonl
+sha256sum papers_clean.jsonl citation_edges_internal.jsonl reference_targets_unresolved.jsonl
 cat manifest.json
 ```
 
 ### Windows (PowerShell)
 ```powershell
 cd processed-v1
-Get-FileHash papers_clean.jsonl, citation_edges_internal.jsonl, citation_edges_external.jsonl -Algorithm SHA256
+Get-FileHash papers_clean.jsonl, citation_edges_internal.jsonl, reference_targets_unresolved.jsonl -Algorithm SHA256
 Get-Content manifest.json
 ```
 
 ### Tiêu chí đánh dấu `READY`
 - `manifest.json` có `"processing_status": "SUCCESS"`, `"reference_direction_status": "RESOLVED"`, `"reference_direction_convention": "citing_paper_id -> cited_paper_id"`, `"data_contract_version": "1.0.0"`.
-- SHA-256 và byte size của `papers_clean.jsonl` (`3,079,007` dòng, `3,493,211,273` bytes) và `citation_edges_internal.jsonl` (`25,166,994` dòng, `2,969,705,292` bytes) khớp 100% với `manifest.json`.
+- SHA-256 và byte size của `papers_clean.jsonl`, `citation_edges_internal.jsonl` và `reference_targets_unresolved.jsonl` khớp 100% với `manifest.json`.
 - `reports/data_quality/quality_summary.json` có `"all_passed": true`.
+- `reference_targets_unresolved.jsonl` (`{"paper_id": "string", "reference_id": "string"}`) chỉ dùng cho mục đích audit; **không bao giờ** tạo graph node hoặc internal graph edge từ file này.
 - Nếu sai checksum hoặc thiếu file → **KHÔNG** chạy Spark job, đánh dấu `BLOCKED` và báo lại cho Người 2.
 
 ---
 
 ## 2. Đưa dữ liệu lên HDFS
 
-Giữ nguyên JSONL plain text (UTF-8, không BOM) để HDFS/Spark chia block và đọc song song:
+Giữ nguyên JSONL plain text (UTF-8, không BOM, LF `\n`) để HDFS/Spark chia block và đọc song song:
 
 ```bash
 hdfs dfs -mkdir -p /project/citation-network/v10/processed/v1/papers_clean
 hdfs dfs -mkdir -p /project/citation-network/v10/processed/v1/citation_edges_internal
-hdfs dfs -mkdir -p /project/citation-network/v10/processed/v1/citation_edges_external
+hdfs dfs -mkdir -p /project/citation-network/v10/processed/v1/reference_targets_unresolved
 
 hdfs dfs -put papers_clean.jsonl /project/citation-network/v10/processed/v1/papers_clean/
 hdfs dfs -put citation_edges_internal.jsonl /project/citation-network/v10/processed/v1/citation_edges_internal/
-hdfs dfs -put citation_edges_external.jsonl /project/citation-network/v10/processed/v1/citation_edges_external/
+hdfs dfs -put reference_targets_unresolved.jsonl /project/citation-network/v10/processed/v1/reference_targets_unresolved/
 ```
 
 ---
 
 ## 3. Đọc dữ liệu trong PySpark bằng Explicit Schema (Không dùng `inferSchema`)
 
-Không dùng `inferSchema` trên dữ liệu lớn (~3.49 GB nodes + ~2.97 GB edges) và **không** dùng `.collect()`. Khai báo tường minh `StructType`:
+Không dùng `inferSchema` trên dữ liệu lớn (~3.49 GB+ nodes + ~2.97 GB edges) và **không** dùng `.collect()`. Khai báo tường minh `StructType` khớp với [Data Contract v1.0.0](file:///d:/Src/citation-network-analytics/docs/data/data-contract-v1.md):
 
 ```python
 from pyspark.sql import SparkSession
@@ -59,12 +63,13 @@ spark = SparkSession.builder.appName("CitationGraphConstruction-V10").getOrCreat
 paper_schema = StructType([
     StructField("paper_id", StringType(), nullable=False),
     StructField("title", StringType(), nullable=True),
-    StructField("authors", ArrayType(StringType()), nullable=True),  # 4 records have null authors
+    StructField("authors", ArrayType(StringType()), nullable=True),  # nullable per D2 (4 records have null authors)
     StructField("venue", StringType(), nullable=True),
     StructField("year", IntegerType(), nullable=True),
     StructField("n_citation_source", IntegerType(), nullable=True),
     StructField("abstract", StringType(), nullable=True),
     StructField("metadata_quality_flags", ArrayType(StringType()), nullable=False),
+    StructField("extra_fields_json", StringType(), nullable=True),  # deterministic sorted-key JSON string or null per D3
 ])
 
 edge_schema = StructType([
