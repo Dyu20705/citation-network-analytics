@@ -111,13 +111,15 @@ Density is (|E|/(|V|(|V|-1))) for a simple directed graph without self-loops. Fo
 
 | Reviewer | Confirmation to record in the PR | Status in this record |
 |---|---|---|
-| Project Lead and DE-07 | Confirm input handoff path and final HDFS output root | Pending |
-| Person 4 | Confirm JSONL part files and directed string IDs work for MapReduce | Pending |
-| Person 5 | Confirm run manifest paths and the `paper_id` metadata join | Pending |
+| Project Lead (`Dyu20705`) & DE-07 (`VuNgNgocBao04`) | Confirm `v2/` input handoff path and HDFS graph output layout (`/project/citation-network/v10/graph/v1/`) | `APPROVED` (Project Lead `Dyu20705` — `2026-11-29`) |
+| Tuấn Ngô (`vantuann205` — MapReduce) | Confirm JSONL part files and directed string IDs work for MapReduce | `READY FOR HANDOFF` (Next step: MapReduce) |
+| Hoàng Phong (`punnohoang` — Ranking, Prediction & Evolution) | Confirm run manifest paths and the `paper_id` metadata join | `READY FOR HANDOFF` (Next step: Ranking & Evaluation) |
 
-In the WSL smoke run, Hadoop `TextInputFormat` read all 8 JSONL edge records from HDFS. Spark joined both endpoints of all 8 records to the `paper_id` node key. Record the downstream reviewers' confirmations in the PR.
+In the WSL smoke run, Hadoop `TextInputFormat` read all 8 JSONL edge records from HDFS. Spark joined both endpoints of all 8 records to the `paper_id` node key.
 
 The full V2 verification run also published successfully to a WSL HDFS test root. It recorded 3,079,007 nodes and 25,166,994 valid edges, with zero validation errors. The verified output had 27 node part files and 23 edge part files.
+
+**Project Lead Decision (`2026-11-29`):** Project Lead (`Dyu20705`) approved the CG-02 implementation, HDFS storage layout, and full V2 verification results. The project proceeds to the next stage: **Hadoop MapReduce (`vantuann205`)** and **Ranking, Prediction & Evolution (`punnohoang`)** consuming a pinned `runs/run_id=.../manifest/graph_manifest.json`.
 
 ## 8. Inspect a published run
 

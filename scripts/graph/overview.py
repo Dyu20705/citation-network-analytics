@@ -169,6 +169,7 @@ def main():
         with SparkSession.builder.appName("CG02-CitationOverview").getOrCreate() as spark:
             spark.sparkContext.setLogLevel("WARN")
             papers, flows = summarize_graph(spark, manifest)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open("xb") as stream:
             draw_overview(papers, flows).write(stream, encoding="utf-8", xml_declaration=True)
     except (KeyError, OSError, ValueError, subprocess.CalledProcessError) as error:

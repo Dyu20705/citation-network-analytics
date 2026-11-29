@@ -9,6 +9,7 @@ from itertools import islice
 from math import hypot
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlparse
+from urllib.request import url2pathname
 from xml.etree.ElementTree import Element, ElementTree, SubElement
 
 from scripts.graph.run_manager import PUBLISHABLE_STATUSES
@@ -27,7 +28,7 @@ def read_manifest(run_dir):
 
 def local_path(location):
     if location.startswith("file://"):
-        return Path(unquote(urlparse(location).path))
+        return Path(url2pathname(unquote(urlparse(location).path)))
     return Path(location)
 
 
@@ -41,8 +42,9 @@ def part_records(directory):
 
     entries = subprocess.check_output(hdfs_command("-ls", "-C", directory))
     uri = urlparse(directory)
-    for part in sorted(entries.decode("utf-8").splitlines()):
-        if not PurePosixPath(part).match("part-*.json"):
+    for raw_part in sorted(entries.decode("utf-8").splitlines()):
+        part = raw_part.strip()
+        if not part or not PurePosixPath(part).match("part-*.json"):
             continue
         if part.startswith("/"):
             part = uri._replace(path=part).geturl()
@@ -170,6 +172,7 @@ def main():
             with closing(part_records(f"{run_dir}/nodes")) as stream:
                 nodes = [row["paper_id"] for row in islice(stream, args.limit)]
         drawing = draw_preview(edges, nodes, edge_count)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open("xb") as stream:
             drawing.write(stream, encoding="utf-8", xml_declaration=True)
     except (OSError, KeyError, ValueError, subprocess.CalledProcessError) as error:
