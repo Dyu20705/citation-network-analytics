@@ -12,7 +12,7 @@ def _blank_id_condition(column: str):
         F.col(column).isNotNull()
         & (
             F.length(
-                F.regexp_replace(F.col(column), r"\s", "")
+                F.regexp_replace(F.col(column), r"(?U)[\s\x1c-\x1f]", "")
             )
             == 0
         )
@@ -188,4 +188,19 @@ def validate_graph(
         "candidate_edge_count": candidate_edge_count,
         "valid_edge_count": valid_edge_count,
         "checks": checks,
+    }
+
+
+def validate_unresolved_references(nodes, unresolved):
+    """Check the audit data without adding any of its rows to the graph."""
+    node_ids = nodes.select("paper_id")
+    return {
+        "unresolved_missing_source_count": unresolved.join(
+            node_ids, "paper_id", "left_anti"
+        ).count(),
+        "unresolved_present_target_count": unresolved.join(
+            node_ids.select(F.col("paper_id").alias("reference_id")),
+            "reference_id",
+            "left_semi",
+        ).count(),
     }

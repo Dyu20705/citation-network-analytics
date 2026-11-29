@@ -14,3 +14,5 @@ EDGE_REQUIRED_COLUMNS = (
     "citing_paper_id",
     "cited_paper_id",
 )
+
+UNRESOLVED_REQUIRED_COLUMNS = ("paper_id", "reference_id")

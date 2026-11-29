@@ -88,6 +88,7 @@ class RunManagerTest(unittest.TestCase):
         edge_content=None,
         unresolved_filename="reference_targets_unresolved.jsonl",
         create_unresolved=True,
+        unresolved_content=b'{"paper_id":"A","reference_id":"outside"}\n',
     ):
         nodes_bytes = node_content or (
             b'{"paper_id":"A","title":null,"authors":null,"venue":null,'
@@ -97,7 +98,7 @@ class RunManagerTest(unittest.TestCase):
         edges_bytes = edge_content or (
             b'{"citing_paper_id":"A","cited_paper_id":"B"}\n'
         )
-        unresolved_bytes = b'{"paper_id":"A","reference_id":"outside"}\n'
+        unresolved_bytes = unresolved_content
         nodes_path = self.root / "papers_clean.jsonl"
         edges_path = self.root / "citation_edges_internal.jsonl"
         unresolved_path = self.root / "audit" / unresolved_filename
@@ -498,6 +499,12 @@ class RunManagerTest(unittest.TestCase):
         )
 
         self.assertEqual(result.status, SUCCESS)
+
+    def test_unresolved_schema_is_checked_even_if_checksum_matches(self):
+        inputs = self._create_source_manifest(unresolved_content=b'{"paper_id":"A"}\n')
+        result = self._preflight(*inputs)
+        self.assertEqual(result.status, BLOCKED)
+        self.assertTrue(any("reference_id" in reason for reason in result.reasons))
 
     def test_missing_extra_fields_json_key_is_blocked(self):
         node = (

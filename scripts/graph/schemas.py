@@ -41,6 +41,13 @@ EDGE_SCHEMA = StructType(
     ]
 )
 
+UNRESOLVED_SCHEMA = StructType(
+    [
+        StructField("paper_id", StringType(), nullable=False),
+        StructField("reference_id", StringType(), nullable=False),
+    ]
+)
+
 def get_node_schema() -> StructType:
     """Return the explicit schema for canonical graph nodes."""
     return NODE_SCHEMA

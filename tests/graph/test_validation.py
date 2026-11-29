@@ -3,8 +3,8 @@ import unittest
 from pyspark.sql import SparkSession
 from pyspark.sql.types import StructField, StructType
 
-from scripts.graph.schemas import EDGE_SCHEMA, NODE_SCHEMA
-from scripts.graph.validation import validate_graph
+from scripts.graph.schemas import EDGE_SCHEMA, NODE_SCHEMA, UNRESOLVED_SCHEMA
+from scripts.graph.validation import validate_graph, validate_unresolved_references
 
 
 class GraphValidationTest(unittest.TestCase):
@@ -187,6 +187,16 @@ class GraphValidationTest(unittest.TestCase):
         self.assertEqual(result["checks"]["dangling_target_count"], 1)
         self.assertEqual(result["valid_edge_count"], 0)
         self.assertEqual(result["validation_status"], "FAILED")
+
+
+    def test_audit_references_require_known_sources_and_missing_targets(self):
+        unresolved = self.spark.createDataFrame(
+            [("A", "outside"), ("A", "B"), ("missing", "outside")], UNRESOLVED_SCHEMA
+        )
+        self.assertEqual(validate_unresolved_references(self._nodes(("A", "B")), unresolved), {
+            "unresolved_missing_source_count": 1,
+            "unresolved_present_target_count": 1,
+        })
 
 
 if __name__ == "__main__":
