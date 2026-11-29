@@ -34,7 +34,7 @@ class PipelineConfig:
     output_dir: Path
     overwrite: bool = False
     progress_interval: int = 100_000
-    contract_direction: str | None = None  # None | 'paper_to_ref' | 'ref_to_paper'
+    contract_direction: str | None = None  # None | 'paper_to_ref'
     data_contract_version: str | None = None
     temp_dir: Path | None = None
 
@@ -103,12 +103,68 @@ def _decode_physical_line(raw_bytes: bytes, line_no: int) -> tuple[str | None, b
         return None, bom_stripped
 
 
+def _write_handoff_readme(staging_dir: Path, manifest: dict[str, Any]) -> None:
+    """Write a canonical README_HANDOFF.md summarizing artifacts, checksums, and schemas."""
+    rows = [
+        f"| `{entry['filename']}` | {entry['record_count']:,} | {entry['byte_size']:,} | `{entry['sha256']}` |"
+        for entry in manifest["output_files"]
+    ]
+    table_body = "\n".join(rows)
+    content = (
+        f"# Data Handoff — {manifest['dataset_name']} {manifest['dataset_version']}\n\n"
+        f"- **Dataset:** `{manifest['dataset_name']}` (`{manifest['dataset_version']}`)\n"
+        f"- **Parser Version:** `{manifest['parser_version']}`\n"
+        f"- **Data Contract Version:** `{manifest['data_contract_version']}`\n"
+        f"- **Reference Direction Status:** `{manifest['reference_direction_status']}`\n"
+        f"- **Edge Direction Convention:** `{manifest['reference_direction_convention']}`\n"
+        f"- **Processing Timestamp (UTC):** `{manifest['processing_timestamp']}`\n"
+        f"- **Processing Status:** `{manifest['processing_status']}` (`invariants_check.all_passed = true`)\n\n"
+        "---\n\n"
+        "## 1. Files, Record Counts & SHA-256 Checksums\n\n"
+        "| File | Record Count | Byte Size | SHA-256 |\n"
+        "|---|---:|---:|---|\n"
+        f"{table_body}\n\n"
+        "---\n\n"
+        "## 2. Canonical Schemas (Data Contract v1.0.0)\n\n"
+        "### `papers_clean.jsonl`\n"
+        "```json\n"
+        "{\n"
+        '  "paper_id": "string (required, non-null)",\n'
+        '  "title": "string | null",\n'
+        '  "authors": ["string"] | null,\n'
+        '  "venue": "string | null",\n'
+        '  "year": "integer | null",\n'
+        '  "n_citation_source": "integer | null",\n'
+        '  "abstract": "string | null",\n'
+        '  "metadata_quality_flags": ["string (required, non-null)"],\n'
+        '  "extra_fields_json": "string | null"\n'
+        "}\n"
+        "```\n\n"
+        "### `citation_edges_internal.jsonl`\n"
+        "```json\n"
+        "{\n"
+        '  "citing_paper_id": "string",\n'
+        '  "cited_paper_id": "string"\n'
+        "}\n"
+        "```\n\n"
+        "### `reference_targets_unresolved.jsonl` (Audit-Only)\n"
+        "```json\n"
+        "{\n"
+        '  "paper_id": "string",\n'
+        '  "reference_id": "string"\n'
+        "}\n"
+        "```\n"
+    )
+    with open(staging_dir / "README_HANDOFF.md", "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(content)
+
+
 def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
     """Execute the full streaming pipeline using staging and atomic publish."""
-    if config.contract_direction not in (None, "paper_to_ref", "ref_to_paper"):
+    if config.contract_direction not in (None, "paper_to_ref"):
         raise ValueError(
             f"Invalid contract_direction: {config.contract_direction!r}. "
-            "Expected None, 'paper_to_ref', or 'ref_to_paper'."
+            "Data Contract v1.0.0 locks contract_direction to 'paper_to_ref' (or None for unoriented)."
         )
 
     output_dir = config.output_dir.resolve()
@@ -127,8 +183,17 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
     quarantine_dir = staging_dir / "quarantine"
     reports_dir = staging_dir / "reports"
     dq_reports_dir = reports_dir / "data_quality"
+    logs_dir = staging_dir / "logs"
     quarantine_dir.mkdir(parents=True, exist_ok=True)
     dq_reports_dir.mkdir(parents=True, exist_ok=True)
+    logs_dir.mkdir(parents=True, exist_ok=True)
+
+    log_file_path = logs_dir / "processing.log"
+    file_handler = logging.FileHandler(log_file_path, encoding="utf-8")
+    file_handler.setFormatter(
+        logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+    )
+    LOGGER.addHandler(file_handler)
 
     db_dir = config.temp_dir.resolve() if config.temp_dir else staging_dir
     db_dir.mkdir(parents=True, exist_ok=True)
@@ -301,17 +366,23 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
         LOGGER.info("Starting Pass 2: normalizing papers and classifying references...")
         papers_clean_path = staging_dir / "papers_clean.jsonl"
         ref_internal_path = staging_dir / "reference_pairs_internal_unoriented.jsonl"
-        ref_external_path = staging_dir / "reference_pairs_external_unresolved.jsonl"
+        ref_unresolved_path = staging_dir / "reference_targets_unresolved.jsonl"
         q_refs_path = quarantine_dir / "reference_entries.jsonl"
 
         directed_internal_path = staging_dir / "citation_edges_internal.jsonl"
-        directed_external_path = staging_dir / "citation_edges_external.jsonl"
 
         field_stats = _new_field_stats()
+        flag_counts: collections.Counter[str] = collections.Counter()
+        year_min: int | None = None
+        year_max: int | None = None
+        ncit_min: int | None = None
+        ncit_max: int | None = None
+        ncit_zero_count = 0
+
         ref_counts: dict[str, int] = {
             "total_reference_entries": 0,
             "internal_reference_pairs": 0,
-            "external_unresolved_reference_pairs": 0,
+            "unresolved_reference_pairs": 0,
             "invalid_reference_entries": 0,
             "duplicate_reference_occurrences": 0,
             "self_reference_occurrences": 0,
@@ -340,22 +411,16 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
         emitted_papers = 0
         pass2_lines = 0
 
-        dir_int_fh = (
+        internal_out_fh = (
             open(directed_internal_path, "w", encoding="utf-8", newline="\n")
-            if config.contract_direction is not None
-            else None
-        )
-        dir_ext_fh = (
-            open(directed_external_path, "w", encoding="utf-8", newline="\n")
-            if config.contract_direction is not None
-            else None
+            if config.contract_direction == "paper_to_ref"
+            else open(ref_internal_path, "w", encoding="utf-8", newline="\n")
         )
 
         try:
             with (
                 open(papers_clean_path, "w", encoding="utf-8", newline="\n") as papers_fh,
-                open(ref_internal_path, "w", encoding="utf-8", newline="\n") as ref_int_fh,
-                open(ref_external_path, "w", encoding="utf-8", newline="\n") as ref_ext_fh,
+                open(ref_unresolved_path, "w", encoding="utf-8", newline="\n") as ref_unres_fh,
                 open(quarantine_records_path, "a", encoding="utf-8", newline="\n") as q_rec_fh,
                 open(q_refs_path, "w", encoding="utf-8", newline="\n") as q_ref_fh,
             ):
@@ -413,9 +478,24 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
                             normalized = normalize_paper_record(obj, paper_id, field_stats)
                             _write_jsonl_line(papers_fh, normalized)
                             emitted_papers += 1
+                            flag_counts.update(normalized["metadata_quality_flags"])
+
+                            paper_year_stat = normalized["year"]
+                            if paper_year_stat is not None:
+                                if year_min is None or paper_year_stat < year_min:
+                                    year_min = paper_year_stat
+                                if year_max is None or paper_year_stat > year_max:
+                                    year_max = paper_year_stat
 
                             raw_refs = obj.get("references")
                             ncit = normalized["n_citation_source"]
+                            if ncit is not None:
+                                if ncit_min is None or ncit < ncit_min:
+                                    ncit_min = ncit
+                                if ncit_max is None or ncit > ncit_max:
+                                    ncit_max = ncit
+                                if ncit == 0:
+                                    ncit_zero_count += 1
 
                             # Update n_citation vs references evidence
                             if ncit is not None and isinstance(raw_refs, list):
@@ -469,6 +549,7 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
                                 continue
 
                             seen_refs: set[str] = set()
+                            ordered_unique_refs: list[str] = []
                             paper_year = normalized["year"]
 
                             for ref_idx, ref_entry in enumerate(raw_refs):
@@ -520,25 +601,25 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
                                     continue
 
                                 seen_refs.add(ref_id)
-                                target_info = index.get_paper_info(ref_id)
+                                ordered_unique_refs.append(ref_id)
+
+                            ref_targets = index.get_papers_status_year_batch(ordered_unique_refs)
+                            for ref_id in ordered_unique_refs:
+                                target_info = ref_targets.get(ref_id)
                                 if target_info is not None and target_info[0] == "accepted":
                                     ref_counts["internal_reference_pairs"] += 1
-                                    _write_jsonl_line(
-                                        ref_int_fh,
-                                        {"paper_id": paper_id, "reference_id": ref_id},
-                                    )
-                                    if dir_int_fh is not None:
-                                        citing, cited = (
-                                            (paper_id, ref_id)
-                                            if config.contract_direction == "paper_to_ref"
-                                            else (ref_id, paper_id)
-                                        )
+                                    if config.contract_direction == "paper_to_ref":
                                         _write_jsonl_line(
-                                            dir_int_fh,
+                                            internal_out_fh,
                                             {
-                                                "citing_paper_id": citing,
-                                                "cited_paper_id": cited,
+                                                "citing_paper_id": paper_id,
+                                                "cited_paper_id": ref_id,
                                             },
+                                        )
+                                    else:
+                                        _write_jsonl_line(
+                                            internal_out_fh,
+                                            {"paper_id": paper_id, "reference_id": ref_id},
                                         )
 
                                     evidence_years["total_internal_pairs"] += 1
@@ -554,29 +635,13 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
                                     else:
                                         evidence_years["pairs_missing_year"] += 1
                                 else:
-                                    ref_counts["external_unresolved_reference_pairs"] += 1
+                                    ref_counts["unresolved_reference_pairs"] += 1
                                     _write_jsonl_line(
-                                        ref_ext_fh,
+                                        ref_unres_fh,
                                         {"paper_id": paper_id, "reference_id": ref_id},
                                     )
-                                    if dir_ext_fh is not None:
-                                        citing, cited = (
-                                            (paper_id, ref_id)
-                                            if config.contract_direction == "paper_to_ref"
-                                            else (ref_id, paper_id)
-                                        )
-                                        _write_jsonl_line(
-                                            dir_ext_fh,
-                                            {
-                                                "citing_paper_id": citing,
-                                                "cited_paper_id": cited,
-                                            },
-                                        )
         finally:
-            if dir_int_fh is not None:
-                dir_int_fh.close()
-            if dir_ext_fh is not None:
-                dir_ext_fh.close()
+            internal_out_fh.close()
 
         # ------------------------------------------------------------------
         # Invariant Verification
@@ -598,7 +663,7 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
         )
         ref_reconciliation_ok = ref_counts["total_reference_entries"] == (
             ref_counts["internal_reference_pairs"]
-            + ref_counts["external_unresolved_reference_pairs"]
+            + ref_counts["unresolved_reference_pairs"]
             + ref_counts["invalid_reference_entries"]
             + ref_counts["duplicate_reference_occurrences"]
             + ref_counts["self_reference_occurrences"]
@@ -638,6 +703,16 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
                 "breakdown": dict(sorted(id_error_breakdown.items())),
             },
             "field_quality_counts": field_stats,
+            "metadata_quality_flags_counts": dict(sorted(flag_counts.items())),
+            "year_stats": {
+                "min": year_min,
+                "max": year_max,
+            },
+            "n_citation_stats": {
+                "min": ncit_min,
+                "max": ncit_max,
+                "zero_count": ncit_zero_count,
+            },
             "invalid_year_count": (
                 field_stats["year"]["invalid_type"] + field_stats["year"]["out_of_range"]
             ),
@@ -742,15 +817,17 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
             db_path.unlink()
 
         # ------------------------------------------------------------------
-        # Write Manifest
+        # Write Manifest & Handoff README
         # ------------------------------------------------------------------
+        internal_filename = (
+            "citation_edges_internal.jsonl"
+            if config.contract_direction == "paper_to_ref"
+            else "reference_pairs_internal_unoriented.jsonl"
+        )
         output_file_specs: list[tuple[str, int]] = [
             ("papers_clean.jsonl", accepted_unique_papers),
-            ("reference_pairs_internal_unoriented.jsonl", ref_counts["internal_reference_pairs"]),
-            (
-                "reference_pairs_external_unresolved.jsonl",
-                ref_counts["external_unresolved_reference_pairs"],
-            ),
+            (internal_filename, ref_counts["internal_reference_pairs"]),
+            ("reference_targets_unresolved.jsonl", ref_counts["unresolved_reference_pairs"]),
             (
                 "quarantine/records.jsonl",
                 counters["malformed_json_records"]
@@ -768,16 +845,6 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
             ("reports/data_quality/quality_summary.json", 1),
             ("reports/reference_direction_evidence.json", 1),
         ]
-        if config.contract_direction is not None:
-            output_file_specs.extend(
-                [
-                    ("citation_edges_internal.jsonl", ref_counts["internal_reference_pairs"]),
-                    (
-                        "citation_edges_external.jsonl",
-                        ref_counts["external_unresolved_reference_pairs"],
-                    ),
-                ]
-            )
 
         output_files_manifest: list[dict[str, Any]] = []
         for rel_name, rec_count in output_file_specs:
@@ -791,6 +858,7 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
                 }
             )
 
+        processing_ts = datetime.now(timezone.utc).isoformat()
         manifest = {
             "dataset_name": "DBLP-Citation-network",
             "dataset_version": "V10",
@@ -799,18 +867,26 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
             "reference_direction_status": direction_status,
             "reference_direction_convention": (
                 "citing_paper_id -> cited_paper_id"
-                if config.contract_direction is not None
+                if config.contract_direction == "paper_to_ref"
                 else None
             ),
             "input_files": input_metadata,
             "output_files": output_files_manifest,
-            "processing_timestamp": datetime.now(timezone.utc).isoformat(),
+            "processing_timestamp": processing_ts,
             "processing_status": "SUCCESS",
             "known_warnings": known_warnings,
         }
         with open(staging_dir / "manifest.json", "w", encoding="utf-8", newline="\n") as fh:
             json.dump(manifest, fh, indent=2, ensure_ascii=False)
             fh.write("\n")
+
+        if config.contract_direction == "paper_to_ref":
+            _write_handoff_readme(staging_dir, manifest)
+
+        # Close file logger before atomic rename on Windows.
+        LOGGER.info("Finalizing staged outputs for %s", output_dir)
+        LOGGER.removeHandler(file_handler)
+        file_handler.close()
 
         # ------------------------------------------------------------------
         # Atomic Publish from Staging -> Output Directory
@@ -826,6 +902,11 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
             "direction_evidence": direction_evidence,
         }
     except Exception:
+        LOGGER.removeHandler(file_handler)
+        try:
+            file_handler.close()
+        except Exception:
+            pass
         if index is not None:
             try:
                 index.close()

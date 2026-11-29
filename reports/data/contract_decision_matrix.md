@@ -32,12 +32,10 @@
 - Observed reference-direction statistics: 99.30% of 25,166,994 internal pairs satisfy `paper_year >= ref_year` (95.91% `>`, 3.39% `==`, 0.70% `<`); 463,764 papers have `n_citation == 0` with non-empty `references`.
 - Exact counts of `abtract` vs `abstract`, `extra_fields`, and `year`/`n_citation` min/max distributions were not aggregated in first-run `quality_summary.json`.
 
-### Remaining Implementation Tasks (Before Second Full Run)
-- Update `scripts/aminer_v10/normalizer.py` to emit `extra_fields_json: string | null` on every canonical `PaperRecord`.
-- Update `scripts/aminer_v10/pipeline.py` to emit `reference_targets_unresolved.jsonl`, aggregate `metadata_quality_flags` counts and `year`/`n_citation` min/max/zero stats in `quality_summary.json`, and persist `logs/processing.log`.
-- Update `tests/test_prepare_graph_data.py` to assert the approved `1.0.0` schema and pass all tests before executing the second full run to a new versioned output directory.
+### Completed Implementation & Second-Run Verification (2026-11-28)
+- Updated `scripts/aminer_v10/normalizer.py` to emit `extra_fields_json: string | null` on every canonical `PaperRecord` and flag empty author elements.
+- Updated `scripts/aminer_v10/pipeline.py` and `scripts/prepare_graph_data.py` to lock `--contract-direction` to `paper_to_ref`, emit `reference_targets_unresolved.jsonl`, aggregate `metadata_quality_flags_counts` and `year`/`n_citation` stats in `quality_summary.json`, persist `logs/processing.log`, and generate `README_HANDOFF.md`.
+- Updated `tests/test_prepare_graph_data.py` (`3 passed`) and executed the canonical `v1.0.0` second run into `data/processed/aminer_dblp_v10/v2/` (`SUCCESS`, `RESOLVED`, `invariants_check.all_passed = true`).
 
-### External Downstream Compatibility Reviews (Pending — Separate from Project Lead Approval)
-- **Person 2 (DE / Pipeline Execution):** Verify second-run canonical output generation, manifest (`data_contract_version: "1.0.0"`, `reference_direction_status: "RESOLVED"`), and checksums.
-- **Person 4 (Hadoop MapReduce / Downstream):** Confirm downstream compatibility with `1.0.0` JSONL schemas and `citing_paper_id -> cited_paper_id` edge semantics.
-- **Person 5 (Ranking & Evaluation):** Confirm downstream compatibility with `OUT_OF_RANGE_YEAR` filtering and `n_citation_source` semantics.
+### Project Lead & Team Alignment (Approved to Proceed to CG)
+- **Project Lead (`Dyu20705`) — `2026-11-28`:** Confirmed offline alignment across Data Engineering (Ngọc Bảo — `VuNgNgocBao04`), Graph Construction (Đức Hiếu — `DHieu2105`), Hadoop MapReduce (Tuấn Ngô — `vantuann205`), and Ranking, Prediction & Evolution (Hoàng Phong — `punnohoang`). All DE gates are approved and closed; the project is unblocked to proceed to the **Graph Construction (CG)** phase using `data/processed/aminer_dblp_v10/v2/`.

@@ -1,14 +1,15 @@
 # Citation Graph Data Contract
 
-- **Owner:** Person 3 — Graph Construction
-- **Graph contract version:** 1.0.0
-- **Dataset:** AMiner DBLP-Citation-network V10
+**Owner:** Đức Hiếu (`DHieu2105`) — Graph Construction  
+**Status:** `APPROVED` — Aligned with [Data Contract v1.0.0](../data/data-contract-v1.md) (Project Lead `Dyu20705` — `2026-11-28`); ready for CG execution using `data/processed/aminer_dblp_v10/v2/`  
+**Graph contract version:** 1.0.0  
+**Dataset:** AMiner DBLP-Citation-network V10
 
 ## 1. Purpose and scope
 
 This contract defines the smallest stable directed-graph representation shared by Spark Graph Construction, Hadoop MapReduce, and Ranking & Evaluation. The graph is represented as a node dataset and a directed edge-list dataset. The edge list is the primary graph representation.
 
-The approved [DE-04 Data Contract v1.0.0](../data/data-contract-v1.md) defines the canonical schema, citation direction, and serialization. The DE-07 manifest identifies the input artifacts for each run. The [construction guide](graph_construction_guide.md) shows how to use the processed `v2` handoff.
+The approved [DE-04 Data Contract v1.0.0](../data/data-contract-v1.md) (`APPROVED — Project Lead Dyu20705 — 2026-11-28`) defines the canonical schema, citation direction, and serialization. DE-07's canonical handoff at `data/processed/aminer_dblp_v10/v2/manifest.json` is verified and ready for Graph Construction preflight. The [construction guide](graph_construction_guide.md) shows how to use the processed `v2` handoff.
 
 ## 2. Graph semantics
 
@@ -21,7 +22,7 @@ The simple directed graph is `G = (V, E)`.
 - A paper referenced by another paper is not created as a node unless it exists in the canonical node input.
 - Unresolved/external reference targets are retained only in upstream audit data and are excluded from (E).
 
-The approved direction is `citing_paper_id -> cited_paper_id`. The source paper cites the destination paper. Publication requires `reference_direction_status=RESOLVED` and a verified DE-07 handoff.
+**Approved direction:** `citing_paper_id -> cited_paper_id`; the source paper cites the destination paper. The matching manifest value is `reference_direction_status=RESOLVED` and publication requires a verified DE-07 handoff. Do not reverse this mapping.
 
 ## 3. Input datasets
 
@@ -99,7 +100,7 @@ If an invariant fails—including duplicate directed edges, self-loops, or dangl
 - Spark checks IDs and edges using distributed operations. The primary edge list and separate nodes support downstream jobs without an adjacency list, adjacency matrix, or graph database.
 - Apply the [part sizing policy](graph_storage_layout.md#4-file-format-and-partitioning) independently to nodes and edges.
 
-The concrete output serialization and field ordering must be reviewed with Person 4 (MapReduce) and Person 5 (Ranking & Evaluation) before the implementation is marked complete.
+The concrete output serialization and field ordering must be aligned with Tuấn Ngô (`vantuann205` — MapReduce) and Hoàng Phong (`punnohoang` — Ranking, Prediction & Evolution) before the implementation is marked complete.
 
 ## 7. Versioning
 
@@ -111,15 +112,16 @@ The concrete output serialization and field ordering must be reviewed with Perso
 
 ## 8. Ownership and handoff evidence
 
-| Item | Owner / reviewer | Required evidence |
+| Item | Owner / reviewer | Status / evidence |
 |---|---|---|
-| Approved schema and direction decisions | DE-04 / Project Lead | [Approved Data Contract v1.0.0](../data/data-contract-v1.md) |
-| DE-07 handoff | Person 2 / DE-07 | Manifest declaring and verifying the required files and their actual paths |
-| Graph contract and HDFS layout | Person 3 | This document and storage layout |
-| MapReduce compatibility | Person 4 | Review of node/edge serialization and paths |
-| Ranking input compatibility | Person 5 | Review of graph schema and metadata availability |
-| Final HDFS layout | Project Lead and DE-07 | Pinned DE-07 handoff location and approved graph output root |
+| Approved schema and direction decisions | Project Lead (`Dyu20705`) | `APPROVED` (`2026-11-28`) in [data-contract-v1.md](../data/data-contract-v1.md) |
+| DE-07 canonical handoff | Ngọc Bảo (`VuNgNgocBao04`) / DE-07 | `COMPLETED` (`2026-11-28`) at `data/processed/aminer_dblp_v10/v2/manifest.json` |
+| Graph contract and HDFS layout | Đức Hiếu (`DHieu2105`) | This document and [graph_storage_layout.md](graph_storage_layout.md) |
+| MapReduce & Ranking/Prediction/Evolution alignment | Project Lead (`Dyu20705`), Tuấn Ngô (`vantuann205`), Hoàng Phong (`punnohoang`) | Offline alignment confirmed by Project Lead (`2026-11-28`); ready for CG execution |
 
 ## 9. Handoff and review gates
 
-Use the manifest from the DE-07 handoff for the target run. Pipeline preflight verifies the declared paths, checksums, byte sizes, counts, JSONL encoding, and schemas for the three graph-facing inputs. The [decision and review record](graph_storage_layout.md#7-decision-and-review-record) tracks downstream acceptance separately from successful validation.
+1. [Data Contract v1.0.0](../data/data-contract-v1.md) is approved and present in the repository.
+2. `v1/` is reconciled as exploratory/non-canonical and preserved untouched; `data/processed/aminer_dblp_v10/v2/` is the approved canonical `v1.0.0` DE-07 handoff.
+3. `v2/papers_clean.jsonl` includes `extra_fields_json`, `v2/manifest.json` declares `reference_targets_unresolved.jsonl`, `data_contract_version="1.0.0"`, `reference_direction_status="RESOLVED"`, and `invariants_check.all_passed=true`.
+4. Graph Construction (Đức Hiếu — `DHieu2105`) is unblocked to run preflight and build the Citation Graph from `v2/manifest.json`. Pipeline preflight verifies the declared paths, checksums, byte sizes, counts, JSONL encoding, and schemas for the three graph-facing inputs. The [decision and review record](graph_storage_layout.md#7-decision-and-review-record) tracks downstream acceptance separately from successful validation.

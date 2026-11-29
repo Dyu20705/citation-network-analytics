@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import sqlite3
 from pathlib import Path
 
@@ -16,8 +17,8 @@ class PaperIndex:
         self.conn.execute("PRAGMA journal_mode=OFF;")
         self.conn.execute("PRAGMA synchronous=OFF;")
         self.conn.execute("PRAGMA temp_store=FILE;")
-        # Cap SQLite page cache to ~64 MiB.
-        self.conn.execute("PRAGMA cache_size=-65536;")
+        # Cap SQLite page cache to ~256 MiB so Pass 2 B-tree lookups stay hot.
+        self.conn.execute("PRAGMA cache_size=-262144;")
         self.conn.execute(
             """
             CREATE TABLE IF NOT EXISTS papers (
@@ -28,14 +29,16 @@ class PaperIndex:
                 first_file TEXT NOT NULL,
                 first_line INTEGER NOT NULL,
                 occurrence_count INTEGER NOT NULL DEFAULT 1
-            );
+            ) WITHOUT ROWID;
             """
         )
         self.conn.commit()
         self._pending_ops = 0
+        self._cached_lookup = functools.lru_cache(maxsize=262144)(self._lookup_uncached)
 
     def close(self) -> None:
         """Commit any pending writes and close the SQLite connection."""
+        self._cached_lookup.cache_clear()
         self.conn.commit()
         self.conn.close()
 
@@ -106,14 +109,37 @@ class PaperIndex:
         """Flush pending transactions."""
         self.conn.commit()
         self._pending_ops = 0
+        self._cached_lookup.cache_clear()
 
-    def get_paper_info(self, paper_id: str) -> tuple[str, int | None, str, int] | None:
-        """Return (status, year, first_file, first_line) for a paper_id, or None."""
+    def _lookup_uncached(self, paper_id: str) -> tuple[str, int | None, str, int] | None:
         cur = self.conn.execute(
             "SELECT status, year, first_file, first_line FROM papers WHERE paper_id = ?;",
             (paper_id,),
         )
         return cur.fetchone()
+
+    def get_paper_info(self, paper_id: str) -> tuple[str, int | None, str, int] | None:
+        """Return (status, year, first_file, first_line) for a paper_id, or None."""
+        return self._cached_lookup(paper_id)
+
+    def get_papers_status_year_batch(
+        self, paper_ids: list[str]
+    ) -> dict[str, tuple[str, int | None]]:
+        """Batch-fetch (status, year) for a list of paper_ids."""
+        result: dict[str, tuple[str, int | None]] = {}
+        if not paper_ids:
+            return result
+        # SQLite max host parameters is typically 999 or 32766; chunk at 500 for safety.
+        for i in range(0, len(paper_ids), 500):
+            chunk = paper_ids[i : i + 500]
+            placeholders = ",".join("?" for _ in chunk)
+            cur = self.conn.execute(
+                f"SELECT paper_id, status, year FROM papers WHERE paper_id IN ({placeholders});",
+                chunk,
+            )
+            for pid, status, year in cur:
+                result[pid] = (status, year)
+        return result
 
     def count_conflict_stats(self) -> tuple[int, int]:
         """Return (conflicting_distinct_ids, conflicting_total_occurrences)."""

@@ -9,7 +9,7 @@
 **Decision Record:** [contract_decision_matrix.md](file:///d:/Src/citation-network-analytics/reports/data/contract_decision_matrix.md)
 
 > [!NOTE]
-> This document is the single authoritative source of truth for AMiner DBLP-Citation V10 canonical data exchange. Downstream compatibility reviews by Person 2, Person 4, and Person 5 are tracked separately from Project Lead approval.
+> This document is the single authoritative source of truth for AMiner DBLP-Citation V10 canonical data exchange. Downstream compatibility alignment across Ngọc Bảo (`VuNgNgocBao04` — DE), Đức Hiếu (`DHieu2105` — Graph Construction), Tuấn Ngô (`vantuann205` — MapReduce), and Hoàng Phong (`punnohoang` — Ranking, Prediction & Evolution) is tracked separately from Project Lead (`Dyu20705`) approval.
 
 ---
 

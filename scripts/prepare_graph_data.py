@@ -56,10 +56,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--contract-direction",
-        choices=["paper_to_ref", "ref_to_paper"],
+        choices=["paper_to_ref"],
         default=None,
         help=(
-            "Approved citation direction from DE-04 Data Contract. "
+            "Approved citation direction from DE-04 Data Contract v1.0.0 "
+            "(locked to 'paper_to_ref' for citing_paper_id -> cited_paper_id). "
             "Omit to keep reference_direction_status=UNRESOLVED."
         ),
     )
@@ -125,8 +126,8 @@ def main(argv: list[str] | None = None) -> int:
             qs["reference_entry_counts"]["internal_reference_pairs"],
         )
         logger.info(
-            "External/unresolved reference pairs: %d",
-            qs["reference_entry_counts"]["external_unresolved_reference_pairs"],
+            "Unresolved reference pairs: %d",
+            qs["reference_entry_counts"]["unresolved_reference_pairs"],
         )
         logger.info("Invariants all passed: %s", qs["invariants_check"]["all_passed"])
         return 0

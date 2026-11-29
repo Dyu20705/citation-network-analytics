@@ -214,6 +214,8 @@ def normalize_paper_record(
             authors = []
         else:
             field_stats["authors"]["valid"] += 1
+            if any(a.strip() == "" for a in raw_authors):
+                flags.append("EMPTY_AUTHOR_ELEMENT")
             authors = raw_authors
 
     # Year
@@ -279,6 +281,17 @@ def normalize_paper_record(
         else:
             field_stats["references"]["valid"] += 1
 
+    extra_fields_json = (
+        json.dumps(
+            extra_fields,
+            sort_keys=True,
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        if extra_fields
+        else None
+    )
+
     record: dict[str, Any] = {
         "paper_id": paper_id,
         "title": title,
@@ -288,7 +301,6 @@ def normalize_paper_record(
         "n_citation_source": n_citation_source,
         "abstract": abstract,
         "metadata_quality_flags": sorted(set(flags)),
+        "extra_fields_json": extra_fields_json,
     }
-    if extra_fields:
-        record["extra_fields"] = extra_fields
     return record

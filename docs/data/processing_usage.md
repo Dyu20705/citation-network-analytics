@@ -46,27 +46,24 @@ python3 scripts/prepare_graph_data.py \
 - `--overwrite`: Cho phép ghi đè nếu `--output-dir` đã tồn tại và có dữ liệu. Mặc định script sẽ từ chối ghi đè để bảo vệ dữ liệu đã publish.
 - `--progress-interval`: Số dòng vật lý giữa mỗi lần log tiến độ (mặc định `100000`, đặt `0` để tắt).
 - `--temp-dir`: Thư mục lưu SQLite index tạm thời (mặc định nằm trong staging directory của `--output-dir`).
-- `--contract-direction`: Với Data Contract `1.0.0`, chiều đã xác nhận là `paper_to_ref`, ánh xạ thành `citing_paper_id -> cited_paper_id`. Không dùng `ref_to_paper` cho contract này. Nếu bỏ trống, script ghi `reference_direction_status=UNRESOLVED`. Lưu ý: producer hiện vẫn phát tên legacy `citation_edges_external.jsonl`; file này không thay thế `reference_targets_unresolved.jsonl` trong DE-07 handoff.
+- `--contract-direction`: Với Data Contract `1.0.0`, chiều đã xác nhận và khóa là `paper_to_ref`, ánh xạ thành `citing_paper_id -> cited_paper_id`. Nếu bỏ trống, script ghi `reference_direction_status=UNRESOLVED`.
 - `--data-contract-version`: Phiên bản Data Contract (ví dụ `1.0.0`).
 
 ## 4. Cấu trúc Output
 
-Script ghi vào staging directory và chỉ publish sang `--output-dir` khi các bước xử lý và invariants của processor thành công. Điều đó không phải bằng chứng Project Lead/DE-07 đã xác nhận `--output-dir` là canonical:
+Script ghi vào staging directory và chỉ publish sang `--output-dir` khi mọi bước xử lý và invariants của processor thành công:
 
-- `papers_clean.jsonl`: Các paper node records do processor tạo (UTF-8, không BOM, 1 JSON object/dòng). File này chỉ là canonical input sau khi DE-07 xác minh schema, manifest và handoff.
-- `reference_pairs_internal_unoriented.jsonl`: Các cặp `{"paper_id", "reference_id"}` có cả hai đầu nằm trong node set của processing run.
-- `reference_pairs_external_unresolved.jsonl` (**legacy processor output**): Các cặp `{"paper_id", "reference_id"}` có `reference_id` không nằm trong node set. Không dùng tên này như alias cho `reference_targets_unresolved.jsonl`.
+- `papers_clean.jsonl`: Canonical paper node records (UTF-8, không BOM, LF `\n`, có đầy đủ `extra_fields_json: string | null`).
+- `citation_edges_internal.jsonl` (khi bật `--contract-direction paper_to_ref`) hoặc `reference_pairs_internal_unoriented.jsonl` (khi bỏ trống direction): Các cạnh/cặp internal đã deduplicate.
+- `reference_targets_unresolved.jsonl`: Các cặp `{"paper_id", "reference_id"}` chưa resolve được trong node set (chỉ dùng cho audit).
 - `quarantine/records.jsonl`: Các record lỗi JSON, thiếu/sai kiểu `id`, hoặc `DUPLICATE_ID_CONFLICT`.
 - `quarantine/reference_entries.jsonl`: Các reference entries lỗi (`INVALID_REFERENCE_ID`, `SELF_REFERENCE`, `DUPLICATE_REFERENCE`, `INVALID_REFERENCES_TYPE`).
-- `reports/data_quality/quality_summary.json`: Các bộ đếm chất lượng và invariant checks mà phiên bản processor hiện tại ghi ra.
-- `reports/reference_direction_evidence.json`: Báo cáo bằng chứng thống kê (`n_citation` vs `len(references)` và thứ tự `year`); không thay thế quyết định direction đã xác nhận hoặc DE-07 handoff.
-- `manifest.json`: Metadata, SHA-256, byte sizes, record counts, trạng thái chiều cạnh.
+- `reports/data_quality/quality_summary.json`: Thống kê đầy đủ các bộ đếm, `metadata_quality_flags_counts`, `year_stats`, `n_citation_stats`, và `invariants_check`.
+- `reports/reference_direction_evidence.json`: Báo cáo bằng chứng thống kê (`n_citation` vs `len(references)` và thứ tự `year`).
+- `logs/processing.log`: Nhật ký chạy pipeline.
+- `manifest.json` & `README_HANDOFF.md`: Metadata, SHA-256, byte sizes, record counts, trạng thái chiều cạnh.
 
-Khi `--contract-direction paper_to_ref` bật, processor hiện cũng ghi `citation_edges_internal.jsonl` và `citation_edges_external.jsonl`. Tên unresolved canonical theo quyết định v1.0.0 là `reference_targets_unresolved.jsonl`; processor output legacy không đáp ứng yêu cầu này. DE-07 phải phát hành đúng file canonical và khai báo đường dẫn thực tế của file trong `manifest.json` trước khi graph preflight có thể chấp nhận handoff. Không tự đổi tên, tạo file rỗng, hoặc sửa manifest để vượt qua gate.
-
-Thay `NEW_VERSIONED_OUTPUT_DIR` bằng một output directory mới đã được thống nhất; không ghi đè hay tự gán trạng thái canonical cho `v1/`. Trước handoff, DE-07 phải xác nhận `papers_clean.jsonl` có đủ các key node của contract, bao gồm `extra_fields_json` (giá trị được phép null). `authors` được phép null; nếu có giá trị thì phải là array of strings. Các JSONL phải là UTF-8, không BOM, dùng LF; các file và record counts phải khớp manifest.
-
-Data Contract v1.0.0 is documented in [`data-contract-v1.md`](data-contract-v1.md). Readiness records and the existing `v1/` manifest still need reconciliation, so a successful processor run does not by itself prove that DE-07 completed a canonical handoff.
+Bộ dữ liệu canonical `v1.0.0` đã được xuất và xác minh tại `data/processed/aminer_dblp_v10/v2/` (bản `v1/` được giữ nguyên làm dữ liệu chạy thăm dò trước khi chốt contract). Data Contract v1.0.0 được quy định tại [`data-contract-v1.md`](data-contract-v1.md).
 
 ## 5. Chạy Unit Tests
 
