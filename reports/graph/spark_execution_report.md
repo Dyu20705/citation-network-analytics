@@ -29,4 +29,4 @@ Run ID, thời gian, application ID và tên part file gắn với từng lần 
 
 Một lượt bị `BLOCKED` vì WSL dọn mất bản sao nguồn trong `/tmp` khi khởi động lại. Báo cáo ghi rõ manifest không tồn tại ở đường dẫn đã khai báo. Lượt retry dùng bản sao trong `/var/tmp` và tạo run ID khác. HDFS dùng tên `localhost`, nên minh chứng phản ánh môi trường kiểm thử trên WSL.
 
-Project Lead đã duyệt layout CG-02. Bàn giao chính thức cần URI của run trên HDFS dùng chung và xác nhận từ người nhận. Một thành viên khác cần chạy lại fixture để xác nhận khả năng tái lập. [Runbook](../../docs/graph/graph_pipeline_runbook.md) · [Hướng dẫn bàn giao](../../docs/graph/graph_handoff_to_mapreduce.md)
+Project Lead đã duyệt layout CG-02. Lượt V2 đầu tiên đã được xuất thành gói `graph-handoff/` để gửi qua Drive. Chờ người nhận xác nhận checksum và đọc đúng số bản ghi. Một thành viên khác cần chạy lại fixture để xác nhận khả năng tái lập. [Runbook](../../docs/graph/graph_pipeline_runbook.md) · [Hướng dẫn bàn giao](../../docs/graph/graph_handoff_to_mapreduce.md)

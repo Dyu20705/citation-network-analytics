@@ -2,86 +2,72 @@
 
 Người nhận chính là **Tuân Ngô (@vantuann205)**. Hoàng Phong dùng cùng graph run để ghép metadata paper với kết quả downstream.
 
-## 1. Lấy thông tin bàn giao
+## 1. Nhận gói `graph-handoff/` từ Google Drive
 
-DHieu2105 gửi Tuân URI đầy đủ của thư mục run trên HDFS dùng chung, kèm `run_id`. Đọc `manifest/graph_manifest.json` ngay trong thư mục đó để lấy `outputs.nodes_path`, `outputs.edges_path`, phiên bản contract và số bản ghi. Dùng một run trong `runs/` có trạng thái `SUCCESS` hoặc `PASS_WITH_WARNINGS`. Nếu có cảnh báo, đọc mục `warnings` trước khi chạy job.
-
-Project Lead đã duyệt layout `/project/citation-network/v10/graph/v1/`. Để bàn giao run, nhóm cần URI NameNode dùng chung và quyền đọc cho Tuân. URI `hdfs://localhost:9000` trong báo cáo GitHub chỉ truy cập được trên WSL của máy kiểm chứng. [Quyết định layout](graph_storage_layout.md#7-decision-and-review-record) · [Manifest kiểm chứng V2](../../reports/graph/graph_manifest.json)
+Tải và giải nén gói do Hiếu gửi. Gói V2 có 56 file, khoảng 6,41 GB trước khi nén. Manifest trong gói giữ nguyên `run_id` của run đã kiểm chứng trên WSL. Hai trường `outputs.nodes_path` và `outputs.edges_path` là đường dẫn tương đối từ thư mục `graph-handoff/`. Đường dẫn trong báo cáo gốc ghi lại môi trường Spark đã dựng và kiểm định run. [Manifest của run nguồn](../../reports/graph/graph_manifest.json)
 
 | Nguồn | Cách sử dụng |
 |---|---|
-| `nodes/part-*.json` | Một paper mỗi dòng JSONL UTF-8. Giữ `paper_id` dạng chuỗi và metadata theo DE-04. |
-| `edges/internal/part-*.json` | Một cạnh mỗi dòng. `citing_paper_id → cited_paper_id` là chiều từ bài trích dẫn đến bài được trích dẫn. |
+| `nodes/part-*.json` | 27 file, từ `part-00000.json` đến `part-00026.json`. Một paper mỗi dòng JSONL UTF-8. |
+| `edges/internal/part-*.json` | 23 file, từ `part-00000.json` đến `part-00022.json`. Một cạnh mỗi dòng, theo chiều `citing_paper_id → cited_paper_id`. |
+| `manifest/graph_manifest.json` | Run ID, Data Contract 1.0.0, đường dẫn, số bản ghi và SHA-256 theo từng part. |
+| `reports/input_validation.json` | Kiểm tra schema, số bản ghi và SHA-256 của đầu vào DE-07. |
 | `reports/graph_validation.json` | Xác nhận kết luận kiểm định và số lỗi theo loại. |
 | `reports/graph_stats.json` | Đối chiếu số node, cạnh nội bộ, unresolved references và density. |
+| `SHA256SUMS`, `README_HANDOFF.md` | Kiểm tra 55 file sau khi giải nén và đọc hướng dẫn đi kèm gói. |
 
-## 2. Kiểm tra quyền đọc và dữ liệu trên HDFS
+## 2. Kiểm tra gói sau khi giải nén
 
-Trong Ubuntu hoặc máy có Hadoop CLI, thay giá trị `RUN` bằng URI được bàn giao rồi chạy khối lệnh sau. Dùng Python 3 để đọc manifest và lấy đường dẫn đầu vào chính xác. Hai lệnh `-head` xem phần đầu của một part file mỗi bên.
+Trong Ubuntu hoặc WSL, thay đường dẫn `cd` bằng thư mục gói trên máy Tuân. Khi checksum hợp lệ, lệnh in run ID, trạng thái, đường dẫn và số bản ghi.
 
 ```bash
 (
-  set -euo pipefail
-  RUN='hdfs://<namenode>/project/citation-network/v10/graph/v1/runs/run_id=<run_id>'
-  RUN="${RUN%/}"
-
-  manifest_fields=$(
-    hdfs dfs -cat "$RUN/manifest/graph_manifest.json" |
-      python3 -c '
+  set -e
+  cd ~/Downloads/graph-handoff
+  sha256sum --strict -c SHA256SUMS
+  python3 - <<'PY'
 import json
-import sys
+from pathlib import Path
 
-manifest = json.load(sys.stdin)
+manifest = json.loads(Path("manifest/graph_manifest.json").read_text(encoding="utf-8"))
 status = manifest["validation_status"]
 if status not in {"SUCCESS", "PASS_WITH_WARNINGS"}:
-    sys.exit(f"Run chưa sẵn sàng để bàn giao: {status}")
+    raise SystemExit(f"Trạng thái run không hợp lệ: {status}")
 
 outputs = manifest["outputs"]
-print(manifest["run_id"])
-print(status)
-print(outputs["nodes_path"])
-print(outputs["edges_path"])
-print(outputs["files"]["nodes"]["parts"][0]["name"])
-print(outputs["files"]["edges"]["parts"][0]["name"])
-print(manifest["counts"]["node_count"])
-print(manifest["counts"]["published_edge_count"])
-print(json.dumps(manifest["warnings"], ensure_ascii=False))
-'
-  )
-  mapfile -t fields <<< "$manifest_fields"
-  NODES_PATH="${fields[2]}"
-  EDGES_PATH="${fields[3]}"
-  printf 'run_id=%s\nstatus=%s\nnodes_path=%s\nedges_path=%s\nnodes=%s\nedges=%s\nwarnings=%s\n' \
-    "${fields[0]}" "${fields[1]}" "$NODES_PATH" "$EDGES_PATH" \
-    "${fields[6]}" "${fields[7]}" "${fields[8]}"
-
-  hdfs dfs -ls "${NODES_PATH}/part-*.json"
-  hdfs dfs -ls "${EDGES_PATH}/part-*.json"
-  hdfs dfs -head "${NODES_PATH}/${fields[4]}"
-  hdfs dfs -head "${EDGES_PATH}/${fields[5]}"
-  hdfs dfs -cat "$RUN/reports/graph_validation.json"
+counts = manifest["counts"]
+print("run_id", manifest["run_id"])
+print("status", status)
+print("data_contract_version", manifest["data_contract_version"])
+print("nodes", outputs["nodes_path"], counts["node_count"])
+print("edges", outputs["edges_path"], counts["published_edge_count"])
+print("unresolved_references", counts["unresolved_reference_count"])
+print("warnings", manifest["warnings"])
+PY
 )
 ```
 
-V2 đã kiểm chứng có **3.079.007 nodes**, **25.166.994 cạnh nội bộ** và **0 unresolved references**. `hdfs dfs -ls` kiểm tra được quyền liệt kê part file. Đối chiếu số bản ghi toàn bộ bằng counter `Map input records` của từng lượt đọc nodes hoặc edges, hoặc bằng counter riêng theo dataset nếu chung một job. [Báo cáo kiểm định V2](../../reports/graph/graph_validation.json)
+Kỳ vọng cả 55 checksum báo `OK`, Data Contract `1.0.0`, trạng thái `SUCCESS`, **3.079.007 nodes**, **25.166.994 cạnh nội bộ** và **0 unresolved references**. `reports/graph_validation.json` của gói ghi `integrity_status: PASS`. [Báo cáo kiểm định V2](../../reports/graph/graph_validation.json)
 
 ## 3. Cấu hình input cho job MapReduce
 
-- Truyền `<nodes_path>/part-*.json` cho input nodes và `<edges_path>/part-*.json` cho input edges. Nếu job đọc cả hai, đăng ký hai nguồn riêng để mapper dùng đúng schema cho mỗi nguồn.
+- Khi chạy Hadoop ở local mode, dùng đường dẫn `file:///...` tới hai thư mục đã giải nén. Khi chạy trên cụm, chép `nodes/` và `edges/internal/` lên filesystem của cụm rồi dùng đường dẫn mới làm input. Gắn glob `part-*.json` cho mỗi thư mục và đăng ký hai nguồn riêng nếu một job đọc cả hai.
 - Dùng `TextInputFormat`. Parse **value** của mỗi record thành một object JSON. Key do input format sinh là byte offset, còn khóa ghép metadata là `paper_id` trong JSON.
 - Giữ `paper_id`, `citing_paper_id` và `cited_paper_id` ở dạng chuỗi. Với cạnh `A → B`, A trích dẫn B. Nếu job tính degree, A tăng out-degree và B tăng in-degree. Lấy tập paper từ nodes để giữ cả paper có degree bằng 0.
+- Đối chiếu `Map input records` của từng lượt đọc với counts trong manifest. Nếu job đọc chung hai nguồn, dùng counter riêng cho nodes và edges.
 - Khi chuyển kết quả cho Ranking & Evaluation, ghi kèm `run_id` của graph nguồn và giữ `paper_id` dạng chuỗi để ghép lại với metadata của cùng run.
 
 [Schema đầy đủ](graph_data_contract.md)
 
 ## 4. Chạy thử mapper và xác nhận
 
-Trong lúc chờ HDFS dùng chung, có thể chạy thử mapper bằng fixture trong repo. Fixture có 3 nodes và 2 cạnh `A → B`, `B → C`. Nếu job tính degree, kỳ vọng lần lượt `(in, out)` là A `(0, 1)`, B `(1, 1)`, C `(1, 0)`. Dùng runbook nếu cần tái lập cả bước kiểm định và xuất graph bằng Spark. [Nodes mẫu](../../tests/fixtures/graph/valid/nodes.jsonl) · [Edges mẫu](../../tests/fixtures/graph/valid/edges.jsonl) · [Runbook](graph_pipeline_runbook.md)
+Có thể chạy thử mapper bằng fixture trong repo trước khi xử lý dữ liệu V2. Fixture có 3 nodes và 2 cạnh `A → B`, `B → C`. Nếu job tính degree, kỳ vọng lần lượt `(in, out)` là A `(0, 1)`, B `(1, 1)`, C `(1, 0)`. Dùng runbook nếu cần tái lập cả bước kiểm định và xuất graph bằng Spark. [Nodes mẫu](../../tests/fixtures/graph/valid/nodes.jsonl) · [Edges mẫu](../../tests/fixtures/graph/valid/edges.jsonl) · [Runbook](graph_pipeline_runbook.md)
 
-Sau khi job đọc được run dùng chung, Tuân ghi kết quả vào PR hoặc issue bàn giao theo mẫu dưới đây. Nếu có lệch số bản ghi hoặc lỗi parse, ghi kèm đường dẫn input và thông báo lỗi để đối chiếu lại run.
+Sau khi job đọc được graph V2, Tuân ghi kết quả vào PR hoặc issue bàn giao theo mẫu dưới đây. Nếu có lệch số bản ghi hoặc lỗi parse, ghi kèm đường dẫn input và thông báo lỗi để đối chiếu lại run.
 
 ```text
 Run ID:
+Kiểm tra SHA-256:
 Nodes path:
 Edges path:
 Số node đọc được:

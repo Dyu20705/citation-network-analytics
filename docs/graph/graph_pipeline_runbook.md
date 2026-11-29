@@ -2,7 +2,7 @@
 
 ## Chuẩn bị môi trường
 
-Từ PowerShell, mở `wsl.exe -d Ubuntu-24.04`. Thiết lập Java, Spark, PySpark và HDFS theo [hướng dẫn WSL](graph_construction_guide.md#6-chạy-v2-trên-wsl-và-xuất-ảnh-đồ-thị). Lượt kiểm chứng dùng Spark 4.3.0 trên WSL với HDFS cục bộ. Môi trường nhóm cần URI của NameNode dùng chung và quyền đọc handoff, ghi thư mục graph.
+Từ PowerShell, mở `wsl.exe -d Ubuntu-24.04`. Thiết lập Java, Spark, PySpark và HDFS theo [hướng dẫn WSL](graph_construction_guide.md#6-chạy-v2-trên-wsl-và-xuất-ảnh-đồ-thị). Lượt kiểm chứng dùng Spark 4.3.0 trên WSL với HDFS cục bộ. Người chạy Spark cần quyền đọc dữ liệu DE-07 và quyền ghi vào thư mục graph.
 
 ## Chạy fixture
 
@@ -31,7 +31,7 @@ python3 -m scripts.graph.pipeline \
   2>&1 | tee "results/generated/$RUN_ID.log"
 ```
 
-Ví dụ này ghi vào thư mục HDFS demo. Khi chạy cho nhóm, ghép URI NameNode dùng chung với layout `/project/citation-network/v10/graph/v1/` đã duyệt để đặt `GRAPH`, rồi chọn `--source-manifest` do DE-07 bàn giao. Pipeline kiểm tra đường dẫn, schema, SHA-256 và số bản ghi. `--target-part-mib` là kích thước mục tiêu của một part file, tính theo MiB.
+Ví dụ này ghi vào thư mục HDFS demo. Khi triển khai pipeline trên cụm, đặt `GRAPH` theo layout `/project/citation-network/v10/graph/v1/` đã duyệt và chọn `--source-manifest` do DE-07 bàn giao. Pipeline kiểm tra đường dẫn, schema, SHA-256 và số bản ghi. `--target-part-mib` là kích thước mục tiêu của một part file, tính theo MiB.
 
 ## Đọc báo cáo và vẽ đồ thị
 
@@ -60,6 +60,10 @@ python3 -m scripts.graph.compare_runs "$FIRST_RUN" "$SECOND_RUN"
 ```
 
 `match: true` nghĩa là hai lượt dùng cùng source manifest SHA-256, cùng dấu vân tay mã nguồn, cùng contract và cho cùng counts. Run ID, application ID, thời gian và tên part file là metadata theo từng lượt. [Báo cáo thực thi](../../reports/graph/spark_execution_report.md)
+
+## Bàn giao graph V2
+
+Gói `graph-handoff/` lấy từ một run đã publish, giữ nguyên dữ liệu JSONL và run ID. Gói đặt lại tên part theo thứ tự, ghi đường dẫn tương đối trong manifest và thêm SHA-256 cho từng file. Khi nhận gói qua Drive, giải nén và kiểm tra toàn bộ checksum trước khi cấu hình input cho MapReduce. [Cấu trúc gói và lệnh kiểm tra](graph_handoff_to_mapreduce.md)
 
 ## Retry và gọi từ Airflow
 

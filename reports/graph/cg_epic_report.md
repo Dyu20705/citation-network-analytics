@@ -35,4 +35,4 @@ Hình dưới đây gom toàn bộ 25.166.994 cạnh vào 75 cặp nhóm năm xu
 
 ## Bàn giao
 
-Tuân Ngô đọc hai tập part file bằng Hadoop `TextInputFormat`. Hoàng Phong dùng `paper_id` để ghép metadata với kết quả downstream. Project Lead đã duyệt layout CG-02. Bàn giao chính thức cần URI của một run trên HDFS dùng chung và xác nhận từ người nhận. [Runbook](../../docs/graph/graph_pipeline_runbook.md) · [Hướng dẫn bàn giao](../../docs/graph/graph_handoff_to_mapreduce.md)
+Gói `graph-handoff/` đã xuất từ lượt V2 đầu tiên với đầy đủ 50 part JSONL, manifest và ba báo cáo. Số dòng và SHA-256 đã được đối chiếu trước khi chuẩn bị gửi qua Drive. Tuân Ngô đọc hai tập part bằng Hadoop `TextInputFormat` và xác nhận số bản ghi sau khi nhận. Hoàng Phong dùng `paper_id` để ghép metadata từ cùng run với kết quả downstream. [Runbook](../../docs/graph/graph_pipeline_runbook.md) · [Hướng dẫn bàn giao](../../docs/graph/graph_handoff_to_mapreduce.md)

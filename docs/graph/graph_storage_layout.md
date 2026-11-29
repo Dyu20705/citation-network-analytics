@@ -123,6 +123,8 @@ The full V2 verification run also published successfully to a WSL HDFS test root
 
 **Project Lead Decision (`2026-11-29`):** Project Lead (`Dyu20705`) approved the CG-02 implementation, HDFS storage layout, and full V2 verification results. The project proceeds to the next stage: **Hadoop MapReduce (`vantuann205`)** and **Ranking, Prediction & Evolution (`punnohoang`)** consuming a pinned `runs/run_id=.../manifest/graph_manifest.json`.
 
+The V2 handoff package carries the same run ID and JSONL records with paths relative to the package root. The recipient can validate the downloaded parts and copy them to the filesystem used by their MapReduce job. [Portable handoff guide](graph_handoff_to_mapreduce.md)
+
 ## 8. Inspect a published run
 
 ```bash
