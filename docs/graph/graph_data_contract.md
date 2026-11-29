@@ -1,19 +1,18 @@
 # Citation Graph Data Contract
 
-**Owner:** Person 3 — Graph Construction  
-**Status:** Graph-side integration summary; not the authoritative Data Contract or a DE-07 handoff
-**Graph contract version:** 1.0.0  
-**Dataset:** AMiner DBLP-Citation-network V10
+- **Owner:** Person 3 — Graph Construction
+- **Graph contract version:** 1.0.0
+- **Dataset:** AMiner DBLP-Citation-network V10
 
 ## 1. Purpose and scope
 
 This contract defines the smallest stable directed-graph representation shared by Spark Graph Construction, Hadoop MapReduce, and Ranking & Evaluation. The graph is represented as a node dataset and a directed edge-list dataset. The edge list is the primary graph representation.
 
-This document summarizes only the graph-facing decisions confirmed for Data Contract v1.0.0. It does not replace or recreate `docs/data/data-contract-v1.md`, which is currently absent, and it does not assert that DE-07 has completed its handoff. DE-07's manifest and declared paths remain necessary to identify and verify actual inputs.
+The approved [DE-04 Data Contract v1.0.0](../data/data-contract-v1.md) defines the canonical schema, citation direction, and serialization. The DE-07 manifest identifies the input artifacts for each run. The [construction guide](graph_construction_guide.md) shows how to use the processed `v2` handoff.
 
 ## 2. Graph semantics
 
-Let (G=(V,E)).
+The simple directed graph is `G = (V, E)`.
 
 - (V) is the set of unique, valid `paper_id` values in the canonical `papers_clean.jsonl` input.
 - (E) is the set of unique internal citation pairs whose two endpoints both belong to (V).
@@ -22,7 +21,7 @@ Let (G=(V,E)).
 - A paper referenced by another paper is not created as a node unless it exists in the canonical node input.
 - Unresolved/external reference targets are retained only in upstream audit data and are excluded from (E).
 
-**Approved direction:** `citing_paper_id -> cited_paper_id`; the source paper cites the destination paper. The matching manifest value is `reference_direction_status=RESOLVED`. Do not reverse this mapping. Graph publication remains blocked until DE-07 supplies a handoff manifest and inputs that satisfy the contract; this document does not establish that the handoff is complete.
+The approved direction is `citing_paper_id -> cited_paper_id`. The source paper cites the destination paper. Publication requires `reference_direction_status=RESOLVED` and a verified DE-07 handoff.
 
 ## 3. Input datasets
 
@@ -84,7 +83,7 @@ The published graph must satisfy all of the following:
 4. No self-loop exists (`citing_paper_id != cited_paper_id`).
 5. No duplicate directed edge exists.
 6. Both endpoints of every edge exist in (V).
-7. No unresolved target is converted into a node or internal edge.
+7. Each audit row has a canonical source `paper_id` and a `reference_id` absent from `V`. Audit rows stay outside both published datasets.
 8. Counts reconcile with the input manifest and validation reports.
 
 If an invariant fails—including duplicate directed edges, self-loops, or dangling endpoints—the run is FAILED/BLOCKED. Do not silently drop, deduplicate, repair, or reverse invalid input edges in the graph stage. Report the offending count and notify upstream owners.
@@ -97,8 +96,8 @@ If an invariant fails—including duplicate directed edges, self-loops, or dangl
 - Use explicit Spark schemas; never use schema inference on the full dataset.
 - Do not gzip a single monolithic input stream; HDFS/Spark/Hadoop must be able to split the data.
 - Keep node metadata separate from edge records. Never repeat title/authors/abstract on every edge.
-- Do not create adjacency matrices or load the complete graph into driver memory.
-- Output part-file count must be bounded and appropriate for HDFS block sizes; avoid one tiny file per partition.
+- Spark checks IDs and edges using distributed operations. The primary edge list and separate nodes support downstream jobs without an adjacency list, adjacency matrix, or graph database.
+- Apply the [part sizing policy](graph_storage_layout.md#4-file-format-and-partitioning) independently to nodes and edges.
 
 The concrete output serialization and field ordering must be reviewed with Person 4 (MapReduce) and Person 5 (Ranking & Evaluation) before the implementation is marked complete.
 
@@ -108,24 +107,19 @@ The concrete output serialization and field ordering must be reviewed with Perso
 - Breaking changes to node/edge field names, types, direction, or semantics require a new MAJOR version and a new output version directory.
 - Every graph run has a unique `run_id`; never overwrite an existing published run.
 - A `graph_manifest.json` under `runs/` describes a successfully published graph. A `BLOCKED` or `FAILED` attempt may retain a diagnostic `graph_manifest.json` under `failed/`; that diagnostic is not evidence that a valid graph was published.
-- Each manifest records the exact upstream manifest/version and input file checksums used.
+- `graph_manifest.json` records the source manifest identity and contract version. `input_validation.json` records the SHA-256, byte size, and line count observed for each graph input.
 
 ## 8. Ownership and handoff evidence
 
 | Item | Owner / reviewer | Required evidence |
 |---|---|---|
-| Approved schema and direction decisions | Confirmed for Data Contract v1.0.0 | The authoritative contract file is absent from this repository; do not reconstruct it here |
+| Approved schema and direction decisions | DE-04 / Project Lead | [Approved Data Contract v1.0.0](../data/data-contract-v1.md) |
 | DE-07 handoff | Person 2 / DE-07 | Manifest declaring and verifying the required files and their actual paths |
 | Graph contract and HDFS layout | Person 3 | This document and storage layout |
 | MapReduce compatibility | Person 4 | Review of node/edge serialization and paths |
 | Ranking input compatibility | Person 5 | Review of graph schema and metadata availability |
-| Final run eligibility | Project Lead and DE-07 | Reconciled handoff status and verified manifest; no canonical status is inferred here |
+| Final HDFS layout | Project Lead and DE-07 | Pinned DE-07 handoff location and approved graph output root |
 
-## 9. Remaining handoff blockers
+## 9. Handoff and review gates
 
-1. `docs/data/data-contract-v1.md` is absent. Obtain the authoritative approved document from its owner; do not recreate it from this summary.
-2. The current v1 manifest and readiness records have conflicting canonical/exploratory interpretations. Reconcile them with Project Lead and DE-07; neither interpretation is resolved by this document.
-3. Confirm that the delivered node records include `extra_fields_json`, and that the manifest declares the canonical `reference_targets_unresolved.jsonl` at its actual path. The current producer's legacy filenames are not aliases.
-4. Verify manifest checksums, byte sizes, record counts, JSONL encoding, node/edge schemas, and `reference_direction_status=RESOLVED` before running the graph pipeline.
-
-These are handoff prerequisites, not pending direction decisions. Until they are met, this summary does not establish official-run eligibility or claim a canonical dataset.
+Use the manifest from the DE-07 handoff for the target run. Pipeline preflight verifies the declared paths, checksums, byte sizes, counts, JSONL encoding, and schemas for the three graph-facing inputs. The [decision and review record](graph_storage_layout.md#7-decision-and-review-record) tracks downstream acceptance separately from successful validation.

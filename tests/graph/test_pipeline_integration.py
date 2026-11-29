@@ -16,6 +16,7 @@ except ImportError:
 if pyspark is not None:
     from pyspark.sql import SparkSession
 
+    from scripts.graph.overview import draw_overview, summarize_graph
     from scripts.graph.pipeline import (
         EXIT_BLOCKED,
         EXIT_FAILED,
@@ -91,6 +92,49 @@ class GraphPipelineIntegrationTest(unittest.TestCase):
         )
 
         self.assertIsInstance(filesystem, HadoopFileSystem)
+
+    def test_overview_keeps_edge_direction_missing_years_and_isolated_nodes(self):
+        nodes = self.input_dir / "overview-nodes.jsonl"
+        edges = self.input_dir / "overview-edges.jsonl"
+        nodes.write_text(
+            '{"paper_id":"A","year":2010}\n'
+            '{"paper_id":"B","year":1969}\n'
+            '{"paper_id":"C","year":null}\n'
+            '{"paper_id":"D","year":2021}\n', encoding="utf-8",
+        )
+        edges.write_text(
+            '{"citing_paper_id":"A","cited_paper_id":"B"}\n'
+            '{"citing_paper_id":"C","cited_paper_id":"A"}\n', encoding="utf-8",
+        )
+        papers, flows = summarize_graph(self.spark, {
+            "outputs": {"nodes_path": nodes.as_uri(), "edges_path": edges.as_uri()},
+            "counts": {"node_count": 4, "published_edge_count": 2},
+        })
+        self.assertEqual(papers, {0: 1, 7: 1, 9: 1, 10: 1})
+        self.assertEqual(flows, {(7, 0): 1, (10, 7): 1})
+        labels = [path.find("title").text for path in draw_overview(papers, flows).findall("path")]
+        self.assertEqual(labels, ["2010–14 → ≤1969 · 1 cạnh", "Không rõ năm → 2010–14 · 1 cạnh"])
+
+    def test_hadoop_adapter_round_trips_bytes_and_renames_exclusively(self):
+        filesystem = HadoopFileSystem(self.spark)
+        source = self._local_uri(self.input_dir / "staging")
+        destination = self._local_uri(self.input_dir / "published")
+        filesystem.make_directory_exclusive(source)
+        path = filesystem.join(source, "report.json")
+        data = '{"title":"Tiếng Việt"}\n'.encode("utf-8")
+        filesystem.write_bytes_exclusive(path, data)
+
+        self.assertEqual(filesystem.read_bytes(path), data)
+        self.assertEqual(b"".join(filesystem.iter_bytes(path, 3)), data)
+        self.assertEqual(filesystem.sha256(path), hashlib.sha256(data).hexdigest())
+        self.assertTrue(filesystem.rename(source, destination))
+        self.assertFalse(filesystem.exists(source))
+        self.assertEqual(filesystem.read_bytes(filesystem.join(destination, "report.json")), data)
+
+        filesystem.make_directory_exclusive(source)
+        with self.assertRaisesRegex(Exception, "FileAlreadyExistsException"):
+            filesystem.rename(source, destination)
+        self.assertTrue(filesystem.exists(source))
 
     def _prepare_source(self, fixture_name="valid", direction_status="RESOLVED"):
         fixture_dir = self.fixture_root / fixture_name
@@ -186,6 +230,9 @@ class GraphPipelineIntegrationTest(unittest.TestCase):
             )
         )
         self.assertEqual(graph_manifest["validation_status"], "SUCCESS")
+        self.assertEqual(graph_manifest["outputs"]["partitioning"], {
+            "target_part_mib": 128, "node_partitions": 1, "edge_partitions": 1,
+        })
         self.assertEqual(
             graph_manifest["outputs"]["nodes_path"],
             LocalFileSystem().to_uri(published / "nodes"),

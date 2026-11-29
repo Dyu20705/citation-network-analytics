@@ -5,6 +5,7 @@ import json
 import sys
 from datetime import datetime, timezone
 
+from pyspark import StorageLevel
 from pyspark.sql import SparkSession
 
 from scripts.graph.run_manager import (
@@ -34,11 +35,13 @@ from scripts.graph.schemas import (
     EDGE_SCHEMA,
     GRAPH_CONTRACT_VERSION,
     NODE_SCHEMA,
+    UNRESOLVED_SCHEMA,
 )
 from scripts.graph.stats import build_graph_stats
-from scripts.graph.validation import validate_graph
+from scripts.graph.validation import validate_graph, validate_unresolved_references
 
 DEFAULT_GRAPH_ROOT = "/project/citation-network/v10/graph/v1"
+DEFAULT_TARGET_PART_MIB = 128
 EXIT_SUCCESS = 0
 EXIT_FAILED = 2
 EXIT_BLOCKED = 3
@@ -101,7 +104,16 @@ def parse_args(argv=None):
             "version and the source manifest."
         ),
     )
-    return parser.parse_args(argv)
+    parser.add_argument(
+        "--target-part-mib",
+        type=int,
+        default=DEFAULT_TARGET_PART_MIB,
+        help="Approximate uncompressed JSONL size per output part (default 128 MiB).",
+    )
+    args = parser.parse_args(argv)
+    if args.target_part_mib < 1:
+        parser.error("--target-part-mib must be a positive integer")
+    return args
 
 
 def _status_manifest(
@@ -115,10 +127,11 @@ def _status_manifest(
     unresolved_references_input_path,
     counts,
     validation_status,
+    partitioning=None,
 ):
     filesystem = manager.filesystem
     publishable = validation_status in {SUCCESS, PASS_WITH_WARNINGS}
-    return build_graph_manifest(
+    manifest = build_graph_manifest(
         graph_contract_version=GRAPH_CONTRACT_VERSION,
         data_contract_version=preflight.data_contract_version,
         run_id=run.run_id,
@@ -151,6 +164,9 @@ def _status_manifest(
         counts=counts,
         validation_status=validation_status,
     )
+    if partitioning is not None:
+        manifest["outputs"]["partitioning"] = partitioning
+    return manifest
 
 
 def _empty_graph_validation_report(run, status, reason):
@@ -185,12 +201,25 @@ def _empty_stats_report(status, reason):
     }
 
 
-def _write_graph_data(dataframe, output_path):
+def output_partition_count(byte_size, record_count, target_part_mib):
+    target_bytes = target_part_mib * 1024 * 1024
+    by_size = (byte_size + target_bytes - 1) // target_bytes
+    return max(1, min(record_count, by_size))
+
+
+def _write_graph_data(dataframe, output_path, partitions):
     """Write schema-preserving JSONL without collecting graph rows."""
+    current = dataframe.rdd.getNumPartitions()
+    if partitions < current:
+        dataframe = dataframe.coalesce(partitions)
+    elif partitions > current:
+        dataframe = dataframe.repartition(partitions)
     (
         dataframe.write
         .mode("errorifexists")
         .option("ignoreNullFields", "false")
+        .option("compression", "none")
+        .option("lineSep", "\n")
         .json(output_path)
     )
 
@@ -369,6 +398,7 @@ def run_pipeline(args, spark=None):
     preflight = SourceManifestResult(status=BLOCKED)
     runtime = get_execution_environment(spark)
     validation = None
+    edges = None
     nodes_input_path = getattr(args, "nodes", None)
     edges_input_path = getattr(args, "edges", None)
     unresolved_references_input_path = getattr(
@@ -443,6 +473,11 @@ def run_pipeline(args, spark=None):
                     )
                 )
                 return EXIT_BLOCKED
+        print(
+            "Checking manifest, JSONL schemas and input SHA-256...",
+            file=sys.stderr,
+            flush=True,
+        )
         try:
             preflight = preflight_source_manifest(
                 input_filesystem,
@@ -459,6 +494,20 @@ def run_pipeline(args, spark=None):
                 path=source_manifest_path,
                 reasons=[f"Source manifest preflight failed: {exc}"],
             )
+
+        for source_path in (
+            preflight.nodes_path,
+            preflight.edges_path,
+            preflight.unresolved_references_path,
+        ):
+            if source_path and paths_overlap(
+                run_root, source_path, output_filesystem, input_filesystem
+            ):
+                print(
+                    f"Graph output root overlaps a manifest input: {source_path}",
+                    file=sys.stderr,
+                )
+                return EXIT_BLOCKED
 
         missing_runtime = [
             field
@@ -530,9 +579,30 @@ def run_pipeline(args, spark=None):
             .json(edges_input_path)
         )
 
-        observed_node_records = nodes.count()
-        observed_edge_records = edges.count()
-        validation = validate_graph(nodes, edges)
+        print("Checking graph structure with Spark...", file=sys.stderr, flush=True)
+        # Cache only the ID projection and edges on executor disks so repeated
+        # validation actions do not reparse the multi-gigabyte source files.
+        node_ids = nodes.select("paper_id").persist(StorageLevel.DISK_ONLY)
+        edges = edges.persist(StorageLevel.DISK_ONLY)
+        try:
+            observed_node_records = node_ids.count()
+            observed_edge_records = edges.count()
+            validation = validate_graph(node_ids, edges)
+            unresolved_checks = {
+                "unresolved_missing_source_count": 0,
+                "unresolved_present_target_count": 0,
+            }
+            if preflight.expected_unresolved_reference_count:
+                unresolved = (
+                    spark.read.schema(UNRESOLVED_SCHEMA)
+                    .option("mode", "FAILFAST")
+                    .json(unresolved_references_input_path)
+                )
+                unresolved_checks = validate_unresolved_references(node_ids, unresolved)
+            validation["checks"].update(unresolved_checks)
+            validation["passed"] = validation["passed"] and not any(unresolved_checks.values())
+        finally:
+            node_ids.unpersist()
         count_mismatches = []
         if observed_node_records != preflight.expected_node_count:
             count_mismatches.append(
@@ -569,6 +639,7 @@ def run_pipeline(args, spark=None):
         manager.write_json(run, "reports/input_validation.json", input_report)
 
         published_count = None
+        partitioning = None
         if validation_status in {SUCCESS, PASS_WITH_WARNINGS}:
             staged_nodes_path = manager.filesystem.join(
                 run.staging_path,
@@ -579,8 +650,23 @@ def run_pipeline(args, spark=None):
                 "edges",
                 "internal",
             )
-            _write_graph_data(nodes, staged_nodes_path)
-            _write_graph_data(edges, staged_edges_path)
+            target_part_mib = getattr(args, "target_part_mib", DEFAULT_TARGET_PART_MIB)
+            partitioning = {
+                "target_part_mib": target_part_mib,
+                "node_partitions": output_partition_count(
+                    preflight.checked_inputs["nodes"]["byte_size"],
+                    observed_node_records,
+                    target_part_mib,
+                ),
+                "edge_partitions": output_partition_count(
+                    preflight.checked_inputs["edges"]["byte_size"],
+                    observed_edge_records,
+                    target_part_mib,
+                ),
+            }
+            print("Writing validated nodes and edges...", file=sys.stderr, flush=True)
+            _write_graph_data(nodes, staged_nodes_path, partitioning["node_partitions"])
+            _write_graph_data(edges, staged_edges_path, partitioning["edge_partitions"])
             published_count = validation["valid_edge_count"]
 
         report_validation = {
@@ -630,6 +716,7 @@ def run_pipeline(args, spark=None):
                 "published_edge_count": published_count,
             },
             validation_status=validation_status,
+            partitioning=partitioning,
         )
         manager.write_json(run, "reports/graph_validation.json", graph_report)
         manager.write_json(run, "reports/graph_stats.json", stats)
@@ -691,6 +778,8 @@ def run_pipeline(args, spark=None):
             )
         raise
     finally:
+        if edges is not None and edges.is_cached:
+            edges.unpersist()
         if owns_spark:
             spark.stop()
 

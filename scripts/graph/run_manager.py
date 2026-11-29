@@ -18,7 +18,11 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import unquote, urlparse
 
-from scripts.graph.contract import EDGE_REQUIRED_COLUMNS, NODE_REQUIRED_COLUMNS
+from scripts.graph.contract import (
+    EDGE_REQUIRED_COLUMNS,
+    NODE_REQUIRED_COLUMNS,
+    UNRESOLVED_REQUIRED_COLUMNS,
+)
 
 
 SUCCESS = "SUCCESS"
@@ -344,41 +348,26 @@ class HadoopFileSystem:
         context.mkdir(directory, permission, False)
 
     def read_bytes(self, path: str) -> bytes:
-        filesystem = self._filesystem(path)
-        content_length = int(
-            filesystem.getFileStatus(self._path(path)).getLen()
-        )
-        if content_length > 16 * 1024 * 1024:
+        maximum_size = 16 * 1024 * 1024
+        if self.size(path) > maximum_size:
             raise ValueError("Source manifest exceeds the 16 MiB safety limit.")
-        stream = filesystem.open(self._path(path))
-        content = bytearray()
-        buffer_size = max(1, min(content_length, 64 * 1024))
-        buffer = self._gateway.new_array(self._jvm.byte, buffer_size)
+        stream = self._filesystem(path).open(self._path(path))
         try:
-            read_size = stream.read(buffer, 0, buffer_size)
-            while read_size >= 0:
-                content.extend(
-                    int(buffer[index]) & 0xff
-                    for index in range(read_size)
-                )
-                read_size = stream.read(buffer, 0, buffer_size)
+            content = stream.readNBytes(maximum_size + 1)
+            if len(content) > maximum_size:
+                raise ValueError("Source manifest exceeds the 16 MiB safety limit.")
+            return content
         finally:
             stream.close()
-        return bytes(content)
 
     def iter_bytes(self, path: str, chunk_size: int = 1024 * 1024):
         filesystem = self._filesystem(path)
         stream = filesystem.open(self._path(path))
-        buffer = self._gateway.new_array(self._jvm.byte, chunk_size)
         try:
-            read_size = stream.read(buffer, 0, chunk_size)
-            while read_size >= 0:
-                if read_size:
-                    yield bytes(
-                        int(buffer[index]) & 0xff
-                        for index in range(read_size)
-                    )
-                read_size = stream.read(buffer, 0, chunk_size)
+            # Py4J copies byte arrays across the bridge. Java must return each
+            # filled chunk instead of mutating a Python-owned buffer.
+            while block := stream.readNBytes(chunk_size):
+                yield block
         finally:
             stream.close()
 
@@ -387,13 +376,9 @@ class HadoopFileSystem:
         parent = self.parent(path)
         self.make_directories(parent)
         stream = filesystem.create(self._path(path), False)
-        buffer = self._gateway.new_array(self._jvm.byte, len(data))
         try:
-            for index, value in enumerate(data):
-                buffer[index] = value if value < 128 else value - 256
             if data:
-                stream.write(buffer, 0, len(data))
-            stream.hflush()
+                stream.write(data, 0, len(data))
         finally:
             stream.close()
 
@@ -401,23 +386,10 @@ class HadoopFileSystem:
         return int(self._filesystem(path).getFileStatus(self._path(path)).getLen())
 
     def sha256(self, path: str) -> str:
-        filesystem = self._filesystem(path)
-        stream = filesystem.open(self._path(path))
-        digest = self._jvm.java.security.MessageDigest.getInstance("SHA-256")
-        block_size = 1024 * 1024
-        buffer = self._gateway.new_array(self._jvm.byte, block_size)
-        try:
-            read_size = stream.read(buffer, 0, block_size)
-            while read_size >= 0:
-                if read_size:
-                    digest.update(buffer, 0, read_size)
-                read_size = stream.read(buffer, 0, block_size)
-        finally:
-            stream.close()
-        return "".join(
-            f"{int(value) & 0xff:02x}"
-            for value in digest.digest()
-        )
+        digest = hashlib.sha256()
+        for block in self.iter_bytes(path):
+            digest.update(block)
+        return digest.hexdigest()
 
     def rename(self, source: str, destination: str) -> bool:
         source_path = self._path(source)
@@ -426,7 +398,10 @@ class HadoopFileSystem:
             source_path.toUri(),
             self._conf,
         )
-        context.rename(source_path, destination_path)
+        options = self._gateway.new_array(
+            self._jvm.org.apache.hadoop.fs.Options.Rename, 0
+        )
+        context.rename(source_path, destination_path, options)
         return True
 
 
@@ -467,6 +442,7 @@ class SourceManifestResult:
     expected_node_count: int | None = None
     expected_edge_count: int | None = None
     expected_unresolved_reference_count: int | None = None
+    checked_inputs: dict[str, dict[str, Any]] = field(default_factory=dict)
     data_contract_version: str | None = None
     reference_direction_status: str | None = None
     reference_direction_convention: str | None = None
@@ -486,6 +462,7 @@ class SourceManifestResult:
             "expected_unresolved_reference_count": (
                 self.expected_unresolved_reference_count
             ),
+            "checked_inputs": self.checked_inputs,
             "warnings": self.warnings,
             "reasons": self.reasons,
         }
@@ -812,19 +789,20 @@ def _validate_record(record: Any, dataset: str, line_number: int) -> str | None:
     if not isinstance(record, dict):
         return f"{dataset} line {line_number} must be a JSON object."
 
-    required_keys = (
-        NODE_REQUIRED_COLUMNS
-        if dataset == "nodes"
-        else EDGE_REQUIRED_COLUMNS
-        if dataset == "edges"
-        else ()
-    )
+    required_keys = {
+        "nodes": NODE_REQUIRED_COLUMNS,
+        "edges": EDGE_REQUIRED_COLUMNS,
+        "unresolved_references": UNRESOLVED_REQUIRED_COLUMNS,
+    }[dataset]
     missing_keys = [key for key in required_keys if key not in record]
     if missing_keys:
         return (
             f"{dataset} line {line_number} is missing required key(s): "
             f"{', '.join(missing_keys)}."
         )
+    if len(record) != len(required_keys):
+        extra_keys = sorted(set(record).difference(required_keys))
+        return f"{dataset} line {line_number} has unexpected keys: {', '.join(extra_keys)}."
 
     def is_string_or_null(key: str) -> bool:
         return record[key] is None or isinstance(record[key], str)
@@ -834,16 +812,16 @@ def _validate_record(record: Any, dataset: str, line_number: int) -> str | None:
             isinstance(item, str) for item in value
         )
 
-    if dataset == "edges":
-        for key in EDGE_REQUIRED_COLUMNS:
-            if not isinstance(record[key], str):
+    if dataset != "nodes":
+        for key in required_keys:
+            value = record[key]
+            if not isinstance(value, str):
                 return (
-                    f"edges line {line_number} field {key!r} must be "
+                    f"{dataset} line {line_number} field {key!r} must be "
                     "a non-null string."
                 )
-        return None
-
-    if dataset != "nodes":
+            if dataset == "unresolved_references" and not value.strip():
+                return f"{dataset} line {line_number} field {key!r} is blank."
         return None
 
     if not isinstance(record["paper_id"], str):
@@ -907,8 +885,9 @@ def _scan_jsonl(
             errors.append(message)
 
     def process_line(line: bytes, line_number: int) -> None:
-        if b"\xef\xbb\xbf" in line:
+        if line.startswith(b"\xef\xbb\xbf"):
             add_error(f"{dataset} contains a UTF-8 BOM on line {line_number}.")
+            return
         if not line:
             add_error(f"{dataset} line {line_number} is empty.")
             return
@@ -1073,6 +1052,7 @@ def preflight_source_manifest(
     manifest_parent = filesystem.parent(manifest_path)
     resolved_paths: dict[str, str] = {}
     expected_counts: dict[str, int] = {}
+    checked_inputs: dict[str, dict[str, Any]] = {}
     for key, filename, supplied_path in (
         ("nodes", SOURCE_NODE_FILENAME, nodes_path),
         ("edges", SOURCE_EDGE_FILENAME, edges_path),
@@ -1156,6 +1136,12 @@ def preflight_source_manifest(
                 f"Unable to stream-validate {filename!r}: {exc}"
             )
             continue
+        checked_inputs[key] = {
+            "path": resolved_path,
+            "byte_size": scan["byte_size"],
+            "record_count": scan["record_count"],
+            "sha256": scan["sha256"],
+        }
 
         if isinstance(expected_size, int) and not isinstance(expected_size, bool):
             if scan["byte_size"] != expected_size:
@@ -1213,6 +1199,7 @@ def preflight_source_manifest(
         expected_unresolved_reference_count=expected_counts[
             "unresolved_references"
         ],
+        checked_inputs=checked_inputs,
         data_contract_version=data_contract_version,
         reference_direction_status=direction_status,
         reference_direction_convention=direction_convention,
