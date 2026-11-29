@@ -1,12 +1,22 @@
 import unittest
 
-from pyspark.sql import SparkSession
-from pyspark.sql.types import StructField, StructType
+try:
+    import pyspark  # noqa: F401
+except ImportError:
+    pyspark = None
 
-from scripts.graph.schemas import EDGE_SCHEMA, NODE_SCHEMA, UNRESOLVED_SCHEMA
-from scripts.graph.validation import validate_graph, validate_unresolved_references
+if pyspark is not None:
+    from pyspark.sql import SparkSession
+    from pyspark.sql.types import StructField, StructType
+
+    from scripts.graph.schemas import EDGE_SCHEMA, NODE_SCHEMA, UNRESOLVED_SCHEMA
+    from scripts.graph.validation import validate_graph, validate_unresolved_references
+else:
+    EDGE_SCHEMA = None
+    NODE_SCHEMA = None
 
 
+@unittest.skipUnless(pyspark is not None, "PySpark is required for graph validation tests")
 class GraphValidationTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

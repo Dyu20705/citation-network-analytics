@@ -1,12 +1,19 @@
 import unittest
 
-from scripts.graph.schemas import GRAPH_CONTRACT_VERSION
-from scripts.graph.stats import (
-    build_graph_stats,
-    calculate_density,
-)
+try:
+    import pyspark  # noqa: F401
+except ImportError:
+    pyspark = None
+
+if pyspark is not None:
+    from scripts.graph.schemas import GRAPH_CONTRACT_VERSION
+    from scripts.graph.stats import (
+        build_graph_stats,
+        calculate_density,
+    )
 
 
+@unittest.skipUnless(pyspark is not None, "PySpark is required for graph stats tests")
 class GraphStatsTest(unittest.TestCase):
     def test_density_for_valid_directed_graph(self):
         # 3 nodes, 2 directed edges: 2 / (3 * 2)
