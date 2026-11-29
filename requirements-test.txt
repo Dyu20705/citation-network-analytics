@@ -1,0 +1,3 @@
+# Lightweight dependencies for local development and pure-Python CI checks.
+pytest>=8.0,<10.0
+PyYAML>=6.0,<7.0
