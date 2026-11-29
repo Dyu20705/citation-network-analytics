@@ -100,7 +100,7 @@ If an invariant fails—including duplicate directed edges, self-loops, or dangl
 - Spark checks IDs and edges using distributed operations. The primary edge list and separate nodes support downstream jobs without an adjacency list, adjacency matrix, or graph database.
 - Apply the [part sizing policy](graph_storage_layout.md#4-file-format-and-partitioning) independently to nodes and edges.
 
-The concrete output serialization and field ordering must be aligned with Tuấn Ngô (`vantuann205` — MapReduce) and Hoàng Phong (`punnohoang` — Ranking, Prediction & Evolution) before the implementation is marked complete.
+The concrete output serialization and field ordering must be aligned with Tuân Ngô (`vantuann205` — MapReduce) and Hoàng Phong (`punnohoang` — Ranking, Prediction & Evolution) before the implementation is marked complete.
 
 ## 7. Versioning
 
@@ -117,7 +117,7 @@ The concrete output serialization and field ordering must be aligned with Tuấn
 | Approved schema and direction decisions | Project Lead (`Dyu20705`) | `APPROVED` (`2026-11-28`) in [data-contract-v1.md](../data/data-contract-v1.md) |
 | DE-07 canonical handoff | Ngọc Bảo (`VuNgNgocBao04`) / DE-07 | `COMPLETED` (`2026-11-28`) at `data/processed/aminer_dblp_v10/v2/manifest.json` |
 | Graph contract and HDFS layout | Đức Hiếu (`DHieu2105`) | This document and [graph_storage_layout.md](graph_storage_layout.md) |
-| MapReduce & Ranking/Prediction/Evolution alignment | Project Lead (`Dyu20705`), Tuấn Ngô (`vantuann205`), Hoàng Phong (`punnohoang`) | Offline alignment confirmed by Project Lead (`2026-11-28`); ready for CG execution |
+| MapReduce & Ranking/Prediction/Evolution alignment | Project Lead (`Dyu20705`), Tuân Ngô (`vantuann205`), Hoàng Phong (`punnohoang`) | Offline alignment confirmed by Project Lead (`2026-11-28`); ready for CG execution |
 
 ## 9. Handoff and review gates
 

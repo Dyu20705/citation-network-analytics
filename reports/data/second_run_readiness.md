@@ -6,7 +6,7 @@
 **Canonical DE-07 Output:** `data/processed/aminer_dblp_v10/v2/` ([manifest.json](../../data/processed/aminer_dblp_v10/v2/manifest.json), [README_HANDOFF.md](../../data/processed/aminer_dblp_v10/v2/README_HANDOFF.md))
 
 > [!NOTE]
-> The second full processing run has **COMPLETED** and passed all invariants (`invariants_check.all_passed = true`). Project Lead (`Dyu20705`) has approved all DE-04/DE-07 gates and coordinated downstream alignment across Ngọc Bảo (`VuNgNgocBao04` — DE), Đức Hiếu (`DHieu2105` — CG), Tuấn Ngô (`vantuann205` — MapReduce), and Hoàng Phong (`punnohoang` — Ranking, Prediction & Evolution) so **Graph Construction (CG — Đức Hiếu / `DHieu2105`)** is unblocked to proceed using `data/processed/aminer_dblp_v10/v2/`. First-run `v1/` remains preserved untouched as exploratory/non-canonical.
+> The second full processing run has **COMPLETED** and passed all invariants (`invariants_check.all_passed = true`). Project Lead (`Dyu20705`) has approved all DE-04/DE-07 gates and coordinated downstream alignment across Ngọc Bảo (`VuNgNgocBao04` — DE), Đức Hiếu (`DHieu2105` — CG), Tuân Ngô (`vantuann205` — MapReduce), and Hoàng Phong (`punnohoang` — Ranking, Prediction & Evolution) so **Graph Construction (CG — Đức Hiếu / `DHieu2105`)** is unblocked to proceed using `data/processed/aminer_dblp_v10/v2/`. First-run `v1/` remains preserved untouched as exploratory/non-canonical.
 
 ## 1. Confirmed contract decisions
 

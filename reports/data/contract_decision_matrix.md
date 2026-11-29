@@ -38,4 +38,4 @@
 - Updated `tests/test_prepare_graph_data.py` (`3 passed`) and executed the canonical `v1.0.0` second run into `data/processed/aminer_dblp_v10/v2/` (`SUCCESS`, `RESOLVED`, `invariants_check.all_passed = true`).
 
 ### Project Lead & Team Alignment (Approved to Proceed to CG)
-- **Project Lead (`Dyu20705`) — `2026-11-28`:** Confirmed offline alignment across Data Engineering (Ngọc Bảo — `VuNgNgocBao04`), Graph Construction (Đức Hiếu — `DHieu2105`), Hadoop MapReduce (Tuấn Ngô — `vantuann205`), and Ranking, Prediction & Evolution (Hoàng Phong — `punnohoang`). All DE gates are approved and closed; the project is unblocked to proceed to the **Graph Construction (CG)** phase using `data/processed/aminer_dblp_v10/v2/`.
+- **Project Lead (`Dyu20705`) — `2026-11-28`:** Confirmed offline alignment across Data Engineering (Ngọc Bảo — `VuNgNgocBao04`), Graph Construction (Đức Hiếu — `DHieu2105`), Hadoop MapReduce (Tuân Ngô — `vantuann205`), and Ranking, Prediction & Evolution (Hoàng Phong — `punnohoang`). All DE gates are approved and closed; the project is unblocked to proceed to the **Graph Construction (CG)** phase using `data/processed/aminer_dblp_v10/v2/`.
