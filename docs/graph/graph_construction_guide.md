@@ -166,4 +166,4 @@ Spark đếm tất cả node theo nhóm năm và đếm tất cả cạnh theo c
 
 **Trạng thái CG-02 & Bước tiếp theo (`2026-11-29`):**
 - **Project Lead (`Dyu20705`) đã đồng ý / phê duyệt** kết quả CG-02 trên bản `v2/` (3.079.007 nodes, 25.166.994 cạnh nội bộ, 27 node parts và 23 edge parts, không lỗi validation) cùng script `preview.py` và `overview.py`.
-- **Bước tiếp theo:** Bàn giao `runs/run_id=.../manifest/graph_manifest.json` đã pin cho **Tuấn Ngô (`vantuann205` — Hadoop MapReduce)** và **Hoàng Phong (`punnohoang` — Ranking, Prediction & Evolution)** để triển khai tính toán và phân tích mạng trích dẫn trên dữ liệu đồ thị chuẩn.
+- **Bước tiếp theo:** Bàn giao `runs/run_id=.../manifest/graph_manifest.json` đã pin cho **Tuân Ngô (`vantuann205` — Hadoop MapReduce)** và **Hoàng Phong (`punnohoang` — Ranking, Prediction & Evolution)** để triển khai tính toán và phân tích mạng trích dẫn trên dữ liệu đồ thị chuẩn.

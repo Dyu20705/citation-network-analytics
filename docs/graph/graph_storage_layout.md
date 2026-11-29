@@ -80,7 +80,7 @@ HDFS directory rename is the publish boundary. Do not write a mutable `latest` d
 - Target approximately 128 MiB of uncompressed JSONL per output part. Set `--target-part-mib` to the target cluster's preferred size when it differs.
 - For each dataset use `max(1, min(record_count, ceil(verified_input_bytes / target_bytes)))` Spark write partitions. This yields 27 node and 23 edge partitions for the current V2 inputs at the default setting. Part sizes vary with record size and Spark's partition boundaries.
 - Coalesce when reducing the input partition count, repartition when increasing it, and leave an equal count as-is. Keep node and edge part folders flat. The graph manifest records the chosen target and write partition counts under `outputs.partitioning`.
-- Do not enable a single gzip stream. Compression/Parquet may be introduced only after Tuấn Ngô (`vantuann205`) and Hoàng Phong (`punnohoang`) confirm compatibility and the manifest records the format and codec.
+- Do not enable a single gzip stream. Compression/Parquet may be introduced only after Tuân Ngô (`vantuann205`) and Hoàng Phong (`punnohoang`) confirm compatibility and the manifest records the format and codec.
 
 ## 5. Reports
 
@@ -95,7 +95,7 @@ Density is (|E|/(|V|(|V|-1))) for a simple directed graph without self-loops. Fo
 
 ## 6. Downstream interface
 
-- **Tuấn Ngô (`vantuann205`) — Hadoop MapReduce:** read `nodes/part-*.json` and `edges/internal/part-*.json` from the manifest of a pinned run with `TextInputFormat`. Parse each text value as one JSON object. Keep citation IDs as strings in the mapper. Confirm whether JSONL `TextInputFormat` is sufficient or whether a separate explicitly versioned TSV/SequenceFile export is required. Do not silently change the canonical graph output format.
+- **Tuân Ngô (`vantuann205`) — Hadoop MapReduce:** read `nodes/part-*.json` and `edges/internal/part-*.json` from the manifest of a pinned run with `TextInputFormat`. Parse each text value as one JSON object. Keep citation IDs as strings in the mapper. Confirm whether JSONL `TextInputFormat` is sufficient or whether a separate explicitly versioned TSV/SequenceFile export is required. Do not silently change the canonical graph output format.
 - **Hoàng Phong (`punnohoang`) — Ranking, Prediction & Evolution:** use the same run's `nodes_path` and `edges_path`. Join computed scores to nodes on the string `paper_id`. Each source or target edge field joins to the same node key. Node metadata remains separate and joinable by `paper_id`.
 - **Project Lead/Airflow:** invokes the Spark job with explicit input/output/run parameters. Orchestration must not contain graph transformation logic.
 
@@ -112,7 +112,7 @@ Density is (|E|/(|V|(|V|-1))) for a simple directed graph without self-loops. Fo
 | Reviewer | Confirmation to record in the PR | Status in this record |
 |---|---|---|
 | Project Lead (`Dyu20705`) & DE-07 (`VuNgNgocBao04`) | Confirm `v2/` input handoff path and HDFS graph output layout (`/project/citation-network/v10/graph/v1/`) | `APPROVED` (Project Lead `Dyu20705` — `2026-11-29`) |
-| Tuấn Ngô (`vantuann205` — MapReduce) | Confirm JSONL part files and directed string IDs work for MapReduce | `READY FOR HANDOFF` (Next step: MapReduce) |
+| Tuân Ngô (`vantuann205` — MapReduce) | Confirm JSONL part files and directed string IDs work for MapReduce | `READY FOR HANDOFF` (Next step: MapReduce) |
 | Hoàng Phong (`punnohoang` — Ranking, Prediction & Evolution) | Confirm run manifest paths and the `paper_id` metadata join | `READY FOR HANDOFF` (Next step: Ranking & Evaluation) |
 
 In the WSL smoke run, Hadoop `TextInputFormat` read all 8 JSONL edge records from HDFS. Spark joined both endpoints of all 8 records to the `paper_id` node key.
