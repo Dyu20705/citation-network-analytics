@@ -38,6 +38,7 @@ Illustrative graph base path (subject to environment confirmation). The processe
         │       ├── reports/
         │       │   ├── input_validation.json
         │       │   ├── graph_validation.json
+        │       │   ├── spark_materialization_summary.json
         │       │   └── graph_stats.json
         │       └── manifest/
         │           └── graph_manifest.json
@@ -88,10 +89,11 @@ HDFS directory rename is the publish boundary. Do not write a mutable `latest` d
 |---|---|
 | `input_validation.json` | Manifest-resolved paths for nodes, internal edges, and unresolved targets; manifest identity; byte sizes, checksums, record counts, JSONL/schema checks; upstream status |
 | `graph_validation.json` | Node uniqueness, null/empty IDs, duplicate edges, self-loops, dangling source/target endpoints, unresolved-edge exclusion, status |
-| `graph_stats.json` | Node count, candidate/valid edge counts, published edge count when available, density and validation counters; **no** in-degree, out-degree, degree distribution, PageRank or HITS |
+| `spark_materialization_summary.json` | Application ID, execution mode and timing, source lineage, observed write row counts and part file inventory |
+| `graph_stats.json` | Node, candidate edge, valid edge and published edge counts, unresolved references, density and validation counters |
 | `graph_manifest.json` | Graph/data contract versions, run ID/time, code revision, Spark/Hadoop/Python versions, source manifest path/SHA-256, all manifest-resolved input paths including unresolved targets, output paths/formats, counts, validation status |
 
-Density is (|E|/(|V|(|V|-1))) for a simple directed graph without self-loops. For a successfully validated graph with (|V|<2), record density as `0.0`. If graph validation fails, density is `null`. Do not compute degree metrics in this workstream.
+Density is `|E| / (|V| × (|V| − 1))` for a simple directed graph. Record `null` if there are fewer than two nodes or if the run fails validation. See [statistic definitions](graph_statistics_definitions.md).
 
 ## 6. Downstream interface
 

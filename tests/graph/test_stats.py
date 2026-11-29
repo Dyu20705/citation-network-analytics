@@ -16,8 +16,8 @@ class GraphStatsTest(unittest.TestCase):
         )
 
     def test_density_for_zero_or_one_node(self):
-        self.assertEqual(calculate_density(0, 0), 0.0)
-        self.assertEqual(calculate_density(1, 0), 0.0)
+        self.assertIsNone(calculate_density(0, 0))
+        self.assertIsNone(calculate_density(1, 0))
 
     def test_build_stats_for_successful_graph(self):
         checks = {
@@ -38,6 +38,7 @@ class GraphStatsTest(unittest.TestCase):
             "candidate_edge_count": 2,
             "valid_edge_count": 2,
             "published_edge_count": 2,
+            "unresolved_reference_count": 1,
             "checks": checks,
         }
 
@@ -50,6 +51,7 @@ class GraphStatsTest(unittest.TestCase):
         self.assertEqual(stats["candidate_edge_count"], 2)
         self.assertEqual(stats["valid_edge_count"], 2)
         self.assertEqual(stats["published_edge_count"], 2)
+        self.assertEqual(stats["unresolved_reference_count"], 1)
         self.assertEqual(stats["validation_counts"], checks)
         self.assertAlmostEqual(stats["density"], 1 / 3)
 

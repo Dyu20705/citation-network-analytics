@@ -204,6 +204,7 @@ class RunManagerTest(unittest.TestCase):
             "reports/input_validation.json",
             "reports/graph_validation.json",
             "reports/graph_stats.json",
+            "reports/spark_materialization_summary.json",
             "manifest/graph_manifest.json",
         ):
             self.manager.write_bytes(run, relative_path, b"{}\n")
@@ -390,6 +391,7 @@ class RunManagerTest(unittest.TestCase):
             "reports/input_validation.json",
             "reports/graph_validation.json",
             "reports/graph_stats.json",
+            "reports/spark_materialization_summary.json",
             "manifest/graph_manifest.json",
         ):
             manager.write_bytes(run, relative_path, b"{}\n")

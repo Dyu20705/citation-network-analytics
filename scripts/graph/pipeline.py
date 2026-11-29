@@ -6,7 +6,7 @@ import sys
 from datetime import datetime, timezone
 
 from pyspark import StorageLevel
-from pyspark.sql import SparkSession
+from pyspark.sql import Observation, SparkSession, functions as F
 
 from scripts.graph.run_manager import (
     BLOCKED,
@@ -23,6 +23,7 @@ from scripts.graph.run_manager import (
     build_graph_manifest,
     get_execution_environment,
     get_git_revision,
+    graph_code_sha256,
     new_run_id,
     preflight_source_manifest,
     paths_overlap,
@@ -128,6 +129,7 @@ def _status_manifest(
     counts,
     validation_status,
     partitioning=None,
+    output_files=None,
 ):
     filesystem = manager.filesystem
     publishable = validation_status in {SUCCESS, PASS_WITH_WARNINGS}
@@ -166,7 +168,43 @@ def _status_manifest(
     )
     if partitioning is not None:
         manifest["outputs"]["partitioning"] = partitioning
+    if output_files is not None:
+        manifest["outputs"]["files"] = output_files
+        manifest["outputs"]["checksum_scope"] = "Input SHA-256 only"
+    manifest["dataset"] = {
+        "name": preflight.dataset_name,
+        "version": preflight.dataset_version,
+    }
+    manifest["inputs"]["files"] = preflight.checked_inputs
+    manifest["counts"]["unresolved_reference_count"] = preflight.expected_unresolved_reference_count
+    manifest["execution_environment"].update(runtime)
+    manifest["warnings"] = preflight.warnings
+    manifest["blockers"] = preflight.reasons
     return manifest
+
+
+def _materialization_summary(manifest, exit_code, reason=None):
+    completed_at = datetime.now(timezone.utc)
+    started_at = datetime.fromisoformat(manifest["created_at"])
+    manifest["execution"] = {
+        "started_at": manifest["created_at"],
+        "processing_completed_at": completed_at.isoformat(),
+        "processing_seconds": round((completed_at - started_at).total_seconds(), 3),
+        "exit_code": exit_code,
+    }
+    return {
+        "report_type": "spark_materialization_summary",
+        "materialization_mode": "copy_to_versioned_output",
+        **{
+            key: manifest[key]
+            for key in (
+                "run_id", "dataset", "graph_contract_version", "data_contract_version",
+                "code_revision", "source_manifest", "inputs", "outputs", "counts",
+                "execution_environment", "execution", "validation_status", "warnings", "blockers",
+            )
+        },
+        "reason": reason,
+    }
 
 
 def _empty_graph_validation_report(run, status, reason):
@@ -175,10 +213,13 @@ def _empty_graph_validation_report(run, status, reason):
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "run_id": run.run_id,
         "validation_status": status,
+        "integrity_status": "NOT_RUN",
+        "finding_stage": "input_preflight" if status == BLOCKED else "execution",
         "reason": reason,
         "node_count": None,
         "candidate_edge_count": None,
         "valid_edge_count": None,
+        "unresolved_reference_count": None,
         "checks": None,
     }
 
@@ -191,6 +232,7 @@ def _empty_stats_report(status, reason):
         "node_count": None,
         "candidate_edge_count": None,
         "valid_edge_count": None,
+        "unresolved_reference_count": None,
         "density": None,
         "density_definition": (
             "|E| / (|V| * (|V| - 1)); "
@@ -214,14 +256,37 @@ def _write_graph_data(dataframe, output_path, partitions):
         dataframe = dataframe.coalesce(partitions)
     elif partitions > current:
         dataframe = dataframe.repartition(partitions)
+    observation = Observation()
     (
-        dataframe.write
+        dataframe.observe(observation, F.count(F.lit(1)).alias("record_count")).write
         .mode("errorifexists")
         .option("ignoreNullFields", "false")
         .option("compression", "none")
         .option("lineSep", "\n")
         .json(output_path)
     )
+    return observation.get["record_count"]
+
+
+def _output_inventory(filesystem, path, record_count):
+    files = filesystem.part_file_sizes(path)
+    if not files:
+        raise RunManagerError(f"No JSONL part files were written: {path}")
+    return {
+        "record_count": record_count,
+        "file_count": len(files),
+        "byte_size": sum(files.values()),
+        "parts": [{"name": name, "byte_size": size} for name, size in sorted(files.items())],
+    }
+
+
+def _print_failure(run, status, reasons):
+    print(json.dumps({
+        "run_id": run.run_id,
+        "validation_status": status,
+        "failure_path": run.failed_path,
+        "reasons": reasons,
+    }, indent=2))
 
 
 def _write_blocked_run(
@@ -253,9 +318,15 @@ def _write_blocked_run(
         },
         validation_status=BLOCKED,
     )
+    graph_report["execution_environment"] = runtime
+    graph_report["source_manifest"] = graph_manifest["source_manifest"]
     manager.write_json(run, "reports/input_validation.json", input_report)
     manager.write_json(run, "reports/graph_validation.json", graph_report)
     manager.write_json(run, "reports/graph_stats.json", stats)
+    manager.write_json(
+        run, "reports/spark_materialization_summary.json",
+        _materialization_summary(graph_manifest, EXIT_BLOCKED, reason),
+    )
     manager.write_bytes(
         run,
         "manifest/graph_manifest.json",
@@ -270,6 +341,7 @@ def _write_blocked_run(
             "graph_validation": graph_report,
         },
     )
+    _print_failure(run, BLOCKED, preflight.reasons)
 
 
 def _write_exception_diagnostics(
@@ -343,6 +415,10 @@ def _write_exception_diagnostics(
                 counts=counts,
                 validation_status=FAILED,
             )
+            summary_path = filesystem.join(run.staging_path, "reports", "spark_materialization_summary.json")
+            failure_summary = _materialization_summary(manifest, EXIT_ERROR, failure_reason)
+            if not filesystem.exists(summary_path):
+                manager.write_json(run, "reports/spark_materialization_summary.json", failure_summary)
             manager.write_bytes(
                 run,
                 "manifest/graph_manifest.json",
@@ -397,6 +473,8 @@ def run_pipeline(args, spark=None):
     manager = None
     preflight = SourceManifestResult(status=BLOCKED)
     runtime = get_execution_environment(spark)
+    runtime["execution_mode"] = spark.sparkContext.master
+    runtime["code_tree_sha256"] = graph_code_sha256()
     validation = None
     edges = None
     nodes_input_path = getattr(args, "nodes", None)
@@ -632,6 +710,7 @@ def run_pipeline(args, spark=None):
                 if count_mismatches
                 else preflight.status
             ),
+            "readiness_status": BLOCKED if count_mismatches else preflight.as_report()["readiness_status"],
             "observed_node_records": observed_node_records,
             "observed_edge_records": observed_edge_records,
             "count_mismatches": count_mismatches,
@@ -640,6 +719,7 @@ def run_pipeline(args, spark=None):
 
         published_count = None
         partitioning = None
+        output_files = None
         if validation_status in {SUCCESS, PASS_WITH_WARNINGS}:
             staged_nodes_path = manager.filesystem.join(
                 run.staging_path,
@@ -665,14 +745,20 @@ def run_pipeline(args, spark=None):
                 ),
             }
             print("Writing validated nodes and edges...", file=sys.stderr, flush=True)
-            _write_graph_data(nodes, staged_nodes_path, partitioning["node_partitions"])
-            _write_graph_data(edges, staged_edges_path, partitioning["edge_partitions"])
-            published_count = validation["valid_edge_count"]
+            written_nodes = _write_graph_data(nodes, staged_nodes_path, partitioning["node_partitions"])
+            published_count = _write_graph_data(edges, staged_edges_path, partitioning["edge_partitions"])
+            if (written_nodes, published_count) != (validation["node_count"], validation["valid_edge_count"]):
+                raise RunManagerError("Written Spark row counts differ from validated graph counts.")
+            output_files = {
+                "nodes": _output_inventory(manager.filesystem, staged_nodes_path, written_nodes),
+                "edges": _output_inventory(manager.filesystem, staged_edges_path, published_count),
+            }
 
         report_validation = {
             **validation,
             "passed": validation_status in {SUCCESS, PASS_WITH_WARNINGS},
             "validation_status": validation_status,
+            "unresolved_reference_count": preflight.expected_unresolved_reference_count,
         }
         if validation_status == BLOCKED:
             report_validation["passed"] = False
@@ -681,9 +767,14 @@ def run_pipeline(args, spark=None):
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "run_id": run.run_id,
             "validation_status": validation_status,
+            "integrity_status": {
+                SUCCESS: "PASS", PASS_WITH_WARNINGS: PASS_WITH_WARNINGS,
+            }.get(validation_status, "FAIL"),
+            "finding_stage": "graph_integrity",
             "node_count": validation["node_count"],
             "candidate_edge_count": validation["candidate_edge_count"],
             "valid_edge_count": validation["valid_edge_count"],
+            "unresolved_reference_count": preflight.expected_unresolved_reference_count,
             "checks": validation["checks"],
             "count_mismatches": count_mismatches,
         }
@@ -717,9 +808,24 @@ def run_pipeline(args, spark=None):
             },
             validation_status=validation_status,
             partitioning=partitioning,
+            output_files=output_files,
         )
+        graph_report.update({
+            "execution_environment": runtime,
+            "source_manifest": graph_manifest["source_manifest"],
+            "inputs": graph_manifest["inputs"],
+            "outputs": graph_manifest["outputs"],
+            "warnings": preflight.warnings,
+        })
+        exit_code = {BLOCKED: EXIT_BLOCKED, FAILED: EXIT_FAILED}.get(validation_status, EXIT_SUCCESS)
+        failure_reason = {
+            BLOCKED: "Source manifest record counts do not match input datasets.",
+            FAILED: "Structural graph validation failed.",
+        }.get(validation_status)
+        materialization = _materialization_summary(graph_manifest, exit_code, failure_reason)
         manager.write_json(run, "reports/graph_validation.json", graph_report)
         manager.write_json(run, "reports/graph_stats.json", stats)
+        manager.write_json(run, "reports/spark_materialization_summary.json", materialization)
         manager.write_bytes(
             run,
             "manifest/graph_manifest.json",
@@ -730,20 +836,22 @@ def run_pipeline(args, spark=None):
             manager.fail(
                 run,
                 BLOCKED,
-                "Source manifest record counts do not match input datasets.",
+                failure_reason,
                 {
                     "input_validation": input_report,
                     "graph_validation": graph_report,
                 },
             )
+            _print_failure(run, BLOCKED, count_mismatches)
             return EXIT_BLOCKED
         if validation_status == FAILED:
             manager.fail(
                 run,
                 FAILED,
-                "Structural graph validation failed.",
+                failure_reason,
                 graph_report,
             )
+            _print_failure(run, FAILED, [failure_reason])
             return EXIT_FAILED
 
         published_path = manager.publish(

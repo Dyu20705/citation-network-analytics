@@ -77,9 +77,9 @@ Tách staging, successful runs và failed diagnostics:
 - `graph_manifest.json` trong `graph/v1/runs/` là manifest của graph đã publish thành công. Pipeline có thể ghi `graph_manifest.json` chẩn đoán cho run `BLOCKED` hoặc `FAILED`; các diagnostics này được chuyển cùng run vào `graph/v1/failed/` và không chứng minh rằng một graph hợp lệ đã được publish.
 - Không ghi đè successful run. Lỗi hoặc blocker được lưu trong `graph/v1/failed/`, không xuất hiện trong `graph/v1/runs/`.
 
-Graph output gồm `nodes/`, `edges/internal/`, `reports/input_validation.json`, `reports/graph_validation.json`, `reports/graph_stats.json` và `manifest/graph_manifest.json`. Manifest graph ghi lại source manifest identity và đường dẫn đã resolve cho nodes, internal edges, unresolved targets cùng output paths.
+Graph output gồm `nodes/`, `edges/internal/`, `reports/input_validation.json`, `reports/graph_validation.json`, `reports/graph_stats.json`, `reports/spark_materialization_summary.json` và `manifest/graph_manifest.json`. Manifest ghi danh tính nguồn, các đường dẫn đã resolve và kiểm kê part file đầu ra.
 
-`graph_stats.json` chỉ chứa counts, density và validation counters. Với graph đã validation thành công có ít hơn hai node, density là `0.0`; nếu validation thất bại, density là `null`. Không tính degree, degree distribution, PageRank hoặc HITS. Không tạo adjacency matrix và không gom graph lên driver.
+`graph_stats.json` ghi số node, cạnh, unresolved references, density và các bộ đếm kiểm định. Density là `null` khi có ít hơn hai node hoặc khi lượt kiểm định thất bại. Phần MapReduce và Ranking dùng graph đã publish để tính chỉ số downstream.
 
 ## 6. Chạy V2 trên WSL và xuất ảnh đồ thị
 
