@@ -339,3 +339,41 @@ def test_deterministic_output_and_overwrite_protection(tmp_path: Path) -> None:
         "reports/reference_direction_evidence.json",
     ]:
         assert (out1 / rel).read_bytes() == (out2 / rel).read_bytes()
+
+
+def test_quarantine_traceability_and_no_node_provenance_bloat(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw"
+    raw_dir.mkdir()
+    _write_jsonl(
+        raw_dir / "dblp-ref-0.json",
+        [
+            {"id": "p1", "title": "Valid Paper", "year": 2021, "references": []},
+            '{"id": "broken"',
+            {"title": "Missing ID"},
+        ],
+    )
+    out_dir = tmp_path / "out"
+    assert cli_main(["--input-dir", str(raw_dir), "--output-dir", str(out_dir)]) == 0
+
+    clean_records = _read_jsonl(out_dir / "papers_clean.jsonl")
+    assert len(clean_records) == 1
+    assert "source_file" not in clean_records[0]
+    assert "line_number" not in clean_records[0]
+
+    quarantine_records = _read_jsonl(out_dir / "quarantine" / "records.jsonl")
+    assert len(quarantine_records) == 2
+    for rec in quarantine_records:
+        assert rec["source_file"] == "dblp-ref-0.json"
+        assert isinstance(rec["line_number"], int) and rec["line_number"] >= 2
+        assert "raw_record" in rec
+
+
+def test_failure_leaves_no_partial_published_output(tmp_path: Path) -> None:
+    missing_dir = tmp_path / "does_not_exist"
+    out_dir = tmp_path / "out_failed"
+
+    rc = cli_main(["--input-dir", str(missing_dir), "--output-dir", str(out_dir)])
+    assert rc != 0
+    assert not (out_dir / "manifest.json").exists()
+    assert not (out_dir / "papers_clean.jsonl").exists()
+

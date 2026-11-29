@@ -1,0 +1,57 @@
+# Example Dataset Manifest (Template)
+#
+# Purpose:
+#   Template for recording dataset identity, download provenance, integrity checksums,
+#   and extraction inventory for a new dataset or archive drop.
+#
+# Relation to actual JSON manifest:
+#   The currently tracked AMiner DBLP V10 raw archive manifest is stored in JSON at:
+#     data/manifests/aminer_dblp_v10_manifest.json
+#   with its checksum file at:
+#     data/manifests/aminer_dblp_v10.sha256
+#   Do NOT overwrite that verified JSON manifest with placeholder values from this example.
+#
+# Instructions:
+#   1. Copy this file when onboarding a new raw dataset or version.
+#   2. Replace <PLACEHOLDER> values with verified observations only.
+#   3. Use `null` or `"Not recorded"` for fields that have not yet been verified;
+#      never invent checksums, byte sizes, or file counts.
+
+dataset:
+  name: "<DATASET_NAME>"                # e.g. "DBLP-Citation-network"
+  version: "<VERSION>"                  # e.g. "V10"
+  release_date: "<YYYY-MM-DD>"          # Confirmed release date from publisher, or null if unknown
+
+source:
+  publisher: "<PUBLISHER_NAME>"         # e.g. "AMiner"
+  source_page_url: "<SOURCE_PAGE_URL>"  # Official dataset landing/documentation URL
+  download_url: "<DIRECT_DOWNLOAD_URL>" # Direct archive URL used for download
+
+download:
+  downloaded_at: "<ISO-8601-TIMESTAMP>" # e.g. "2026-11-26T15:53:28+07:00"
+  downloaded_by: "<TOOL_AND_VERSION>"   # e.g. "curl 8.x" or "wget 1.21"
+  local_raw_dir: "data/raw/<dataset_slug>/"
+
+archive:
+  original_filename: "<ARCHIVE_FILENAME>" # e.g. "dblp.v10.zip"
+  format: "<ARCHIVE_FORMAT>"              # e.g. "ZIP", "TAR.GZ"
+  size_bytes: null                        # Exact integer byte count from `stat` / `ls -l` (confirmed only)
+  size_gb_decimal: null                   # size_bytes / 1_000_000_000 (10^9)
+  size_gib_binary: null                   # size_bytes / 1_073_741_824 (2^30)
+  sha256: "<64_HEX_CHAR_SHA256_OR_NULL>"  # Verified output of `sha256sum <ARCHIVE_FILENAME>`
+  checksum_verified: false                # Set true only after matching against reference checksum
+
+extraction:
+  status: "Not recorded"                  # e.g. "Not recorded", "Verified", "Failed"
+  extracted_dir: null                     # e.g. "data/raw/dblp.v10/dblp-ref"
+  extracted_size_bytes: null              # Keep separate from archive.size_bytes; null if unverified
+  extracted_size_gb_decimal: null
+  extracted_files: []                     # Populate only after verifying extracted directory, e.g.:
+  # - relative_path: "dblp-ref/dblp-ref-0.json"
+  #   size_bytes: null
+  #   sha256: null
+
+governance:
+  usage_note: "<LICENSE_OR_TERMS_NOTE>"   # e.g. "Research purpose only. Check publisher terms before redistribution."
+  redistribution_allowed: false           # Confirm against publisher license before mirroring
+  git_tracking_policy: "Excluded from Git via .gitignore; commit manifest and checksum files only."
