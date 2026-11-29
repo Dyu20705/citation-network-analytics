@@ -77,9 +77,9 @@ Tách staging, successful runs và failed diagnostics:
 - `graph_manifest.json` trong `graph/v1/runs/` là manifest của graph đã publish thành công. Pipeline có thể ghi `graph_manifest.json` chẩn đoán cho run `BLOCKED` hoặc `FAILED`; các diagnostics này được chuyển cùng run vào `graph/v1/failed/` và không chứng minh rằng một graph hợp lệ đã được publish.
 - Không ghi đè successful run. Lỗi hoặc blocker được lưu trong `graph/v1/failed/`, không xuất hiện trong `graph/v1/runs/`.
 
-Graph output gồm `nodes/`, `edges/internal/`, `reports/input_validation.json`, `reports/graph_validation.json`, `reports/graph_stats.json` và `manifest/graph_manifest.json`. Manifest graph ghi lại source manifest identity và đường dẫn đã resolve cho nodes, internal edges, unresolved targets cùng output paths.
+Graph output gồm `nodes/`, `edges/internal/`, `reports/input_validation.json`, `reports/graph_validation.json`, `reports/graph_stats.json`, `reports/spark_materialization_summary.json` và `manifest/graph_manifest.json`. Manifest ghi danh tính nguồn, các đường dẫn đã resolve và kiểm kê part file đầu ra.
 
-`graph_stats.json` chỉ chứa counts, density và validation counters. Với graph đã validation thành công có ít hơn hai node, density là `0.0`; nếu validation thất bại, density là `null`. Không tính degree, degree distribution, PageRank hoặc HITS. Không tạo adjacency matrix và không gom graph lên driver.
+`graph_stats.json` ghi số node, cạnh, unresolved references, density và các bộ đếm kiểm định. Density là `null` khi có ít hơn hai node hoặc khi lượt kiểm định thất bại. Phần MapReduce và Ranking dùng graph đã publish để tính chỉ số downstream.
 
 ## 6. Chạy V2 trên WSL và xuất ảnh đồ thị
 
@@ -166,4 +166,4 @@ Spark đếm tất cả node theo nhóm năm và đếm tất cả cạnh theo c
 
 **Trạng thái CG-02 & Bước tiếp theo (`2026-11-29`):**
 - **Project Lead (`Dyu20705`) đã đồng ý / phê duyệt** kết quả CG-02 trên bản `v2/` (3.079.007 nodes, 25.166.994 cạnh nội bộ, 27 node parts và 23 edge parts, không lỗi validation) cùng script `preview.py` và `overview.py`.
-- **Bước tiếp theo:** Bàn giao `runs/run_id=.../manifest/graph_manifest.json` đã pin cho **Tuân Ngô (`vantuann205` — Hadoop MapReduce)** và **Hoàng Phong (`punnohoang` — Ranking, Prediction & Evolution)** để triển khai tính toán và phân tích mạng trích dẫn trên dữ liệu đồ thị chuẩn.
+- **Bước tiếp theo:** Gửi gói `graph-handoff/` của run V2 đã kiểm chứng cho **Tuân Ngô (`vantuann205` — Hadoop MapReduce)**. **Hoàng Phong (`punnohoang` — Ranking, Prediction & Evolution)** dùng metadata từ cùng run. [Hướng dẫn bàn giao](graph_handoff_to_mapreduce.md)

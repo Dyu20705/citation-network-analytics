@@ -16,6 +16,7 @@ except ImportError:
 if pyspark is not None:
     from pyspark.sql import SparkSession
 
+    from scripts.graph.compare_runs import comparable_results
     from scripts.graph.overview import draw_overview, summarize_graph
     from scripts.graph.pipeline import (
         EXIT_BLOCKED,
@@ -151,6 +152,8 @@ class GraphPipelineIntegrationTest(unittest.TestCase):
         )
 
         manifest = {
+            "dataset_name": "CG synthetic fixture",
+            "dataset_version": "1",
             "data_contract_version": DATA_CONTRACT_VERSION,
             "reference_direction_status": direction_status,
             "reference_direction_convention": EXPECTED_REFERENCE_DIRECTION,
@@ -230,6 +233,15 @@ class GraphPipelineIntegrationTest(unittest.TestCase):
             )
         )
         self.assertEqual(graph_manifest["validation_status"], "SUCCESS")
+        self.assertEqual(graph_manifest["counts"]["unresolved_reference_count"], 1)
+        self.assertEqual(graph_manifest["dataset"]["name"], "CG synthetic fixture")
+        self.assertEqual(graph_manifest["execution"]["exit_code"], 0)
+        for name, folder, count in (("nodes", "nodes", 3), ("edges", "edges/internal", 2)):
+            output = graph_manifest["outputs"]["files"][name]
+            parts = tuple((published / folder).glob("part-*.json"))
+            self.assertEqual(output["record_count"], count)
+            self.assertEqual(output["file_count"], len(parts))
+            self.assertEqual(output["byte_size"], sum(part.stat().st_size for part in parts))
         self.assertEqual(graph_manifest["outputs"]["partitioning"], {
             "target_part_mib": 128, "node_partitions": 1, "edge_partitions": 1,
         })
@@ -258,6 +270,7 @@ class GraphPipelineIntegrationTest(unittest.TestCase):
                 encoding="utf-8"
             )
         )
+        self.assertEqual(input_report["readiness_status"], "READY")
         self.assertEqual(
             input_report["unresolved_references_path"],
             self._local_uri(unresolved_path),
@@ -266,6 +279,7 @@ class GraphPipelineIntegrationTest(unittest.TestCase):
             "input_validation.json",
             "graph_validation.json",
             "graph_stats.json",
+            "spark_materialization_summary.json",
         ):
             self.assertTrue((published / "reports" / report).is_file())
 
@@ -281,6 +295,9 @@ class GraphPipelineIntegrationTest(unittest.TestCase):
         ]
         self.assertEqual(len(nodes), 3)
         self.assertEqual(len(edges), 2)
+        self.assertEqual({(row["citing_paper_id"], row["cited_paper_id"]) for row in edges}, {
+            ("A", "B"), ("B", "C"),
+        })
         self.assertIsNone(next(node for node in nodes if node["paper_id"] == "A")["authors"])
         self.assertEqual(set(nodes[0]), {
             "paper_id",
@@ -297,6 +314,32 @@ class GraphPipelineIntegrationTest(unittest.TestCase):
             set(edges[0]),
             {"citing_paper_id", "cited_paper_id"},
         )
+
+    def test_two_runs_reproduce_counts_and_keep_an_isolated_node(self):
+        manifest_path, nodes_path, edges_path, unresolved_path = self._prepare_source()
+        example = json.loads(nodes_path.read_text(encoding="utf-8").splitlines()[0])
+        example["paper_id"] = "isolated"
+        with nodes_path.open("a", encoding="utf-8", newline="\n") as stream:
+            stream.write(json.dumps(example) + "\n")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["output_files"][0] = self._file_entry(nodes_path)
+        manifest_path.write_text(json.dumps(manifest) + "\n", encoding="utf-8")
+
+        results = []
+        for _ in range(2):
+            run_id = new_run_id()
+            self.assertEqual(
+                self._run(manifest_path, nodes_path, edges_path, unresolved_path, run_id),
+                EXIT_SUCCESS,
+            )
+            run_path = self.output_root / "runs" / f"run_id={run_id}"
+            result = json.loads((run_path / "manifest/graph_manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(result["counts"]["node_count"], 4)
+            self.assertEqual(result["counts"]["published_edge_count"], 2)
+            self.assertEqual(result["counts"]["unresolved_reference_count"], 1)
+            results.append(result)
+        self.assertNotEqual(results[0]["run_id"], results[1]["run_id"])
+        self.assertEqual(comparable_results(results[0]), comparable_results(results[1]))
 
     def test_invalid_fixture_retains_diagnostics_without_publishing(self):
         manifest_path, nodes_path, edges_path, unresolved_path = (
@@ -319,6 +362,9 @@ class GraphPipelineIntegrationTest(unittest.TestCase):
         failed = self.output_root / "failed" / f"run_id={run_id}"
         self.assertTrue((failed / "failure.json").is_file())
         self.assertTrue((failed / "reports" / "graph_validation.json").is_file())
+        report = json.loads((failed / "reports" / "graph_validation.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["integrity_status"], "FAIL")
+        self.assertEqual(report["finding_stage"], "graph_integrity")
 
     def test_unresolved_direction_is_blocked_and_not_published(self):
         manifest_path, nodes_path, edges_path, unresolved_path = self._prepare_source(

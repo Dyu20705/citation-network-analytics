@@ -6,7 +6,7 @@ from scripts.graph.schemas import GRAPH_CONTRACT_VERSION
 def calculate_density(node_count, edge_count):
     """Calculate density of a simple directed graph without self-loops."""
     if node_count <= 1:
-        return 0.0
+        return None
     return edge_count / (node_count * (node_count - 1))
 
 
@@ -22,6 +22,7 @@ def build_graph_stats(validation):
         "node_count": node_count,
         "candidate_edge_count": validation["candidate_edge_count"],
         "valid_edge_count": valid_edge_count,
+        "unresolved_reference_count": validation.get("unresolved_reference_count"),
         "density": (
             calculate_density(node_count, valid_edge_count)
             if passed

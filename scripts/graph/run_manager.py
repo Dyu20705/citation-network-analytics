@@ -128,6 +128,19 @@ def get_git_revision(repository_root: str | None = None) -> str | None:
     return revision.lower() if re.fullmatch(GIT_SHA_PATTERN, revision) else None
 
 
+def graph_code_sha256() -> str:
+    """Identify the actual Python graph sources, including local changes."""
+    digest = hashlib.sha256()
+    for source in sorted(Path(__file__).parent.glob("*.py")):
+        digest.update(source.name.encode("utf-8") + b"\0")
+        digest.update(source.read_bytes() + b"\0")
+    return digest.hexdigest()
+
+
+def _is_json_part(name: str) -> bool:
+    return name.startswith("part-") and name.endswith(".json")
+
+
 def _normalized_path_identity(path: str, filesystem: Any):
     normalized = filesystem.normalize(path)
     value = str(normalized)
@@ -260,6 +273,13 @@ class LocalFileSystem:
     def size(self, path: str) -> int:
         return self._local_path(path).stat().st_size
 
+    def part_file_sizes(self, directory: str) -> dict[str, int]:
+        return {
+            path.name: path.stat().st_size
+            for path in self._local_path(directory).iterdir()
+            if _is_json_part(path.name) and path.is_file()
+        }
+
     def sha256(self, path: str) -> str:
         digest = hashlib.sha256()
         with self._local_path(path).open("rb") as source:
@@ -385,6 +405,13 @@ class HadoopFileSystem:
     def size(self, path: str) -> int:
         return int(self._filesystem(path).getFileStatus(self._path(path)).getLen())
 
+    def part_file_sizes(self, directory: str) -> dict[str, int]:
+        return {
+            str(status.getPath().getName()): int(status.getLen())
+            for status in self._filesystem(directory).listStatus(self._path(directory))
+            if status.isFile() and _is_json_part(str(status.getPath().getName()))
+        }
+
     def sha256(self, path: str) -> str:
         digest = hashlib.sha256()
         for block in self.iter_bytes(path):
@@ -443,6 +470,8 @@ class SourceManifestResult:
     expected_edge_count: int | None = None
     expected_unresolved_reference_count: int | None = None
     checked_inputs: dict[str, dict[str, Any]] = field(default_factory=dict)
+    dataset_name: str | None = None
+    dataset_version: str | None = None
     data_contract_version: str | None = None
     reference_direction_status: str | None = None
     reference_direction_convention: str | None = None
@@ -452,8 +481,18 @@ class SourceManifestResult:
     def as_report(self) -> dict[str, Any]:
         return {
             "status": self.status,
+            "readiness_status": {
+                SUCCESS: "READY",
+                PASS_WITH_WARNINGS: "READY_WITH_WARNINGS",
+                BLOCKED: BLOCKED,
+            }.get(self.status, BLOCKED),
             "source_manifest_path": self.path,
             "source_manifest_sha256": self.sha256,
+            "dataset_name": self.dataset_name,
+            "dataset_version": self.dataset_version,
+            "data_contract_version": self.data_contract_version,
+            "reference_direction_status": self.reference_direction_status,
+            "reference_direction_convention": self.reference_direction_convention,
             "nodes_path": self.nodes_path,
             "edges_path": self.edges_path,
             "unresolved_references_path": self.unresolved_references_path,
@@ -639,6 +678,11 @@ class RunManager:
             ),
             self.filesystem.join(
                 run.staging_path,
+                "reports",
+                "spark_materialization_summary.json",
+            ),
+            self.filesystem.join(
+                run.staging_path,
                 "manifest",
                 "graph_manifest.json",
             ),
@@ -742,6 +786,8 @@ def _blocked_result(
         status=BLOCKED,
         path=path,
         sha256=sha256,
+        dataset_name=manifest.get("dataset_name") if manifest else None,
+        dataset_version=manifest.get("dataset_version") if manifest else None,
         data_contract_version=(
             manifest.get("data_contract_version")
             if manifest
@@ -1138,6 +1184,7 @@ def preflight_source_manifest(
             continue
         checked_inputs[key] = {
             "path": resolved_path,
+            "file_count": 1,
             "byte_size": scan["byte_size"],
             "record_count": scan["record_count"],
             "sha256": scan["sha256"],
@@ -1200,6 +1247,8 @@ def preflight_source_manifest(
             "unresolved_references"
         ],
         checked_inputs=checked_inputs,
+        dataset_name=manifest.get("dataset_name"),
+        dataset_version=manifest.get("dataset_version"),
         data_contract_version=data_contract_version,
         reference_direction_status=direction_status,
         reference_direction_convention=direction_convention,

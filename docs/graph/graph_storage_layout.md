@@ -38,6 +38,7 @@ Illustrative graph base path (subject to environment confirmation). The processe
         │       ├── reports/
         │       │   ├── input_validation.json
         │       │   ├── graph_validation.json
+        │       │   ├── spark_materialization_summary.json
         │       │   └── graph_stats.json
         │       └── manifest/
         │           └── graph_manifest.json
@@ -88,10 +89,11 @@ HDFS directory rename is the publish boundary. Do not write a mutable `latest` d
 |---|---|
 | `input_validation.json` | Manifest-resolved paths for nodes, internal edges, and unresolved targets; manifest identity; byte sizes, checksums, record counts, JSONL/schema checks; upstream status |
 | `graph_validation.json` | Node uniqueness, null/empty IDs, duplicate edges, self-loops, dangling source/target endpoints, unresolved-edge exclusion, status |
-| `graph_stats.json` | Node count, candidate/valid edge counts, published edge count when available, density and validation counters; **no** in-degree, out-degree, degree distribution, PageRank or HITS |
+| `spark_materialization_summary.json` | Application ID, execution mode and timing, source lineage, observed write row counts and part file inventory |
+| `graph_stats.json` | Node, candidate edge, valid edge and published edge counts, unresolved references, density and validation counters |
 | `graph_manifest.json` | Graph/data contract versions, run ID/time, code revision, Spark/Hadoop/Python versions, source manifest path/SHA-256, all manifest-resolved input paths including unresolved targets, output paths/formats, counts, validation status |
 
-Density is (|E|/(|V|(|V|-1))) for a simple directed graph without self-loops. For a successfully validated graph with (|V|<2), record density as `0.0`. If graph validation fails, density is `null`. Do not compute degree metrics in this workstream.
+Density is `|E| / (|V| × (|V| − 1))` for a simple directed graph. Record `null` if there are fewer than two nodes or if the run fails validation. See [statistic definitions](graph_statistics_definitions.md).
 
 ## 6. Downstream interface
 
@@ -120,6 +122,8 @@ In the WSL smoke run, Hadoop `TextInputFormat` read all 8 JSONL edge records fro
 The full V2 verification run also published successfully to a WSL HDFS test root. It recorded 3,079,007 nodes and 25,166,994 valid edges, with zero validation errors. The verified output had 27 node part files and 23 edge part files.
 
 **Project Lead Decision (`2026-11-29`):** Project Lead (`Dyu20705`) approved the CG-02 implementation, HDFS storage layout, and full V2 verification results. The project proceeds to the next stage: **Hadoop MapReduce (`vantuann205`)** and **Ranking, Prediction & Evolution (`punnohoang`)** consuming a pinned `runs/run_id=.../manifest/graph_manifest.json`.
+
+The V2 handoff package carries the same run ID and JSONL records with paths relative to the package root. The recipient can validate the downloaded parts and copy them to the filesystem used by their MapReduce job. [Portable handoff guide](graph_handoff_to_mapreduce.md)
 
 ## 8. Inspect a published run
 

@@ -1,0 +1,23 @@
+{
+  "match": true,
+  "first_run_id": "20261129T094258Z-8e0193953857efe371c17579be41b69d3715a7d4-a54d2b76-3116-42f2-a96d-f1ccfbfe3461",
+  "second_run_id": "20261129T094920Z-8e0193953857efe371c17579be41b69d3715a7d4-cbbe83aa-0076-49fc-b0ab-fa8ad95070c4",
+  "compared": {
+    "dataset": {
+      "name": "DBLP-Citation-network",
+      "version": "V10"
+    },
+    "data_contract_version": "1.0.0",
+    "graph_contract_version": "1.0.0",
+    "source_manifest_sha256": "9a1c1a17595ab72a2908152afdac3842f1c85468a8fddbc37b4f7ac44833f2bf",
+    "code_tree_sha256": "0ed320ebd82efef7b8f34643d87b367b96ee4114a5ed3778212ce9c4e28c4976",
+    "counts": {
+      "node_count": 3079007,
+      "candidate_edge_count": 25166994,
+      "valid_edge_count": 25166994,
+      "published_edge_count": 25166994,
+      "unresolved_reference_count": 0
+    }
+  },
+  "differences": {}
+}

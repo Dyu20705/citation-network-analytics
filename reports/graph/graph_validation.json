@@ -1,0 +1,298 @@
+{
+  "report_type": "graph_validation",
+  "generated_at": "2026-11-29T09:49:13.726956+00:00",
+  "run_id": "20261129T094258Z-8e0193953857efe371c17579be41b69d3715a7d4-a54d2b76-3116-42f2-a96d-f1ccfbfe3461",
+  "validation_status": "SUCCESS",
+  "integrity_status": "PASS",
+  "finding_stage": "graph_integrity",
+  "node_count": 3079007,
+  "candidate_edge_count": 25166994,
+  "valid_edge_count": 25166994,
+  "unresolved_reference_count": 0,
+  "checks": {
+    "duplicate_node_count": 0,
+    "null_node_id_count": 0,
+    "empty_node_id_count": 0,
+    "null_edge_endpoint_count": 0,
+    "empty_edge_endpoint_count": 0,
+    "duplicate_edge_count": 0,
+    "self_loop_count": 0,
+    "dangling_source_count": 0,
+    "dangling_target_count": 0,
+    "unresolved_missing_source_count": 0,
+    "unresolved_present_target_count": 0
+  },
+  "count_mismatches": [],
+  "execution_environment": {
+    "spark_version": "4.3.0",
+    "hadoop_version": "3.5.0",
+    "python_version": "3.12.3",
+    "application_id": "local-1795945383738",
+    "execution_mode": "local[4]",
+    "code_tree_sha256": "0ed320ebd82efef7b8f34643d87b367b96ee4114a5ed3778212ce9c4e28c4976"
+  },
+  "source_manifest": {
+    "path": "file:///var/tmp/cg-epic-v2.DM1Tyit5/manifest.json",
+    "sha256": "9a1c1a17595ab72a2908152afdac3842f1c85468a8fddbc37b4f7ac44833f2bf"
+  },
+  "inputs": {
+    "nodes_path": "file:///var/tmp/cg-epic-v2.DM1Tyit5/papers_clean.jsonl",
+    "edges_path": "file:///var/tmp/cg-epic-v2.DM1Tyit5/citation_edges_internal.jsonl",
+    "unresolved_references_path": "file:///var/tmp/cg-epic-v2.DM1Tyit5/reference_targets_unresolved.jsonl",
+    "nodes_format": "jsonl",
+    "edges_format": "jsonl",
+    "unresolved_references_format": "jsonl",
+    "files": {
+      "nodes": {
+        "path": "file:///var/tmp/cg-epic-v2.DM1Tyit5/papers_clean.jsonl",
+        "file_count": 1,
+        "byte_size": 3576344462,
+        "record_count": 3079007,
+        "sha256": "43dfa9d414c77aa7069e0a46af272cada8b76eb0b9144d25ca331e1bfb8b2e1b"
+      },
+      "edges": {
+        "path": "file:///var/tmp/cg-epic-v2.DM1Tyit5/citation_edges_internal.jsonl",
+        "file_count": 1,
+        "byte_size": 2969705292,
+        "record_count": 25166994,
+        "sha256": "1f3d7fe90ae5e33d802b07bf7a5071b47e7c4619015fc9e001432ee944a01d4b"
+      },
+      "unresolved_references": {
+        "path": "file:///var/tmp/cg-epic-v2.DM1Tyit5/reference_targets_unresolved.jsonl",
+        "file_count": 1,
+        "byte_size": 0,
+        "record_count": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  },
+  "outputs": {
+    "nodes_path": "hdfs://localhost:9000/tmp/cg-epic-v2-audit/graph/v1/runs/run_id=20261129T094258Z-8e0193953857efe371c17579be41b69d3715a7d4-a54d2b76-3116-42f2-a96d-f1ccfbfe3461/nodes",
+    "edges_path": "hdfs://localhost:9000/tmp/cg-epic-v2-audit/graph/v1/runs/run_id=20261129T094258Z-8e0193953857efe371c17579be41b69d3715a7d4-a54d2b76-3116-42f2-a96d-f1ccfbfe3461/edges/internal",
+    "nodes_format": "jsonl",
+    "edges_format": "jsonl",
+    "partitioning": {
+      "target_part_mib": 128,
+      "node_partitions": 27,
+      "edge_partitions": 23
+    },
+    "files": {
+      "nodes": {
+        "record_count": 3079007,
+        "file_count": 27,
+        "byte_size": 3517095652,
+        "parts": [
+          {
+            "name": "part-00000-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 130651104
+          },
+          {
+            "name": "part-00001-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 131660473
+          },
+          {
+            "name": "part-00002-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 131787276
+          },
+          {
+            "name": "part-00003-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 131846278
+          },
+          {
+            "name": "part-00004-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 132038783
+          },
+          {
+            "name": "part-00005-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 132157242
+          },
+          {
+            "name": "part-00006-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 132153279
+          },
+          {
+            "name": "part-00007-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 132153616
+          },
+          {
+            "name": "part-00008-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 132153899
+          },
+          {
+            "name": "part-00009-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 132155545
+          },
+          {
+            "name": "part-00010-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 132156570
+          },
+          {
+            "name": "part-00011-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 132152317
+          },
+          {
+            "name": "part-00012-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 132150417
+          },
+          {
+            "name": "part-00013-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 132153422
+          },
+          {
+            "name": "part-00014-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 132154701
+          },
+          {
+            "name": "part-00015-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 132204908
+          },
+          {
+            "name": "part-00016-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 132212895
+          },
+          {
+            "name": "part-00017-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 132208228
+          },
+          {
+            "name": "part-00018-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 132211077
+          },
+          {
+            "name": "part-00019-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 132211299
+          },
+          {
+            "name": "part-00020-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 132209565
+          },
+          {
+            "name": "part-00021-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 132206290
+          },
+          {
+            "name": "part-00022-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 132113038
+          },
+          {
+            "name": "part-00023-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 131961141
+          },
+          {
+            "name": "part-00024-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 131221075
+          },
+          {
+            "name": "part-00025-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 131885167
+          },
+          {
+            "name": "part-00026-1da0ecaa-237d-4e38-86a9-7ac47919b70f-c000.json",
+            "byte_size": 84926047
+          }
+        ]
+      },
+      "edges": {
+        "record_count": 25166994,
+        "file_count": 23,
+        "byte_size": 2894204310,
+        "parts": [
+          {
+            "name": "part-00000-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805485
+          },
+          {
+            "name": "part-00001-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805370
+          },
+          {
+            "name": "part-00002-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805485
+          },
+          {
+            "name": "part-00003-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805370
+          },
+          {
+            "name": "part-00004-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805370
+          },
+          {
+            "name": "part-00005-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805485
+          },
+          {
+            "name": "part-00006-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805370
+          },
+          {
+            "name": "part-00007-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805370
+          },
+          {
+            "name": "part-00008-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805485
+          },
+          {
+            "name": "part-00009-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805370
+          },
+          {
+            "name": "part-00010-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805485
+          },
+          {
+            "name": "part-00011-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805370
+          },
+          {
+            "name": "part-00012-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805370
+          },
+          {
+            "name": "part-00013-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805485
+          },
+          {
+            "name": "part-00014-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805370
+          },
+          {
+            "name": "part-00015-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805370
+          },
+          {
+            "name": "part-00016-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805485
+          },
+          {
+            "name": "part-00017-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805370
+          },
+          {
+            "name": "part-00018-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805485
+          },
+          {
+            "name": "part-00019-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805370
+          },
+          {
+            "name": "part-00020-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805370
+          },
+          {
+            "name": "part-00021-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 130805485
+          },
+          {
+            "name": "part-00022-719a4a2d-b9e4-406b-82fd-b33e7fd2f3d9-c000.json",
+            "byte_size": 16485135
+          }
+        ]
+      }
+    },
+    "checksum_scope": "Input SHA-256 only"
+  },
+  "warnings": []
+}
