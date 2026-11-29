@@ -1,6 +1,6 @@
-# Hướng dẫn cho Người 3 — Nhận dữ liệu và Xây dựng Citation Graph
+# Hướng dẫn cho Đức Hiếu (`DHieu2105`) — Nhận dữ liệu và Xây dựng Citation Graph
 
-Tài liệu này hướng dẫn Graph Construction (Người 3) tiêu thụ dữ liệu theo [Data Contract v1.0.0](../data/data-contract-v1.md), được Project Lead phê duyệt ngày `2026-11-28`. Dùng manifest DE-07 của phiên bản handoff cần chạy. Ví dụ bên dưới dùng `data/processed/aminer_dblp_v10/v2/manifest.json`.
+Tài liệu này hướng dẫn Graph Construction (Đức Hiếu — `DHieu2105`) tiêu thụ dữ liệu theo [Data Contract v1.0.0](../data/data-contract-v1.md), được Project Lead (`Dyu20705`) phê duyệt ngày `2026-11-28`. Dùng manifest DE-07 của phiên bản handoff canonical `v2/` (`data/processed/aminer_dblp_v10/v2/manifest.json`); không mặc định dữ liệu exploratory `v1/` là canonical.
 
 ## 1. Điều kiện trước khi chạy (CG-01)
 
@@ -154,3 +154,12 @@ python3 -m scripts.graph.overview --run-dir "$RUN" --output "$IMG" \
 ```
 
 Spark đếm tất cả node theo nhóm năm và đếm tất cả cạnh theo cặp nhóm năm nguồn, đích. Paper thiếu năm có nhóm riêng. Ảnh dùng bề rộng dải nối theo số cạnh và đối chiếu tổng số node, cạnh với manifest trước khi xuất. Chụp ảnh khi SVG mở lên, cùng tiêu đề, tổng số bản ghi và nhãn hai phía. Bên trái là nhóm bài trích dẫn, bên phải là nhóm bài được trích dẫn.
+
+## 8. Trạng thái handoff & Vị trí lấy dữ liệu `v2/`
+
+**APPROVED & READY FOR CG (`DHieu2105`):** Project Lead (`Dyu20705`) đã phê duyệt toàn bộ Data Contract v1.0.0 và xác nhận hoàn tất bàn giao DE-07 vào ngày `2026-11-28`. Dữ liệu `v1/` / `v1.zip` được giữ nguyên làm bản chạy thăm dò (non-canonical); giai đoạn **Graph Construction (CG)** của `DHieu2105` sử dụng bản **`v2/`** chuẩn v1.0.0.
+
+**Hướng dẫn nhanh cho `DHieu2105`:**
+1. Tải bản **`v2/`** (hoặc `v2.zip` và giải nén giữ nguyên cấu trúc) từ thư mục Google Drive `processed`: https://drive.google.com/drive/folders/1BqHl6d5QEyQ9uUU1mhSnO4Yj3oYoDxIY
+2. Không sử dụng `v1/` hay `v1.zip` cũ.
+3. Trỏ preflight của `scripts/graph/` vào `v2/manifest.json` và đối chiếu SHA-256 (`data_contract_version: "1.0.0"`, `reference_direction_status: "RESOLVED"`, `processing_status: "SUCCESS"`, `quality_summary.json` có `invariants_check.all_passed: true`) trước khi đưa lên HDFS và chạy Spark job.

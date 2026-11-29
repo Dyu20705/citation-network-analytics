@@ -160,12 +160,14 @@ def test_full_pipeline_synthetic_unoriented(tmp_path: Path) -> None:
     assert set(papers.keys()) == {"p1", "p2", "p3", "p4", "p5"}
     assert "conflict-1" not in papers
 
-    # p1: numeric zero preserved
+    # p1: numeric zero preserved, extra_fields_json present and null
     assert papers["p1"]["n_citation_source"] == 0
     assert papers["p1"]["year"] == 2020
     assert papers["p1"]["abstract"] == "Abstract one."
+    assert "extra_fields_json" in papers["p1"]
+    assert papers["p1"]["extra_fields_json"] is None
 
-    # p2: empty array, empty string, missing year, abtract typo, extra_fields
+    # p2: empty array, empty string, missing year, abtract typo, extra_fields_json
     assert papers["p2"]["authors"] == []
     assert "EMPTY_AUTHORS" in papers["p2"]["metadata_quality_flags"]
     assert papers["p2"]["venue"] == ""
@@ -174,10 +176,10 @@ def test_full_pipeline_synthetic_unoriented(tmp_path: Path) -> None:
     assert "MISSING_YEAR" in papers["p2"]["metadata_quality_flags"]
     assert papers["p2"]["abstract"] == "Typo abstract only."
     assert "ABSTRACT_FROM_ABTRACT_TYPO" in papers["p2"]["metadata_quality_flags"]
-    assert papers["p2"]["extra_fields"]["custom_tag"] == "extra_val"
+    assert json.loads(papers["p2"]["extra_fields_json"]) == {"custom_tag": "extra_val"}
     assert "HAS_EXTRA_FIELDS" in papers["p2"]["metadata_quality_flags"]
 
-    # p3: null vs missing, both abstract & abtract preserved
+    # p3: null vs missing, both abstract & abtract preserved in extra_fields_json
     assert papers["p3"]["title"] is None
     assert "NULL_TITLE" in papers["p3"]["metadata_quality_flags"]
     assert papers["p3"]["authors"] is None
@@ -185,9 +187,9 @@ def test_full_pipeline_synthetic_unoriented(tmp_path: Path) -> None:
     assert papers["p3"]["abstract"] == "Official abstract"
     assert "BOTH_ABSTRACT_AND_ABTRACT_PRESENT" in papers["p3"]["metadata_quality_flags"]
     assert "ABSTRACT_ABTRACT_CONFLICT" in papers["p3"]["metadata_quality_flags"]
-    assert papers["p3"]["extra_fields"]["abtract"] == "Different abtract"
+    assert json.loads(papers["p3"]["extra_fields_json"]) == {"abtract": "Different abtract"}
 
-    # p4: invalid types not coerced
+    # p4: invalid types not coerced, raw values preserved in extra_fields_json
     assert papers["p4"]["authors"] is None
     assert "INVALID_AUTHORS_TYPE" in papers["p4"]["metadata_quality_flags"]
     assert papers["p4"]["year"] is None
@@ -195,20 +197,27 @@ def test_full_pipeline_synthetic_unoriented(tmp_path: Path) -> None:
     assert papers["p4"]["n_citation_source"] is None
     assert "NEGATIVE_N_CITATION" in papers["p4"]["metadata_quality_flags"]
     assert "INVALID_REFERENCES_TYPE" in papers["p4"]["metadata_quality_flags"]
+    assert json.loads(papers["p4"]["extra_fields_json"]) == {
+        "_raw_authors": "Not A List",
+        "_raw_n_citation": -3,
+        "_raw_references": "not-a-list",
+        "_raw_year": "2021",
+    }
 
-    # 2. Check reference pairs (unoriented, no directed files)
+    # 2. Check reference pairs (unoriented, canonical unresolved filename)
     internal_pairs = _read_jsonl(out_dir / "reference_pairs_internal_unoriented.jsonl")
-    external_pairs = _read_jsonl(out_dir / "reference_pairs_external_unresolved.jsonl")
+    unresolved_pairs = _read_jsonl(out_dir / "reference_targets_unresolved.jsonl")
     assert internal_pairs == [
         {"paper_id": "p1", "reference_id": "p2"},
         {"paper_id": "p5", "reference_id": "p1"},
     ]
-    assert external_pairs == [
+    assert unresolved_pairs == [
         {"paper_id": "p1", "reference_id": "ext-1"},
         {"paper_id": "p5", "reference_id": "conflict-1"},
     ]
     assert not (out_dir / "citation_edges_internal.jsonl").exists()
     assert not (out_dir / "citation_edges_external.jsonl").exists()
+    assert not (out_dir / "reference_pairs_external_unresolved.jsonl").exists()
 
     # 3. Check quarantine
     q_records = _read_jsonl(out_dir / "quarantine" / "records.jsonl")
@@ -238,6 +247,11 @@ def test_full_pipeline_synthetic_unoriented(tmp_path: Path) -> None:
     assert qs["blank_lines"] == 1
     assert qs["malformed_json_records"] == 1
     assert qs["invalid_json_type_records"] == 1
+    assert qs["metadata_quality_flags_counts"]["ABSTRACT_FROM_ABTRACT_TYPO"] == 1
+    assert qs["metadata_quality_flags_counts"]["ABSTRACT_ABTRACT_CONFLICT"] == 1
+    assert qs["year_stats"] == {"min": 2020, "max": 2022}
+    assert qs["n_citation_stats"] == {"min": 0, "max": 5, "zero_count": 1}
+    assert (out_dir / "logs" / "processing.log").is_file()
 
     # 5. Check reference_direction_evidence.json & manifest.json
     ev = json.loads((out_dir / "reports" / "reference_direction_evidence.json").read_text("utf-8"))
@@ -251,16 +265,7 @@ def test_full_pipeline_synthetic_unoriented(tmp_path: Path) -> None:
     assert len(mf["input_files"]) == 2
 
 
-@pytest.mark.parametrize(
-    "direction,expected_internal",
-    [
-        ("paper_to_ref", [{"citing_paper_id": "p1", "cited_paper_id": "p2"}]),
-        ("ref_to_paper", [{"citing_paper_id": "p2", "cited_paper_id": "p1"}]),
-    ],
-)
-def test_approved_contract_direction_alternatives(
-    tmp_path: Path, direction: str, expected_internal: list[dict]
-) -> None:
+def test_approved_contract_direction_locked_paper_to_ref(tmp_path: Path) -> None:
     raw_dir = tmp_path / "raw"
     raw_dir.mkdir()
     _write_jsonl(
@@ -278,16 +283,39 @@ def test_approved_contract_direction_alternatives(
             "--output-dir",
             str(out_dir),
             "--contract-direction",
-            direction,
+            "paper_to_ref",
             "--data-contract-version",
             "1.0.0",
         ]
     )
     assert rc == 0
-    assert _read_jsonl(out_dir / "citation_edges_internal.jsonl") == expected_internal
+    assert _read_jsonl(out_dir / "citation_edges_internal.jsonl") == [
+        {"citing_paper_id": "p1", "cited_paper_id": "p2"}
+    ]
+    assert _read_jsonl(out_dir / "reference_targets_unresolved.jsonl") == [
+        {"paper_id": "p1", "reference_id": "ext"}
+    ]
+    assert not (out_dir / "reference_pairs_internal_unoriented.jsonl").exists()
+    assert not (out_dir / "citation_edges_external.jsonl").exists()
+    assert (out_dir / "README_HANDOFF.md").is_file()
     mf = json.loads((out_dir / "manifest.json").read_text("utf-8"))
     assert mf["reference_direction_status"] == "RESOLVED"
+    assert mf["reference_direction_convention"] == "citing_paper_id -> cited_paper_id"
     assert mf["data_contract_version"] == "1.0.0"
+
+    # ref_to_paper must be rejected by CLI parser
+    with pytest.raises(SystemExit) as exc_info:
+        cli_main(
+            [
+                "--input-dir",
+                str(raw_dir),
+                "--output-dir",
+                str(tmp_path / "out_rejected"),
+                "--contract-direction",
+                "ref_to_paper",
+            ]
+        )
+    assert exc_info.value.code != 0
 
 
 def test_deterministic_output_and_overwrite_protection(tmp_path: Path) -> None:
@@ -304,7 +332,7 @@ def test_deterministic_output_and_overwrite_protection(tmp_path: Path) -> None:
     for rel in [
         "papers_clean.jsonl",
         "reference_pairs_internal_unoriented.jsonl",
-        "reference_pairs_external_unresolved.jsonl",
+        "reference_targets_unresolved.jsonl",
         "quarantine/records.jsonl",
         "quarantine/reference_entries.jsonl",
         "reports/data_quality/quality_summary.json",
