@@ -1,0 +1,40 @@
+name: Airflow DAG validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dag-contract:
+    name: Build pinned Airflow image and validate DAG contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Docker Compose configuration
+        run: |
+          cp airflow/.env.example airflow/.env
+          sed -i 's/^AIRFLOW_DB_PASSWORD=.*/AIRFLOW_DB_PASSWORD=ci-only-test-password/' airflow/.env
+          FERNET_KEY="$(python -c 'import base64; print(base64.urlsafe_b64encode(bytes(32)).decode())')"
+          sed -i "s/^AIRFLOW_FERNET_KEY=.*/AIRFLOW_FERNET_KEY=$FERNET_KEY/" airflow/.env
+          sed -i 's/REPLACE_WITH_EC2_HOST/192.0.2.10/' airflow/.env
+          docker compose --env-file airflow/.env -f airflow/docker-compose.yaml config --quiet
+
+      - name: Build Airflow image
+        run: docker build --tag citation-network-airflow:3.4.0 --file airflow/Dockerfile airflow
+
+      - name: Parse DAG and run structural contract tests
+        run: |
+          docker run --rm \
+            --mount type=bind,source="$GITHUB_WORKSPACE/airflow/dags",target=/opt/airflow/airflow/dags,readonly \
+            --mount type=bind,source="$GITHUB_WORKSPACE/airflow/tests",target=/opt/airflow/airflow/tests,readonly \
+            citation-network-airflow:3.4.0 \
+            python -m unittest discover -s /opt/airflow/airflow/tests -v

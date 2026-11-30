@@ -1,0 +1,97 @@
+name: citation-network-airflow
+
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: citation-network-airflow:3.4.0
+  user: "${AIRFLOW_UID:-50000}:0"
+  environment: &airflow-common-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "True"
+    AIRFLOW__CORE__PARALLELISM: "2"
+    AIRFLOW__CORE__MAX_ACTIVE_TASKS_PER_DAG: "1"
+    AIRFLOW__CORE__MAX_ACTIVE_RUNS_PER_DAG: "1"
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "${AIRFLOW_ADMIN_USER:-admin}:admin"
+    AIRFLOW__CORE__FERNET_KEY: "${AIRFLOW_FERNET_KEY:?Set AIRFLOW_FERNET_KEY in airflow/.env}"
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api-server:8080/execution/
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: "postgresql+psycopg2://${AIRFLOW_DB_USER:-airflow}:${AIRFLOW_DB_PASSWORD:?Set AIRFLOW_DB_PASSWORD in airflow/.env}@postgres/${AIRFLOW_DB_NAME:-airflow}"
+    AIRFLOW__DAG_PROCESSOR__PARSING_PROCESSES: "1"
+    CNA_REMOTE_REPO_DIR: "${CNA_REMOTE_REPO_DIR:?Set CNA_REMOTE_REPO_DIR in airflow/.env}"
+    CNA_RAW_INPUT_DIR: "${CNA_RAW_INPUT_DIR:?Set CNA_RAW_INPUT_DIR in airflow/.env}"
+    CNA_LOCAL_STAGE_ROOT: "${CNA_LOCAL_STAGE_ROOT:?Set CNA_LOCAL_STAGE_ROOT in airflow/.env}"
+    CNA_HDFS_DATA_ROOT: "${CNA_HDFS_DATA_ROOT:?Set CNA_HDFS_DATA_ROOT in airflow/.env}"
+    CNA_HDFS_GRAPH_ROOT: "${CNA_HDFS_GRAPH_ROOT:?Set CNA_HDFS_GRAPH_ROOT in airflow/.env}"
+    CNA_DATA_CONTRACT_VERSION: "${CNA_DATA_CONTRACT_VERSION:-1.0.0}"
+    CNA_GRAPH_ANALYTICS_COMMAND: "${CNA_GRAPH_ANALYTICS_COMMAND:-}"
+    CNA_EVOLUTION_COMMAND: "${CNA_EVOLUTION_COMMAND:-}"
+    CNA_DASHBOARD_DATA_CHECK_COMMAND: "${CNA_DASHBOARD_DATA_CHECK_COMMAND:-}"
+  volumes:
+    - airflow-home:/opt/airflow
+    - ./dags:/opt/airflow/dags
+    - ./logs:/opt/airflow/logs
+    - ./plugins:/opt/airflow/plugins
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: "${AIRFLOW_DB_USER:-airflow}"
+      POSTGRES_PASSWORD: "${AIRFLOW_DB_PASSWORD:?Set AIRFLOW_DB_PASSWORD in airflow/.env}"
+      POSTGRES_DB: "${AIRFLOW_DB_NAME:-airflow}"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AIRFLOW_DB_USER:-airflow} -d ${AIRFLOW_DB_NAME:-airflow}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  airflow-init:
+    <<: *airflow-common
+    command: ["bash", "-c", "airflow db migrate"]
+    restart: "no"
+
+  airflow-api-server:
+    <<: *airflow-common
+    command: ["api-server"]
+    ports:
+      - "127.0.0.1:${AIRFLOW_PORT:-8080}:8080"
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  airflow-dag-processor:
+    <<: *airflow-common
+    command: ["dag-processor"]
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: ["scheduler"]
+    environment:
+      <<: *airflow-common-env
+      AIRFLOW_CONN_CITATION_HADOOP_SSH: "${AIRFLOW_CONN_CITATION_HADOOP_SSH:?Set AIRFLOW_CONN_CITATION_HADOOP_SSH in airflow/.env}"
+    volumes:
+      - airflow-home:/opt/airflow
+      - ./dags:/opt/airflow/dags
+      - ./logs:/opt/airflow/logs
+      - ./plugins:/opt/airflow/plugins
+      - ./secrets:/home/airflow/.ssh:ro
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  airflow-home:
+  postgres-data:
