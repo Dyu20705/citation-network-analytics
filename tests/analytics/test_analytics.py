@@ -168,3 +168,21 @@ class GraphAnalyticsTest(unittest.TestCase):
             self.assertTrue((rep_dir / "influence_analysis.md").exists())
             self.assertTrue((rep_dir / "analytics_execution_report.md").exists())
             self.assertTrue((out_root / "communities").exists())
+
+    def test_hdfs_uri_inputs_and_spark_uri_preserved(self) -> None:
+        from scripts.analytics.pipeline import _to_spark_uri, resolve_inputs
+
+        args = SimpleNamespace(
+            manifest=None,
+            nodes="hdfs://namenode:9000/project/citation-network/v10/graph/v1/nodes",
+            edges="hdfs://namenode:9000/project/citation-network/v10/graph/v1/edges/internal",
+        )
+        resolved = resolve_inputs(args, spark=self.spark)
+        self.assertEqual(
+            resolved["nodes_path"],
+            "hdfs://namenode:9000/project/citation-network/v10/graph/v1/nodes",
+        )
+        self.assertEqual(
+            _to_spark_uri(resolved["edges_path"], self.spark),
+            "hdfs://namenode:9000/project/citation-network/v10/graph/v1/edges/internal",
+        )

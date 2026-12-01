@@ -21,10 +21,22 @@ When `--run-p1-lpa` is enabled and succeeds, stores `paper_id` (`string`) and `c
 
 ## 2. How to Run / Rerun
 
+Local handoff snapshot:
+
 ```bash
 python -m scripts.analytics.pipeline \
   --manifest "<handoff_dir>/manifest/graph_manifest.json" \
   --output-root gold/graph_metrics \
+  --reports-dir reports/analytics \
+  --output-format parquet
+```
+
+HDFS cluster / pseudo-distributed HDFS:
+
+```bash
+python -m scripts.analytics.pipeline \
+  --manifest "hdfs://<namenode>:9000/project/citation-network/v10/graph/v1/runs/<run_id>/manifest/graph_manifest.json" \
+  --output-root "hdfs://<namenode>:9000/project/citation-network/v10/gold/graph_metrics" \
   --reports-dir reports/analytics \
   --output-format parquet
 ```

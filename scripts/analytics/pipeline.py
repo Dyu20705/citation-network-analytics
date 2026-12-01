@@ -70,9 +70,52 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def resolve_inputs(args: argparse.Namespace) -> dict[str, Any]:
+def _is_remote_uri(path_str: str) -> bool:
+    return "://" in path_str and not path_str.startswith("file:")
+
+
+def _delete_tree(path_str: str, fs: Any) -> None:
+    if hasattr(fs, "_filesystem") and hasattr(fs, "_path"):
+        if fs.exists(path_str):
+            fs._filesystem(path_str).delete(fs._path(path_str), True)
+        return
+    local = Path(path_str)
+    if local.exists():
+        shutil.rmtree(local, ignore_errors=True)
+
+
+def resolve_inputs(args: argparse.Namespace, spark: SparkSession | None = None) -> dict[str, Any]:
     """Resolve nodes/edges paths and validate upstream status from graph_manifest.json."""
     if args.manifest:
+        if _is_remote_uri(args.manifest):
+            fs = filesystem_for_path(args.manifest, spark)
+            if not fs.exists(args.manifest):
+                raise FileNotFoundError(f"Manifest not found: {args.manifest}")
+            manifest = json.loads(fs.read_bytes(args.manifest).decode("utf-8"))
+            parent_dir = fs.parent(args.manifest)
+            base_dir = fs.parent(parent_dir) if parent_dir.rstrip("/").endswith("/manifest") else parent_dir
+            val_report_path = fs.join(base_dir, "reports", "graph_validation.json")
+            validation_status = manifest.get("validation_status")
+            if not validation_status and fs.exists(val_report_path):
+                val_report = json.loads(fs.read_bytes(val_report_path).decode("utf-8"))
+                validation_status = val_report.get("validation_status") or val_report.get("status")
+            if validation_status and validation_status not in VALID_GRAPH_STATUSES:
+                raise RuntimeError(
+                    f"Upstream graph validation status '{validation_status}' is not publishable."
+                )
+            outputs = manifest.get("outputs") or {}
+            rel_nodes = outputs.get("nodes_path") or "nodes"
+            rel_edges = outputs.get("edges_path") or "edges/internal"
+            nodes_path = rel_nodes if "://" in rel_nodes else fs.join(base_dir, rel_nodes)
+            edges_path = rel_edges if "://" in rel_edges else fs.join(base_dir, rel_edges)
+            return {
+                "manifest_path": args.manifest,
+                "source_run_id": manifest.get("run_id", ""),
+                "validation_status": validation_status or "UNSPECIFIED",
+                "nodes_path": nodes_path,
+                "edges_path": edges_path,
+            }
+
         manifest_path = Path(args.manifest).resolve()
         if not manifest_path.exists():
             raise FileNotFoundError(f"Manifest not found: {manifest_path}")
@@ -91,8 +134,8 @@ def resolve_inputs(args: argparse.Namespace) -> dict[str, Any]:
         outputs = manifest.get("outputs") or {}
         rel_nodes = outputs.get("nodes_path") or "nodes"
         rel_edges = outputs.get("edges_path") or "edges/internal"
-        nodes_path = str((base_dir / rel_nodes).resolve()) if not Path(rel_nodes).is_absolute() else rel_nodes
-        edges_path = str((base_dir / rel_edges).resolve()) if not Path(rel_edges).is_absolute() else rel_edges
+        nodes_path = rel_nodes if _is_remote_uri(rel_nodes) else (str((base_dir / rel_nodes).resolve()) if not Path(rel_nodes).is_absolute() else rel_nodes)
+        edges_path = rel_edges if _is_remote_uri(rel_edges) else (str((base_dir / rel_edges).resolve()) if not Path(rel_edges).is_absolute() else rel_edges)
         return {
             "manifest_path": str(manifest_path),
             "source_run_id": manifest.get("run_id", ""),
@@ -107,8 +150,8 @@ def resolve_inputs(args: argparse.Namespace) -> dict[str, Any]:
         "manifest_path": None,
         "source_run_id": "",
         "validation_status": "EXPLICIT_INPUT",
-        "nodes_path": str(Path(args.nodes).resolve()),
-        "edges_path": str(Path(args.edges).resolve()),
+        "nodes_path": args.nodes if _is_remote_uri(args.nodes) else str(Path(args.nodes).resolve()),
+        "edges_path": args.edges if _is_remote_uri(args.edges) else str(Path(args.edges).resolve()),
     }
 
 
@@ -124,18 +167,18 @@ def _to_spark_uri(path_str: str, spark: SparkSession) -> str:
     return str(Path(path_str).resolve())
 
 
-def _atomic_publish_dir(staging_dir: Path, target_dir: Path) -> None:
-    if target_dir.exists():
-        shutil.rmtree(target_dir)
-    target_dir.parent.mkdir(parents=True, exist_ok=True)
-    shutil.move(str(staging_dir), str(target_dir))
+def _atomic_publish_dir(staging_dir: str, target_dir: str, fs: Any) -> None:
+    if fs.exists(target_dir):
+        _delete_tree(target_dir, fs)
+    fs.make_directories(fs.parent(target_dir))
+    if not fs.rename(staging_dir, target_dir):
+        raise RuntimeError(f"Failed to publish {staging_dir} -> {target_dir}")
 
 
 def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -> dict[str, Any]:
     t0 = time.monotonic()
     rev = get_git_revision() or "unknown"
     run_id = args.run_id or f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{rev[:12]}-{uuid.uuid4()}"
-    resolved = resolve_inputs(args)
 
     owns_spark = spark is None
     if spark is None:
@@ -152,11 +195,13 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
         spark = builder.getOrCreate()
         spark.sparkContext.setLogLevel("WARN")
 
-    output_root = Path(args.output_root).resolve()
+    resolved = resolve_inputs(args, spark=spark)
+    output_root = args.output_root if _is_remote_uri(args.output_root) else str(Path(args.output_root).resolve())
+    output_fs = filesystem_for_path(output_root, spark)
     reports_dir = Path(args.reports_dir).resolve()
-    staging_root = output_root / "_staging" / run_id
-    staging_metrics = staging_root / "paper_metrics"
-    final_metrics = output_root / "paper_metrics"
+    staging_root = output_fs.join(output_root, "_staging", run_id)
+    staging_metrics = output_fs.join(staging_root, "paper_metrics")
+    final_metrics = output_fs.join(output_root, "paper_metrics")
     reports_dir.mkdir(parents=True, exist_ok=True)
 
     try:
@@ -213,8 +258,8 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
         )
 
         # Write to staging first, verify count, then atomically publish
-        staging_metrics.parent.mkdir(parents=True, exist_ok=True)
-        staging_metrics_uri = _to_spark_uri(str(staging_metrics), spark)
+        output_fs.make_directories(output_fs.parent(staging_metrics))
+        staging_metrics_uri = _to_spark_uri(staging_metrics, spark)
         if args.output_format == "parquet":
             paper_metrics_df.write.mode("overwrite").parquet(staging_metrics_uri)
             written_count = spark.read.parquet(staging_metrics_uri).count()
@@ -227,7 +272,7 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
                 f"Written paper_metrics count ({written_count}) != node_count ({node_count})"
             )
 
-        _atomic_publish_dir(staging_metrics, final_metrics)
+        _atomic_publish_dir(staging_metrics, final_metrics, output_fs)
 
         # P0.3: Comparison report
         t_cmp = time.monotonic()
@@ -245,13 +290,13 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
                 comm_df, comm_meta = compute_label_propagation(
                     nodes_df, edges_df, max_iter=args.lpa_max_iter
                 )
-                staging_comm = staging_root / "communities"
-                staging_comm_uri = _to_spark_uri(str(staging_comm), spark)
+                staging_comm = output_fs.join(staging_root, "communities")
+                staging_comm_uri = _to_spark_uri(staging_comm, spark)
                 if args.output_format == "parquet":
                     comm_df.write.mode("overwrite").parquet(staging_comm_uri)
                 else:
                     comm_df.write.mode("overwrite").json(staging_comm_uri)
-                _atomic_publish_dir(staging_comm, output_root / "communities")
+                _atomic_publish_dir(staging_comm, output_fs.join(output_root, "communities"), output_fs)
                 p1_status = {
                     "executed": True,
                     "status": "SUCCESS",
@@ -267,8 +312,7 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
                 }
 
         # Clean up staging dir if empty
-        if staging_root.exists():
-            shutil.rmtree(staging_root, ignore_errors=True)
+        _delete_tree(staging_root, output_fs)
 
         (reports_dir / "degree_distribution.json").write_text(
             json.dumps(degree_dist, indent=2, ensure_ascii=False), encoding="utf-8"
