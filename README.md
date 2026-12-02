@@ -146,7 +146,7 @@ For full installation, dataset preparation, data processing and HDFS graph execu
 
 | Path | Responsibility |
 |---|---|
-| [`.github/`](.github/README.md) | GitHub Actions, PR template and repository automation |
+| [`.github/`](.github/CONFIGURATION.md) | GitHub Actions, PR template and repository automation |
 | [`data/`](data/README.md) | Dataset metadata, provenance, manifests and checksums |
 | [`docs/`](docs/README.md) | Documentation hub, contracts, setup guides and runbooks |
 | [`reports/`](reports/README.md) | Data / graph decisions, audits and execution evidence |
