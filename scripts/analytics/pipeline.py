@@ -392,7 +392,7 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
             if warnings
             else []
         )
-        exec_md = "\\n".join(
+        exec_md = "\n".join(
             [
                 "# Graph Analytics Execution Report",
                 "",
