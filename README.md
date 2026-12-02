@@ -510,7 +510,7 @@ Choose a **new output directory**. Do not reuse the canonical v2 directory for e
 ~~~bash
 python scripts/prepare_graph_data.py \
   --input-dir data/raw/dblp.v10/dblp-ref \
-  --output-dir data/processed/aminer_dblp_v10/<new-run-directory> \
+  --output-dir data/processed/aminer_dblp_v10/OUTPUT_VERSION_DIR \
   --contract-direction paper_to_ref \
   --data-contract-version 1.0.0
 ~~~

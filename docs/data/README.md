@@ -1,5 +1,7 @@
 # docs/data/
 
+[← Documentation Hub](../README.md)
+
 **Chức năng:** tài liệu hóa nguồn gốc dataset AMiner, canonical schema, quy tắc chuẩn hóa và cách chạy data-processing pipeline.
 
 **Tài liệu chính:**
