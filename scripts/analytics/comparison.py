@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pyspark.sql import DataFrame, Window, functions as F
+from pyspark.sql import DataFrame, functions as F
 
 
 def compare_influence_metrics(
@@ -94,31 +94,58 @@ def compare_influence_metrics(
         [F.desc("pagerank"), F.desc("in_degree"), F.asc("paper_id")]
     )
 
-    # Largest rank divergence between in_degree and pagerank
-    ranked = (
-        joined.withColumn(
-            "rank_in_degree",
-            F.row_number().over(Window.orderBy(F.desc("in_degree"), F.asc("paper_id"))),
-        )
-        .withColumn(
-            "rank_pagerank",
-            F.row_number().over(Window.orderBy(F.desc("pagerank"), F.asc("paper_id"))),
-        )
-        .withColumn(
-            "rank_gap",
-            (F.col("rank_in_degree") - F.col("rank_pagerank")).cast("long"),
-        )
+    # Top-K overlap without global Window sorts over millions of rows
+    cit_ids = {r["paper_id"] for r in top_by_citation}
+    in_ids = {r["paper_id"] for r in top_by_in_degree}
+    pr_ids = {r["paper_id"] for r in top_by_pagerank}
+    top_k_overlap = {
+        "k": top_k,
+        "citation_vs_in_degree": len(cit_ids & in_ids),
+        "in_degree_vs_pagerank": len(in_ids & pr_ids),
+        "citation_vs_pagerank": len(cit_ids & pr_ids),
+        "all_three": len(cit_ids & in_ids & pr_ids),
+    }
+
+    # Bounded candidate divergence: compare top candidates by PageRank vs in_degree
+    # without triggering a global Window.orderBy() across the full 3M+ node graph.
+    candidate_limit = max(200, top_k * 20)
+    top_pr_candidates = _top_rows(
+        [F.desc("pagerank"), F.desc("in_degree"), F.asc("paper_id")],
+        limit=candidate_limit,
     )
-    pr_boosted = (
-        ranked.filter(F.col("in_degree") >= 1)
-        .orderBy(F.desc("rank_gap"), F.desc("pagerank"))
-        .limit(10)
-        .select(
-            "paper_id", "title", "year", "n_citation_source",
-            "in_degree", "pagerank", "rank_in_degree", "rank_pagerank", "rank_gap",
-        )
-        .collect()
+    top_in_candidates = _top_rows(
+        [F.desc("in_degree"), F.desc("pagerank"), F.asc("paper_id")],
+        limit=candidate_limit,
     )
+    cand_by_id: dict[str, dict[str, Any]] = {}
+    for row in top_pr_candidates + top_in_candidates:
+        cand_by_id[row["paper_id"]] = row
+    candidates = list(cand_by_id.values())
+    by_in = sorted(candidates, key=lambda r: (-r["in_degree"], -r["pagerank"], r["paper_id"]))
+    by_pr = sorted(candidates, key=lambda r: (-r["pagerank"], -r["in_degree"], r["paper_id"]))
+    in_rank = {r["paper_id"]: idx + 1 for idx, r in enumerate(by_in)}
+    pr_rank = {r["paper_id"]: idx + 1 for idx, r in enumerate(by_pr)}
+    pr_boosted_rows = []
+    for r in candidates:
+        if r["in_degree"] >= 1:
+            r_in = in_rank[r["paper_id"]]
+            r_pr = pr_rank[r["paper_id"]]
+            gap = r_in - r_pr
+            if gap > 0:
+                pr_boosted_rows.append(
+                    {
+                        "paper_id": r["paper_id"],
+                        "title": r["title"],
+                        "year": r["year"],
+                        "n_citation_source": r["n_citation_source"],
+                        "in_degree": r["in_degree"],
+                        "pagerank": r["pagerank"],
+                        "candidate_rank_in_degree": r_in,
+                        "candidate_rank_pagerank": r_pr,
+                        "rank_gap": gap,
+                    }
+                )
+    pr_boosted_rows.sort(key=lambda r: (-r["rank_gap"], -r["pagerank"], r["paper_id"]))
 
     return {
         "counts": {
@@ -131,10 +158,11 @@ def compare_influence_metrics(
             "pearson_in_degree_vs_pagerank": corr_in_pr,
             "pearson_n_citation_source_vs_pagerank": corr_cit_pr,
         },
+        "top_k_overlap": top_k_overlap,
         "top_by_n_citation_source": top_by_citation,
         "top_by_in_degree": top_by_in_degree,
         "top_by_pagerank": top_by_pagerank,
-        "pagerank_boosted_examples": [dict(r.asDict()) for r in pr_boosted],
+        "pagerank_boosted_examples": pr_boosted_rows[:10],
     }
 
 
@@ -173,6 +201,18 @@ def render_comparison_markdown(comparison: dict[str, Any], run_id: str) -> str:
         ("pagerank", "pagerank"),
         ("title", "title"),
     ]
+    overlap = comparison.get("top_k_overlap") or {}
+    boosted = comparison.get("pagerank_boosted_examples") or []
+    boosted_cols = [
+        ("paper_id", "paper_id"),
+        ("year", "year"),
+        ("in_degree", "in_degree"),
+        ("pagerank", "pagerank"),
+        ("candidate_rank_in_degree", "cand_rank_in"),
+        ("candidate_rank_pagerank", "cand_rank_pr"),
+        ("rank_gap", "rank_gap"),
+        ("title", "title"),
+    ]
     return "\n".join(
         [
             "# Citation Influence & Ranking Comparison",
@@ -194,6 +234,13 @@ def render_comparison_markdown(comparison: dict[str, Any], run_id: str) -> str:
             f"- `in_degree` vs `pagerank` (over {c['total_papers']:,} papers): **{_fcorr(corr['pearson_in_degree_vs_pagerank'])}**",
             f"- `n_citation_source` vs `pagerank` (over {c['non_null_n_citation_source']:,} non-null papers): **{_fcorr(corr['pearson_n_citation_source_vs_pagerank'])}**",
             "",
+            f"## Top-{overlap.get('k', 20)} Overlap",
+            "",
+            f"- `n_citation_source` vs `in_degree`: **{overlap.get('citation_vs_in_degree', 0)}**",
+            f"- `in_degree` vs `pagerank`: **{overlap.get('in_degree_vs_pagerank', 0)}**",
+            f"- `n_citation_source` vs `pagerank`: **{overlap.get('citation_vs_pagerank', 0)}**",
+            f"- Overlap across all three metrics: **{overlap.get('all_three', 0)}**",
+            "",
             "## Top 20 by `n_citation_source`",
             "",
             _fmt_table(comparison["top_by_n_citation_source"], cols),
@@ -205,6 +252,10 @@ def render_comparison_markdown(comparison: dict[str, Any], run_id: str) -> str:
             "## Top 20 by `pagerank`",
             "",
             _fmt_table(comparison["top_by_pagerank"], cols),
+            "",
+            "## Candidate Papers Boosted by PageRank vs `in_degree`",
+            "",
+            _fmt_table(boosted, boosted_cols) if boosted else "_No candidate rank divergence examples found._",
             "",
             "## Interpretation of Ranking Differences",
             "",

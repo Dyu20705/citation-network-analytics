@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
 import sys
 import time
 import uuid
@@ -58,8 +57,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Output format for paper_metrics (default: parquet).",
     )
     parser.add_argument("--damping", type=float, default=0.85, help="PageRank damping factor (default: 0.85).")
-    parser.add_argument("--max-iter", type=int, default=10, help="PageRank max iterations (default: 10).")
+    parser.add_argument("--max-iter", type=int, default=20, help="PageRank max iterations (default: 20).")
     parser.add_argument("--tol", type=float, default=1e-6, help="PageRank L1 convergence tolerance (default: 1e-6).")
+    parser.add_argument("--strict-convergence", action="store_true", help="Fail pipeline if PageRank does not converge within max_iter.")
+    parser.add_argument("--allow-synthetic", action="store_true", help="Allow explicit --nodes/--edges without --manifest for synthetic/dev runs.")
     parser.add_argument("--top-k", type=int, default=20, help="Top-K rows per metric in comparison report.")
     parser.add_argument("--run-id", default=None, help="Optional run ID.")
     parser.add_argument("--run-p1-lpa", action="store_true", help="Run optional P1 Label Propagation after P0.")
@@ -74,18 +75,35 @@ def _is_remote_uri(path_str: str) -> bool:
     return "://" in path_str and not path_str.startswith("file:")
 
 
-def _delete_tree(path_str: str, fs: Any) -> None:
-    if hasattr(fs, "_filesystem") and hasattr(fs, "_path"):
-        if fs.exists(path_str):
+def _delete_fs_tree(path_str: str, fs: Any) -> None:
+    if fs.exists(path_str):
+        if hasattr(fs, "_filesystem") and hasattr(fs, "_path"):
             fs._filesystem(path_str).delete(fs._path(path_str), True)
-        return
-    local = Path(path_str)
-    if local.exists():
-        shutil.rmtree(local, ignore_errors=True)
+        elif hasattr(fs, "delete"):
+            fs.delete(path_str, recursive=True)
+
+
+def _write_fs_bytes_atomic(target_path: str, staging_file: str, data: bytes, fs: Any) -> None:
+    fs.make_directories(fs.parent(staging_file))
+    fs.make_directories(fs.parent(target_path))
+    if hasattr(fs, "write_bytes"):
+        fs.write_bytes(staging_file, data)
+    elif hasattr(fs, "_filesystem") and hasattr(fs, "_path"):
+        out = fs._filesystem(staging_file).create(fs._path(staging_file), True)
+        try:
+            out.write(data)
+        finally:
+            out.close()
+    else:
+        Path(staging_file).write_bytes(data)
+    if fs.exists(target_path):
+        _delete_fs_tree(target_path, fs)
+    if not fs.rename(staging_file, target_path):
+        raise RuntimeError(f"Failed to atomically publish pointer {staging_file} -> {target_path}")
 
 
 def resolve_inputs(args: argparse.Namespace, spark: SparkSession | None = None) -> dict[str, Any]:
-    """Resolve nodes/edges paths and validate upstream status from graph_manifest.json."""
+    """Resolve nodes/edges paths and fail-closed validate upstream status from graph_manifest.json."""
     if args.manifest:
         if _is_remote_uri(args.manifest):
             fs = filesystem_for_path(args.manifest, spark)
@@ -99,9 +117,9 @@ def resolve_inputs(args: argparse.Namespace, spark: SparkSession | None = None) 
             if not validation_status and fs.exists(val_report_path):
                 val_report = json.loads(fs.read_bytes(val_report_path).decode("utf-8"))
                 validation_status = val_report.get("validation_status") or val_report.get("status")
-            if validation_status and validation_status not in VALID_GRAPH_STATUSES:
+            if not validation_status or validation_status not in VALID_GRAPH_STATUSES:
                 raise RuntimeError(
-                    f"Upstream graph validation status '{validation_status}' is not publishable."
+                    f"Upstream graph validation status '{validation_status}' is missing or not publishable."
                 )
             outputs = manifest.get("outputs") or {}
             rel_nodes = outputs.get("nodes_path") or "nodes"
@@ -111,7 +129,8 @@ def resolve_inputs(args: argparse.Namespace, spark: SparkSession | None = None) 
             return {
                 "manifest_path": args.manifest,
                 "source_run_id": manifest.get("run_id", ""),
-                "validation_status": validation_status or "UNSPECIFIED",
+                "validation_status": validation_status,
+                "is_synthetic": False,
                 "nodes_path": nodes_path,
                 "edges_path": edges_path,
             }
@@ -127,9 +146,9 @@ def resolve_inputs(args: argparse.Namespace, spark: SparkSession | None = None) 
         if not validation_status and val_report_path.exists():
             val_report = json.loads(val_report_path.read_text(encoding="utf-8"))
             validation_status = val_report.get("validation_status") or val_report.get("status")
-        if validation_status and validation_status not in VALID_GRAPH_STATUSES:
+        if not validation_status or validation_status not in VALID_GRAPH_STATUSES:
             raise RuntimeError(
-                f"Upstream graph validation status '{validation_status}' is not publishable."
+                f"Upstream graph validation status '{validation_status}' is missing or not publishable."
             )
         outputs = manifest.get("outputs") or {}
         rel_nodes = outputs.get("nodes_path") or "nodes"
@@ -139,17 +158,23 @@ def resolve_inputs(args: argparse.Namespace, spark: SparkSession | None = None) 
         return {
             "manifest_path": str(manifest_path),
             "source_run_id": manifest.get("run_id", ""),
-            "validation_status": validation_status or "UNSPECIFIED",
+            "validation_status": validation_status,
+            "is_synthetic": False,
             "nodes_path": nodes_path,
             "edges_path": edges_path,
         }
 
     if not args.nodes or not args.edges:
-        raise ValueError("Provide either --manifest or both --nodes and --edges.")
+        raise ValueError("Provide either --manifest or both --nodes and --edges (with --allow-synthetic).")
+    if not getattr(args, "allow_synthetic", False):
+        raise ValueError(
+            "Explicit --nodes/--edges without --manifest is blocked for production runs; pass --allow-synthetic for dev/synthetic fixtures."
+        )
     return {
         "manifest_path": None,
         "source_run_id": "",
-        "validation_status": "EXPLICIT_INPUT",
+        "validation_status": "SYNTHETIC_FIXTURE",
+        "is_synthetic": True,
         "nodes_path": args.nodes if _is_remote_uri(args.nodes) else str(Path(args.nodes).resolve()),
         "edges_path": args.edges if _is_remote_uri(args.edges) else str(Path(args.edges).resolve()),
     }
@@ -167,9 +192,9 @@ def _to_spark_uri(path_str: str, spark: SparkSession) -> str:
     return str(Path(path_str).resolve())
 
 
-def _atomic_publish_dir(staging_dir: str, target_dir: str, fs: Any) -> None:
+def _publish_immutable_dir(staging_dir: str, target_dir: str, fs: Any) -> None:
     if fs.exists(target_dir):
-        _delete_tree(target_dir, fs)
+        raise FileExistsError(f"Refusing to overwrite existing published output: {target_dir}")
     fs.make_directories(fs.parent(target_dir))
     if not fs.rename(staging_dir, target_dir):
         raise RuntimeError(f"Failed to publish {staging_dir} -> {target_dir}")
@@ -201,7 +226,10 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
     reports_dir = Path(args.reports_dir).resolve()
     staging_root = output_fs.join(output_root, "_staging", run_id)
     staging_metrics = output_fs.join(staging_root, "paper_metrics")
-    final_metrics = output_fs.join(output_root, "paper_metrics")
+    run_root = output_fs.join(output_root, "runs", run_id)
+    final_metrics = output_fs.join(run_root, "paper_metrics")
+    final_communities = output_fs.join(run_root, "communities")
+    latest_pointer_path = output_fs.join(output_root, "latest.json")
     reports_dir.mkdir(parents=True, exist_ok=True)
 
     try:
@@ -222,6 +250,8 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
             expected_node_count=node_count,
             expected_edge_count=edge_count,
         )
+        if not all(degree_dist["invariants"].values()):
+            raise RuntimeError(f"Degree invariants failed: {degree_dist['invariants']}")
         deg_elapsed = round(time.monotonic() - t_deg, 3)
 
         # P0.2: Iterative Spark DataFrame PageRank
@@ -234,6 +264,19 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
             tol=args.tol,
         )
         pr_elapsed = round(time.monotonic() - t_pr, 3)
+
+        warnings: list[str] = []
+        if not pr_meta["converged"]:
+            msg = (
+                f"PageRank did not converge within max_iter={pr_meta['max_iter']} "
+                f"(final_l1_diff={pr_meta['final_l1_diff']:.6e}, tol={pr_meta['tol']}). "
+                "Results are NOT convergence-confirmed."
+            )
+            if getattr(args, "strict_convergence", False):
+                raise RuntimeError(msg)
+            warnings.append(msg)
+
+        job_status = "SUCCESS_WITH_WARNINGS" if warnings else "SUCCESS"
 
         # Assemble canonical paper_metrics
         paper_metrics_df = (
@@ -257,7 +300,7 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
             )
         )
 
-        # Write to staging first, verify count, then atomically publish
+        # Write to staging first and verify count BEFORE publishing
         output_fs.make_directories(output_fs.parent(staging_metrics))
         staging_metrics_uri = _to_spark_uri(staging_metrics, spark)
         if args.output_format == "parquet":
@@ -272,18 +315,15 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
                 f"Written paper_metrics count ({written_count}) != node_count ({node_count})"
             )
 
-        _atomic_publish_dir(staging_metrics, final_metrics, output_fs)
-
-        # P0.3: Comparison report
+        # P0.3: Comparison report (must succeed before publishing)
         t_cmp = time.monotonic()
         comparison = compare_influence_metrics(paper_metrics_df, nodes_df, top_k=args.top_k)
         cmp_md = render_comparison_markdown(comparison, run_id=run_id)
-        (reports_dir / "ranking_comparison.md").write_text(cmp_md, encoding="utf-8")
-        (reports_dir / "influence_analysis.md").write_text(cmp_md, encoding="utf-8")
         cmp_elapsed = round(time.monotonic() - t_cmp, 3)
 
-        # P1: Optional Label Propagation (non-blocking)
+        # P1: Optional Label Propagation (non-blocking, staged before publish)
         p1_status: dict[str, Any] = {"executed": False, "status": "SKIPPED", "reason": "Not requested (--run-p1-lpa not set)"}
+        staging_comm: str | None = None
         if args.run_p1_lpa:
             t_lpa = time.monotonic()
             try:
@@ -296,7 +336,6 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
                     comm_df.write.mode("overwrite").parquet(staging_comm_uri)
                 else:
                     comm_df.write.mode("overwrite").json(staging_comm_uri)
-                _atomic_publish_dir(staging_comm, output_fs.join(output_root, "communities"), output_fs)
                 p1_status = {
                     "executed": True,
                     "status": "SUCCESS",
@@ -304,6 +343,7 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
                     **comm_meta,
                 }
             except Exception as exc:
+                staging_comm = None
                 p1_status = {
                     "executed": True,
                     "status": "FAILED_NON_BLOCKING",
@@ -311,28 +351,65 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
                     "error": str(exc),
                 }
 
-        # Clean up staging dir if empty
-        _delete_tree(staging_root, output_fs)
+        # Publish validated outputs into immutable runs/<run_id>/ directory
+        _publish_immutable_dir(staging_metrics, final_metrics, output_fs)
+        if staging_comm is not None:
+            _publish_immutable_dir(staging_comm, final_communities, output_fs)
 
+        # Update latest.json pointer only for non-synthetic runs after publish succeeds
+        if not resolved["is_synthetic"]:
+            latest_payload = {
+                "run_id": run_id,
+                "status": job_status,
+                "pagerank_convergence_status": pr_meta["convergence_status"],
+                "paper_metrics_path": final_metrics,
+                "communities_path": final_communities if staging_comm is not None else None,
+                "output_format": args.output_format,
+                "node_count": node_count,
+                "edge_count": edge_count,
+                "source_run_id": resolved["source_run_id"],
+                "validation_status": resolved["validation_status"],
+                "code_revision": rev,
+                "warnings": warnings,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }
+            _write_fs_bytes_atomic(
+                latest_pointer_path,
+                output_fs.join(staging_root, "latest.json"),
+                json.dumps(latest_payload, indent=2, ensure_ascii=False).encode("utf-8"),
+                output_fs,
+            )
+
+        _delete_fs_tree(staging_root, output_fs)
+
+        (reports_dir / "ranking_comparison.md").write_text(cmp_md, encoding="utf-8")
+        (reports_dir / "influence_analysis.md").write_text(cmp_md, encoding="utf-8")
         (reports_dir / "degree_distribution.json").write_text(
             json.dumps(degree_dist, indent=2, ensure_ascii=False), encoding="utf-8"
         )
 
         total_elapsed = round(time.monotonic() - t0, 3)
         env_info = get_execution_environment(spark)
+        warning_lines = (
+            ["", "## Warnings", "", *[f"- ⚠️ {w}" for w in warnings]]
+            if warnings
+            else []
+        )
         exec_md = "\n".join(
             [
                 "# Graph Analytics Execution Report",
                 "",
                 f"- **Run ID:** `{run_id}`",
-                f"- **Status:** `SUCCESS`",
+                f"- **Status:** `{job_status}`",
                 f"- **Code Revision:** `{rev}`",
                 f"- **Spark Version:** `{env_info.get('spark_version')}` | **Python:** `{env_info.get('python_version')}` | **Hadoop:** `{env_info.get('hadoop_version')}`",
                 f"- **Application ID:** `{env_info.get('application_id')}`",
                 f"- **Manifest:** `{resolved['manifest_path']}` (source run `{resolved['source_run_id']}`, validation `{resolved['validation_status']}`)",
                 f"- **Nodes Input:** `{resolved['nodes_path']}` (**{node_count:,}** papers)",
                 f"- **Edges Input:** `{resolved['edges_path']}` (**{edge_count:,}** internal edges)",
-                f"- **Output (`paper_metrics`):** `{final_metrics}` (`{args.output_format}`, **{written_count:,}** rows)",
+                f"- **Published Output (`paper_metrics`):** `{final_metrics}` (`{args.output_format}`, **{written_count:,}** rows)",
+                f"- **Latest Pointer:** `{latest_pointer_path if not resolved['is_synthetic'] else 'SKIPPED (synthetic fixture)'}`",
+                *warning_lines,
                 "",
                 "## Degree Invariants & Summary",
                 "",
@@ -346,7 +423,7 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
                 f"- Implementation: `{pr_meta['implementation']}` (GraphFrames used: `{pr_meta['graphframes_used']}` — {pr_meta['reason_no_graphframes']})",
                 f"- Parameters: `damping={pr_meta['damping']}`, `reset_probability={pr_meta['reset_probability']}`, `max_iter={pr_meta['max_iter']}`, `tol={pr_meta['tol']}`",
                 f"- Dangling nodes: **{pr_meta['dangling_node_count']:,}** (mass redistributed uniformly across all N nodes)",
-                f"- Iterations run: **{pr_meta['iterations_run']}**, converged: `{pr_meta['converged']}`, final L1 diff: `{pr_meta['final_l1_diff']:.6e}`",
+                f"- Iterations run: **{pr_meta['iterations_run']}**, convergence status: `{pr_meta['convergence_status']}` (`converged={pr_meta['converged']}`), final L1 diff: `{pr_meta['final_l1_diff']:.6e}`",
                 f"- Rank sum: `{pr_meta['rank_sum']:.8f}` (min `{pr_meta['rank_min']:.6e}`, max `{pr_meta['rank_max']:.6e}`)",
                 f"- PageRank step elapsed: **{pr_elapsed}s**",
                 "",
@@ -362,8 +439,10 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
         (reports_dir / "execution_report.md").write_text(exec_md, encoding="utf-8")
 
         return {
-            "status": "SUCCESS",
+            "status": job_status,
+            "warnings": warnings,
             "run_id": run_id,
+            "output_path": final_metrics,
             "node_count": node_count,
             "edge_count": edge_count,
             "written_count": written_count,

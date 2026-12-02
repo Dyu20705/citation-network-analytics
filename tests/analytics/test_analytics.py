@@ -85,22 +85,46 @@ class GraphAnalyticsTest(unittest.TestCase):
         self.assertEqual(dist["counts"]["isolated_count"], 1)
         self.assertTrue(all(dist["invariants"].values()))
 
-    def test_pagerank_finite_non_negative_and_reproducible(self):
+    def test_pagerank_matches_independent_reference_and_is_reproducible(self):
         nodes_df, edges_df = self._sample_graph()
-        pr1, meta1 = compute_pagerank(nodes_df, edges_df, damping=0.85, max_iter=20, tol=1e-9)
-        pr2, meta2 = compute_pagerank(nodes_df, edges_df, damping=0.85, max_iter=20, tol=1e-9)
+        damping = 0.85
+        max_iter = 40
+        tol = 1e-10
+        pr1, meta1 = compute_pagerank(nodes_df, edges_df, damping=damping, max_iter=max_iter, tol=tol)
+        pr2, _ = compute_pagerank(nodes_df, edges_df, damping=damping, max_iter=max_iter, tol=tol)
 
         r1 = {r["paper_id"]: r["pagerank"] for r in pr1.collect()}
         r2 = {r["paper_id"]: r["pagerank"] for r in pr2.collect()}
 
-        self.assertEqual(set(r1.keys()), {"A", "B", "C", "D", "I"})
+        # Independent pure-Python PageRank reference with uniform dangling redistribution
+        nodes = ["A", "B", "C", "D", "I"]
+        adj = {"A": ["B", "C"], "B": ["C"], "C": [], "D": ["B"], "I": []}
+        n = len(nodes)
+        ref = {u: 1.0 / n for u in nodes}
+        for _ in range(max_iter):
+            dangling = sum(ref[u] for u in nodes if not adj[u])
+            base = (1.0 - damping) / n + damping * (dangling / n)
+            nxt = {u: base for u in nodes}
+            for u in nodes:
+                if adj[u]:
+                    share = damping * ref[u] / len(adj[u])
+                    for v in adj[u]:
+                        nxt[v] += share
+            l1 = sum(abs(nxt[u] - ref[u]) for u in nodes)
+            ref = nxt
+            if l1 < tol:
+                break
+
+        self.assertTrue(meta1["converged"])
+        self.assertEqual(meta1["convergence_status"], "CONVERGED")
+        self.assertEqual(set(r1.keys()), set(nodes))
         for pid, val in r1.items():
             self.assertTrue(math.isfinite(val))
             self.assertGreaterEqual(val, 0.0)
             self.assertAlmostEqual(val, r2[pid], places=12)
+            self.assertAlmostEqual(val, ref[pid], places=9)
 
         self.assertAlmostEqual(meta1["rank_sum"], 1.0, places=6)
-        # C receives citations from A and B (where B itself is cited by A and D), so C > B > A == D == I
         self.assertGreater(r1["C"], r1["B"])
         self.assertGreater(r1["B"], r1["A"])
         self.assertAlmostEqual(r1["A"], r1["D"], places=12)
@@ -136,14 +160,16 @@ class GraphAnalyticsTest(unittest.TestCase):
                 manifest=str(handoff / "manifest" / "graph_manifest.json"),
                 nodes=None,
                 edges=None,
+                allow_synthetic=False,
                 output_root=str(out_root),
                 reports_dir=str(rep_dir),
                 output_format="json",
                 damping=0.85,
-                max_iter=15,
+                max_iter=30,
                 tol=1e-8,
+                strict_convergence=False,
                 top_k=5,
-                run_id="test-analytics-run",
+                run_id="test-analytics-run-1",
                 run_p1_lpa=True,
                 lpa_max_iter=3,
                 driver_memory="1g",
@@ -155,19 +181,48 @@ class GraphAnalyticsTest(unittest.TestCase):
             self.assertEqual(res["edge_count"], 4)
             self.assertEqual(res["p1_lpa"]["status"], "SUCCESS")
 
-            # Verify paper_metrics readable and n_citation_source distinct from in_degree
-            pm_df = self.spark.read.json((out_root / "paper_metrics").as_uri())
+            # Verify immutable run-versioned paper_metrics and latest.json pointer
+            run1_metrics = out_root / "runs" / "test-analytics-run-1" / "paper_metrics"
+            self.assertTrue(run1_metrics.exists())
+            self.assertTrue((out_root / "runs" / "test-analytics-run-1" / "communities").exists())
+            latest = json.loads((out_root / "latest.json").read_text(encoding="utf-8"))
+            self.assertEqual(latest["run_id"], "test-analytics-run-1")
+            self.assertEqual(latest["pagerank_convergence_status"], "CONVERGED")
+
+            pm_df = self.spark.read.json(run1_metrics.as_uri())
             pm = {r["paper_id"]: r.asDict() for r in pm_df.collect()}
             self.assertEqual(pm["A"]["n_citation_source"], 100)
             self.assertEqual(pm["A"]["in_degree"], 0)
             self.assertIsNone(pm["D"]["n_citation_source"])
 
-            # Verify reports exist
+            # Verify reports exist and ranking_comparison includes candidate divergence
             self.assertTrue((rep_dir / "degree_distribution.json").exists())
-            self.assertTrue((rep_dir / "ranking_comparison.md").exists())
+            cmp_text = (rep_dir / "ranking_comparison.md").read_text(encoding="utf-8")
+            self.assertIn("Candidate Papers Boosted by PageRank", cmp_text)
             self.assertTrue((rep_dir / "influence_analysis.md").exists())
             self.assertTrue((rep_dir / "analytics_execution_report.md").exists())
-            self.assertTrue((out_root / "communities").exists())
+
+            # Second run with non-converged PageRank must NOT overwrite run 1 and reports SUCCESS_WITH_WARNINGS
+            args2 = SimpleNamespace(**{**vars(args), "run_id": "test-analytics-run-2", "max_iter": 1, "tol": 1e-12, "run_p1_lpa": False})
+            res2 = run_analytics(args2, spark=self.spark)
+            self.assertEqual(res2["status"], "SUCCESS_WITH_WARNINGS")
+            self.assertEqual(res2["pagerank"]["convergence_status"], "NOT_CONVERGED")
+            self.assertTrue(run1_metrics.exists())
+            self.assertTrue((out_root / "runs" / "test-analytics-run-2" / "paper_metrics").exists())
+
+    def test_fail_closed_manifest_validation_and_synthetic_guard(self) -> None:
+        from scripts.analytics.pipeline import resolve_inputs
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = root / "graph_manifest.json"
+            manifest.write_text(json.dumps({"run_id": "missing-val", "outputs": {}}), encoding="utf-8")
+
+            with self.assertRaises(RuntimeError):
+                resolve_inputs(SimpleNamespace(manifest=str(manifest), nodes=None, edges=None, allow_synthetic=False))
+
+            with self.assertRaises(ValueError):
+                resolve_inputs(SimpleNamespace(manifest=None, nodes="/tmp/n", edges="/tmp/e", allow_synthetic=False))
 
     def test_hdfs_uri_inputs_and_spark_uri_preserved(self) -> None:
         from scripts.analytics.pipeline import _to_spark_uri, resolve_inputs
@@ -176,6 +231,7 @@ class GraphAnalyticsTest(unittest.TestCase):
             manifest=None,
             nodes="hdfs://namenode:9000/project/citation-network/v10/graph/v1/nodes",
             edges="hdfs://namenode:9000/project/citation-network/v10/graph/v1/edges/internal",
+            allow_synthetic=True,
         )
         resolved = resolve_inputs(args, spark=self.spark)
         self.assertEqual(
