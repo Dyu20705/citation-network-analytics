@@ -137,6 +137,15 @@ class GraphPipelineIntegrationTest(unittest.TestCase):
             filesystem.rename(source, destination)
         self.assertTrue(filesystem.exists(source))
 
+        # Pointer updates must overwrite the old file atomically without a delete window.
+        pointer = self._local_uri(self.input_dir / "latest.json")
+        staged_pointer = self._local_uri(self.input_dir / "latest.next.json")
+        filesystem.write_bytes_exclusive(pointer, b'{"run_id":"old"}')
+        filesystem.write_bytes_exclusive(staged_pointer, b'{"run_id":"new"}')
+        self.assertTrue(filesystem.replace_atomic(staged_pointer, pointer))
+        self.assertEqual(filesystem.read_bytes(pointer), b'{"run_id":"new"}')
+        self.assertFalse(filesystem.exists(staged_pointer))
+
     def _prepare_source(self, fixture_name="valid", direction_status="RESOLVED"):
         fixture_dir = self.fixture_root / fixture_name
         nodes_path = self.input_dir / "papers_clean.jsonl"

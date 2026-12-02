@@ -7,6 +7,8 @@ data/external/
 # Generated outputs
 results/generated/
 outputs/
+gold/
+.tmp_spark/
 logs/
 
 # Java / Maven

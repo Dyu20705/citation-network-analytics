@@ -116,6 +116,7 @@ jobs:
             tests/graph/test_validation.py \
             tests/graph/test_stats.py \
             tests/graph/test_pipeline_integration.py \
+            tests/analytics/test_analytics.py \
             --junitxml=test-reports/spark-junit.xml
 
       - name: Upload Spark test report
