@@ -291,6 +291,11 @@ class LocalFileSystem:
         os.rename(self._local_path(source), self._local_path(destination))
         return True
 
+    def replace_atomic(self, source: str, destination: str) -> bool:
+        """Atomically replace a local file on the same filesystem."""
+        os.replace(self._local_path(source), self._local_path(destination))
+        return True
+
 
 class HadoopFileSystem:
     """Hadoop FileSystem adapter backed by the active Spark JVM."""
@@ -428,6 +433,21 @@ class HadoopFileSystem:
         options = self._gateway.new_array(
             self._jvm.org.apache.hadoop.fs.Options.Rename, 0
         )
+        context.rename(source_path, destination_path, options)
+        return True
+
+    def replace_atomic(self, source: str, destination: str) -> bool:
+        """Atomically replace a file using Hadoop FileContext rename semantics."""
+        source_path = self._path(source)
+        destination_path = self._path(destination)
+        context = self._jvm.org.apache.hadoop.fs.FileContext.getFileContext(
+            source_path.toUri(),
+            self._conf,
+        )
+        options = self._gateway.new_array(
+            self._jvm.org.apache.hadoop.fs.Options.Rename, 1
+        )
+        options[0] = self._jvm.org.apache.hadoop.fs.Options.Rename.OVERWRITE
         context.rename(source_path, destination_path, options)
         return True
 

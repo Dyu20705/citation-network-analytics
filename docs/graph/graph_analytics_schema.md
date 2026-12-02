@@ -31,15 +31,18 @@ python -m scripts.analytics.pipeline \
   --output-format parquet
 ```
 
-HDFS cluster / pseudo-distributed HDFS:
+Spark on YARN with HDFS (run from a node with Spark/YARN client configuration):
 
 ```bash
 python -m scripts.analytics.pipeline \
+  --master yarn \
   --manifest "hdfs://<namenode>:9000/project/citation-network/v10/graph/v1/runs/<run_id>/manifest/graph_manifest.json" \
   --output-root "hdfs://<namenode>:9000/project/citation-network/v10/gold/graph_metrics" \
   --reports-dir reports/analytics \
   --output-format parquet
 ```
+
+The YARN command requires a Spark client environment with the correct Hadoop configuration (for example, `HADOOP_CONF_DIR` / `YARN_CONF_DIR`) and access to the HDFS NameNode and ResourceManager. The default `--master local[4]` is for local development only. CI validates Local Spark with synthetic fixtures; it does not replace a real YARN/HDFS smoke test.
 
 Generated reports:
 - `reports/analytics/degree_distribution.json`

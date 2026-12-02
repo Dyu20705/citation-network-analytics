@@ -209,6 +209,47 @@ class GraphAnalyticsTest(unittest.TestCase):
             self.assertEqual(res2["pagerank"]["convergence_status"], "NOT_CONVERGED")
             self.assertTrue(run1_metrics.exists())
             self.assertTrue((out_root / "runs" / "test-analytics-run-2" / "paper_metrics").exists())
+            latest_after_second_run = json.loads((out_root / "latest.json").read_text(encoding="utf-8"))
+            self.assertEqual(latest_after_second_run["run_id"], "test-analytics-run-2")
+
+    def test_synthetic_outputs_are_routed_away_from_production_paths(self) -> None:
+        from scripts.analytics.pipeline import _resolve_output_locations
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            production_root = root / "gold" / "graph_metrics"
+            synthetic_root = root / ".tmp_spark" / "analytics"
+            args = SimpleNamespace(
+                output_root=str(production_root),
+                synthetic_output_root=str(synthetic_root),
+                reports_dir=str(root / "reports" / "analytics"),
+            )
+            output_root, reports_dir = _resolve_output_locations(
+                args, {"is_synthetic": True}, "synthetic-test-run"
+            )
+
+            self.assertEqual(Path(output_root), synthetic_root.resolve())
+            self.assertNotEqual(Path(output_root), production_root.resolve())
+            self.assertEqual(
+                reports_dir,
+                synthetic_root.resolve() / "reports" / "synthetic-test-run",
+            )
+
+    def test_atomic_pointer_replacement_replaces_existing_file(self) -> None:
+        from scripts.graph.run_manager import LocalFileSystem
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fs = LocalFileSystem()
+            root = Path(tmp)
+            target = root / "latest.json"
+            staging = root / "_staging" / "latest-next.json"
+            fs.make_directories(str(staging.parent))
+            target.write_text('{"run_id":"old"}', encoding="utf-8")
+            staging.write_text('{"run_id":"new"}', encoding="utf-8")
+
+            self.assertTrue(fs.replace_atomic(str(staging), str(target)))
+            self.assertEqual(json.loads(target.read_text(encoding="utf-8")), {"run_id": "new"})
+            self.assertFalse(staging.exists())
 
     def test_fail_closed_manifest_validation_and_synthetic_guard(self) -> None:
         from scripts.analytics.pipeline import resolve_inputs

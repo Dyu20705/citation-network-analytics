@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from pyspark import StorageLevel
 from pyspark.sql import SparkSession, functions as F
 
 from scripts.analytics.community import compute_label_propagation
@@ -61,6 +62,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--tol", type=float, default=1e-6, help="PageRank L1 convergence tolerance (default: 1e-6).")
     parser.add_argument("--strict-convergence", action="store_true", help="Fail pipeline if PageRank does not converge within max_iter.")
     parser.add_argument("--allow-synthetic", action="store_true", help="Allow explicit --nodes/--edges without --manifest for synthetic/dev runs.")
+    parser.add_argument("--synthetic-output-root", default=".tmp_spark/analytics", help="Isolated local output root used only by synthetic/dev runs.")
     parser.add_argument("--top-k", type=int, default=20, help="Top-K rows per metric in comparison report.")
     parser.add_argument("--run-id", default=None, help="Optional run ID.")
     parser.add_argument("--run-p1-lpa", action="store_true", help="Run optional P1 Label Propagation after P0.")
@@ -96,10 +98,10 @@ def _write_fs_bytes_atomic(target_path: str, staging_file: str, data: bytes, fs:
             out.close()
     else:
         Path(staging_file).write_bytes(data)
-    if fs.exists(target_path):
-        _delete_fs_tree(target_path, fs)
-    if not fs.rename(staging_file, target_path):
-        raise RuntimeError(f"Failed to atomically publish pointer {staging_file} -> {target_path}")
+    if not hasattr(fs, "replace_atomic"):
+        raise RuntimeError("Filesystem adapter does not support atomic pointer replacement.")
+    if not fs.replace_atomic(staging_file, target_path):
+        raise RuntimeError(f"Failed to atomically replace pointer {staging_file} -> {target_path}")
 
 
 def resolve_inputs(args: argparse.Namespace, spark: SparkSession | None = None) -> dict[str, Any]:
@@ -200,6 +202,25 @@ def _publish_immutable_dir(staging_dir: str, target_dir: str, fs: Any) -> None:
         raise RuntimeError(f"Failed to publish {staging_dir} -> {target_dir}")
 
 
+def _resolve_output_locations(
+    args: argparse.Namespace,
+    resolved_inputs: dict[str, Any],
+    run_id: str,
+) -> tuple[str, Path]:
+    """Keep synthetic outputs and reports outside all production locations."""
+    if resolved_inputs["is_synthetic"]:
+        synthetic_root = getattr(args, "synthetic_output_root", ".tmp_spark/analytics")
+        if _is_remote_uri(synthetic_root):
+            raise ValueError(
+                "--synthetic-output-root must be local; synthetic runs cannot publish to shared HDFS locations."
+            )
+        root = str(Path(synthetic_root).resolve())
+        return root, Path(root) / "reports" / run_id
+
+    output_root = args.output_root if _is_remote_uri(args.output_root) else str(Path(args.output_root).resolve())
+    return output_root, Path(args.reports_dir).resolve()
+
+
 def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -> dict[str, Any]:
     t0 = time.monotonic()
     rev = get_git_revision() or "unknown"
@@ -221,9 +242,8 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
         spark.sparkContext.setLogLevel("WARN")
 
     resolved = resolve_inputs(args, spark=spark)
-    output_root = args.output_root if _is_remote_uri(args.output_root) else str(Path(args.output_root).resolve())
+    output_root, reports_dir = _resolve_output_locations(args, resolved, run_id)
     output_fs = filesystem_for_path(output_root, spark)
-    reports_dir = Path(args.reports_dir).resolve()
     staging_root = output_fs.join(output_root, "_staging", run_id)
     staging_metrics = output_fs.join(staging_root, "paper_metrics")
     run_root = output_fs.join(output_root, "runs", run_id)
@@ -231,6 +251,8 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
     final_communities = output_fs.join(run_root, "communities")
     latest_pointer_path = output_fs.join(output_root, "latest.json")
     reports_dir.mkdir(parents=True, exist_ok=True)
+    degree_df = None
+    paper_metrics_df = None
 
     try:
         nodes_uri = _to_spark_uri(resolved["nodes_path"], spark)
@@ -244,7 +266,7 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
 
         # P0.1: Degree metrics & distributions
         t_deg = time.monotonic()
-        degree_df = compute_degree_metrics(nodes_df, edges_df)
+        degree_df = compute_degree_metrics(nodes_df, edges_df).persist(StorageLevel.MEMORY_AND_DISK)
         degree_dist = compute_degree_distribution(
             degree_df,
             expected_node_count=node_count,
@@ -298,7 +320,7 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
                 "pagerank",
                 "n_citation_source",
             )
-        )
+        ).persist(StorageLevel.MEMORY_AND_DISK)
 
         # Write to staging first and verify count BEFORE publishing
         output_fs.make_directories(output_fs.parent(staging_metrics))
@@ -314,6 +336,11 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
             raise RuntimeError(
                 f"Written paper_metrics count ({written_count}) != node_count ({node_count})"
             )
+        # The write materializes this cache; degree metrics are no longer
+        # needed independently after the assembled dataset has been persisted.
+        if degree_df is not None:
+            degree_df.unpersist()
+            degree_df = None
 
         # P0.3: Comparison report (must succeed before publishing)
         t_cmp = time.monotonic()
@@ -351,37 +378,7 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
                     "error": str(exc),
                 }
 
-        # Publish validated outputs into immutable runs/<run_id>/ directory
-        _publish_immutable_dir(staging_metrics, final_metrics, output_fs)
-        if staging_comm is not None:
-            _publish_immutable_dir(staging_comm, final_communities, output_fs)
-
-        # Update latest.json pointer only for non-synthetic runs after publish succeeds
-        if not resolved["is_synthetic"]:
-            latest_payload = {
-                "run_id": run_id,
-                "status": job_status,
-                "pagerank_convergence_status": pr_meta["convergence_status"],
-                "paper_metrics_path": final_metrics,
-                "communities_path": final_communities if staging_comm is not None else None,
-                "output_format": args.output_format,
-                "node_count": node_count,
-                "edge_count": edge_count,
-                "source_run_id": resolved["source_run_id"],
-                "validation_status": resolved["validation_status"],
-                "code_revision": rev,
-                "warnings": warnings,
-                "updated_at": datetime.now(timezone.utc).isoformat(),
-            }
-            _write_fs_bytes_atomic(
-                latest_pointer_path,
-                output_fs.join(staging_root, "latest.json"),
-                json.dumps(latest_payload, indent=2, ensure_ascii=False).encode("utf-8"),
-                output_fs,
-            )
-
-        _delete_fs_tree(staging_root, output_fs)
-
+        # Write reports before making the run visible to downstream consumers.
         (reports_dir / "ranking_comparison.md").write_text(cmp_md, encoding="utf-8")
         (reports_dir / "influence_analysis.md").write_text(cmp_md, encoding="utf-8")
         (reports_dir / "degree_distribution.json").write_text(
@@ -395,7 +392,7 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
             if warnings
             else []
         )
-        exec_md = "\n".join(
+        exec_md = "\\n".join(
             [
                 "# Graph Analytics Execution Report",
                 "",
@@ -404,6 +401,7 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
                 f"- **Code Revision:** `{rev}`",
                 f"- **Spark Version:** `{env_info.get('spark_version')}` | **Python:** `{env_info.get('python_version')}` | **Hadoop:** `{env_info.get('hadoop_version')}`",
                 f"- **Application ID:** `{env_info.get('application_id')}`",
+                f"- **Execution mode:** `{'synthetic/local' if resolved['is_synthetic'] else 'configured Spark master'}`",
                 f"- **Manifest:** `{resolved['manifest_path']}` (source run `{resolved['source_run_id']}`, validation `{resolved['validation_status']}`)",
                 f"- **Nodes Input:** `{resolved['nodes_path']}` (**{node_count:,}** papers)",
                 f"- **Edges Input:** `{resolved['edges_path']}` (**{edge_count:,}** internal edges)",
@@ -431,12 +429,45 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
                 "",
                 f"- Influence comparison elapsed: **{cmp_elapsed}s**",
                 f"- P1 Label Propagation: `{json.dumps(p1_status, ensure_ascii=False)}`",
-                f"- **Total Pipeline Elapsed:** **{total_elapsed}s**",
+                f"- **Elapsed before final publication:** **{total_elapsed}s**",
                 "",
             ]
         )
         (reports_dir / "analytics_execution_report.md").write_text(exec_md, encoding="utf-8")
         (reports_dir / "execution_report.md").write_text(exec_md, encoding="utf-8")
+
+        # Expose the complete run (metrics and optional communities) with one
+        # directory rename. A failed publication cannot expose a partial run.
+        _publish_immutable_dir(staging_root, run_root, output_fs)
+
+        # latest.json is the final commit point for downstream consumers.
+        # Its staged file must live outside staging_root because the run
+        # directory has already been renamed.
+        if not resolved["is_synthetic"]:
+            latest_payload = {
+                "run_id": run_id,
+                "status": job_status,
+                "pagerank_convergence_status": pr_meta["convergence_status"],
+                "paper_metrics_path": final_metrics,
+                "communities_path": final_communities if staging_comm is not None else None,
+                "output_format": args.output_format,
+                "node_count": node_count,
+                "edge_count": edge_count,
+                "source_run_id": resolved["source_run_id"],
+                "validation_status": resolved["validation_status"],
+                "code_revision": rev,
+                "warnings": warnings,
+                "updated_at": datetime.now(timezone.utc).isoformat(),
+            }
+            pointer_staging_file = output_fs.join(
+                output_root, "_staging_pointers", f"latest-{run_id}.json"
+            )
+            _write_fs_bytes_atomic(
+                latest_pointer_path,
+                pointer_staging_file,
+                json.dumps(latest_payload, indent=2, ensure_ascii=False).encode("utf-8"),
+                output_fs,
+            )
 
         return {
             "status": job_status,
@@ -452,6 +483,14 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
             "elapsed_sec": total_elapsed,
         }
     finally:
+        if paper_metrics_df is not None:
+            paper_metrics_df.unpersist()
+        if degree_df is not None:
+            degree_df.unpersist()
+        try:
+            _delete_fs_tree(staging_root, output_fs)
+        except Exception as cleanup_exc:
+            print(f"WARNING: unable to clean analytics staging path {staging_root}: {cleanup_exc}", file=sys.stderr)
         if owns_spark:
             spark.stop()
 
