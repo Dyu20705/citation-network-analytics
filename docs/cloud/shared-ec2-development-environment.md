@@ -2,6 +2,8 @@
 
 > **Scope & Positioning:** This document describes a **single-node, resource-aware shared development environment** for five collaborators on one AWS EC2 instance (`i-0af4810ea7adb57f8`). It is **not** a production-grade or highly available cluster.
 
+For the application workflow after onboarding, follow the [Five-Member End-to-End Pipeline Runbook](five-member-pipeline-runbook.md). It covers the current raw-data, HDFS graph, analytics and evolution handoffs, along with the limitations that still block a full-dataset run and complete Airflow orchestration.
+
 ## 1. Environment Overview
 
 | Property | Verified Value |
