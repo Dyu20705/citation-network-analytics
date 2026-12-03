@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Citation Atlas · Graph Analytics</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172033; background: #fff; --muted: #526175; --border: #dce3ec; --accent: #0f766e; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 1400px; margin: auto; padding: 32px; }
+    header, .section-head { display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; }
+    header { margin-bottom: 28px; }
+    h1 { font-size: clamp(1.8rem, 3vw, 2.8rem); letter-spacing: -.04em; margin: 10px 0; }
+    h2 { font-size: 1.15rem; margin: 0 0 8px; }
+    p { line-height: 1.6; }
+    .eyebrow { color: var(--accent); font-size: .875rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 650; }
+    .muted, .note { color: var(--muted); }
+    .note { font-size: .9rem; line-height: 1.65; margin: 6px 0; }
+    .badge { display: inline-block; padding: 7px 12px; border-radius: 20px; border: 1px solid var(--border); font-size: .875rem; }
+    .badge.green { color: #115e59; background: #f0fdfa; border-color: #99d7cb; }
+    .badge.amber { color: #854d0e; background: #fff4d6; border-color: #d6b66e; }
+    .provenance { text-align: right; max-width: 380px; }
+    .panel, .kpi { border: 1px solid var(--border); border-radius: 14px; background: #fff; padding: 22px; min-width: 0; }
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 22px 0; }
+    .kpi span { color: var(--muted); font-size: .9rem; }
+    .kpi strong { display: block; font-size: clamp(1.5rem, 2.6vw, 2.1rem); margin: 10px 0; letter-spacing: -.03em; }
+    label { display: flex; flex-direction: column; gap: 7px; font-size: .9rem; color: #334155; }
+    input, select, button { font: inherit; padding: .65rem .8rem; border: 1px solid #7c8b9f; border-radius: 8px; background: #fff; color: inherit; min-width: 0; }
+    select { appearance: none; padding-right: 2rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23526175' stroke-width='2'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .7rem center; }
+    button { cursor: pointer; color: #fff; background: var(--accent); font-weight: 600; }
+    button:hover { background: #115e59; }
+    input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+    .chart-controls { display: flex; gap: 14px; align-items: end; flex-wrap: wrap; }
+    .check { flex-direction: row; align-items: center; min-height: 44px; }
+    .chart-scroll, .table-scroll { overflow-x: auto; }
+    #histogram svg { width: 100%; min-width: 720px; display: block; }
+    .summaries { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; border-top: 1px solid var(--border); margin-top: 14px; padding-top: 18px; }
+    .summaries span { font-size: .875rem; color: var(--muted); }
+    .summaries strong { display: block; margin-top: 6px; font-size: 1.2rem; }
+    .correlations { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 20px 0; }
+    .correlation strong { display: block; font-size: 1.9rem; margin: 10px 0; color: #1d4ed8; }
+    .table-controls { display: grid; grid-template-columns: 1.3fr .8fr .8fr 1.5fr auto; gap: 14px; margin: 20px 0; align-items: end; }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; text-align: left; }
+    td, th { border-bottom: 1px solid var(--border); padding: 13px 10px; }
+    th { color: var(--muted); font-weight: 550; white-space: nowrap; }
+    .numeric { text-align: right; font-variant-numeric: tabular-nums; }
+    .paper-title { min-width: 260px; max-width: 460px; line-height: 1.6; }
+    .paper-id { display: block; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; user-select: all; }
+    #status { min-height: 24px; font-size: .9rem; color: var(--muted); }
+    .error { color: #b91c1c !important; }
+    details { margin-top: 24px; color: var(--muted); font-size: .9rem; }
+    summary { cursor: pointer; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+    footer { margin-top: 26px; color: var(--muted); font-size: .9rem; line-height: 1.7; }
+    @media (max-width: 1000px) { .kpis { grid-template-columns: 1fr 1fr; } .section-head { flex-direction: column; } .table-controls { grid-template-columns: 1fr 1fr; } .table-controls label:last-of-type { grid-column: 1 / -1; } }
+    @media (max-width: 620px) { main { padding: 16px; } header { flex-direction: column; } .provenance { text-align: left; } .correlations { grid-template-columns: 1fr; } .panel, .kpi { padding: 17px; } .summaries { grid-template-columns: 1fr 1fr; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div><div class="eyebrow">Citation Atlas / Graph Analytics</div><h1>Tổng quan mạng trích dẫn</h1><p class="muted">Khám phá số liệu và bảng xếp hạng từ báo cáo phân tích của Tuân.</p></div>
+    <div class="provenance"><span class="badge green">Dữ liệu thật từ báo cáo Git</span><p id="reportDate" class="note"></p><span id="convergence" class="badge amber"></span></div>
+  </header>
+  <div id="status" role="status" aria-live="polite">Đang đọc báo cáo đã commit…</div>
+  <section class="kpis" aria-label="Thống kê toàn graph">
+    <div class="kpi"><span>Tổng số paper</span><strong id="nodeCount">—</strong><span>Toàn bộ graph được báo cáo</span></div>
+    <div class="kpi"><span>Cạnh trích dẫn nội bộ</span><strong id="edgeCount">—</strong><span>Paper trích dẫn → paper được trích dẫn</span></div>
+    <div class="kpi"><span>Paper cô lập</span><strong id="isolatedCount">—</strong><span>In-degree và out-degree bằng 0</span></div>
+    <div class="kpi"><span>Tỷ lệ paper cô lập</span><strong id="isolatedRatio">—</strong><span>Trên tổng số paper của graph</span></div>
+  </section>
+  <section class="panel" aria-labelledby="distributionHeading">
+    <div class="section-head"><div><h2 id="distributionHeading">Phân phối degree</h2><p class="note">Số paper trong các khoảng degree. Tổng các cột bằng tổng số paper.</p></div>
+      <div class="chart-controls"><label>Chỉ số<select id="degreeMetric"><option value="in_degree">In-degree</option><option value="out_degree">Out-degree</option><option value="total_degree">Total degree</option></select></label><label class="check"><input id="logScale" type="checkbox" checked> Trục số paper: log(1 + n)</label></div>
+    </div>
+    <div id="histogram" class="chart-scroll"></div>
+    <p id="degreeDefinition" class="note"></p>
+    <div id="degreeSummary" class="summaries"></div>
+  </section>
+  <section id="correlations" class="correlations" aria-label="Tương quan Pearson"></section>
+  <section class="panel" aria-labelledby="rankingHeading">
+    <h2 id="rankingHeading">Top paper đã được báo cáo</h2>
+    <p class="note">Mỗi chỉ số có một bảng top 20 riêng. Bộ lọc dưới đây chỉ áp dụng trong bảng đang chọn; số liệu toàn graph phía trên giữ nguyên.</p>
+    <form id="paperFilters" class="table-controls">
+      <label>Bảng xếp hạng<select id="rankingMetric"><option value="pagerank">Top PageRank</option><option value="in_degree">Top in-degree</option><option value="n_citation_source">Top trích dẫn nguồn</option></select></label>
+      <label>Từ năm<input id="yearMin" type="number" min="1800" max="2030" placeholder="Tất cả"></label>
+      <label>Đến năm<input id="yearMax" type="number" min="1800" max="2030" placeholder="Tất cả"></label>
+      <label>Tìm trong top 20<input id="query" type="search" placeholder="Tiêu đề hoặc paper_id"></label>
+      <button type="submit">Lọc paper</button>
+    </form>
+    <div class="table-scroll"><table><thead><tr><th>Hạng gốc</th><th>Công bố / paper_id</th><th>Năm</th><th class="numeric">Trích dẫn nguồn</th><th class="numeric">In-degree</th><th class="numeric">PageRank</th></tr></thead><tbody id="papers"></tbody></table></div>
+    <p id="paperNote" class="note"></p>
+    <p class="note">Tiêu đề được giữ theo bản rút gọn trong báo cáo. Trích dẫn nguồn AMiner và in-degree nội bộ là hai chỉ số khác nhau.</p>
+  </section>
+  <details><summary>Nguồn dữ liệu và thông tin lượt chạy</summary><pre id="sources"></pre></details>
+  <footer>Đây là các thống kê snapshot được lưu trong Git. Báo cáo hiện có chưa cung cấp chuỗi toàn corpus theo năm hoặc term/topic trends, nên các biểu đồ đó chưa được hiển thị. PageRank trong lượt chạy này chưa được xác nhận hội tụ.</footer>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const labels = {in_degree: 'In-degree', out_degree: 'Out-degree', total_degree: 'Total degree', n_citation_source: 'Trích dẫn nguồn', pagerank: 'PageRank'};
+const valid = value => value !== null && value !== undefined && Number.isFinite(Number(value));
+const fmt = (value, digits = 0) => valid(value) ? Number(value).toLocaleString('vi-VN', {maximumFractionDigits: digits}) : 'Thiếu';
+const score = value => !valid(value) ? 'Thiếu' : value === 0 ? '0' : Number(value).toExponential(3);
+const escapeText = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+let overview, meta, chartRequest, paperRequest, searchTimer;
+async function get(path, signal) {
+  const response = await fetch(path, {signal});
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'Không đọc được báo cáo');
+  return data;
+}
+function status(text, error = false) { $('status').textContent = text; $('status').classList.toggle('error', error); }
+function drawHistogram() {
+  if (!overview) return;
+  const rows = overview.histogram, logarithmic = $('logScale').checked;
+  const transform = value => logarithmic ? Math.log1p(value) : value;
+  const W = 1100, H = 340, L = 80, R = 25, T = 24, B = 70, width = W-L-R, height = H-T-B;
+  const maximum = Math.max(1, ...rows.map(row => transform(row.paper_count)));
+  const band = width / rows.length;
+  let content = '';
+  for (let tick = 0; tick <= 4; tick++) {
+    const level = maximum * tick / 4, y = T + height * (1-tick/4);
+    const value = logarithmic ? Math.expm1(level) : level;
+    content += `<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#dce3ec"/><text x="${L-10}" y="${y+4}" text-anchor="end" font-size="14" fill="#526175">${fmt(Math.round(value))}</text>`;
+  }
+  rows.forEach((row, index) => {
+    const x = L + index*band, barHeight = height * transform(row.paper_count)/maximum;
+    content += `<rect x="${x+band*.17}" y="${T+height-barHeight}" width="${band*.66}" height="${barHeight}" rx="3" fill="#0f766e"><title>Degree ${escapeText(row.label)}: ${fmt(row.paper_count)} paper</title></rect>`;
+    content += `<text x="${x+band/2}" y="${T+height+22}" text-anchor="end" transform="rotate(-30 ${x+band/2} ${T+height+22})" font-size="13" fill="#526175">${escapeText(row.label)}</text>`;
+  });
+  $('histogram').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Phân phối ${escapeText(labels[overview.degree_metric])}"><title>Phân phối degree trên toàn graph</title>${content}</svg>`;
+  const definitions = {in_degree: 'Số cạnh trích dẫn nội bộ đi vào một paper.', out_degree: 'Số cạnh trích dẫn nội bộ đi ra từ một paper.', total_degree: 'Tổng in-degree và out-degree của một paper.'};
+  $('degreeDefinition').textContent = `${definitions[overview.degree_metric]} Khoảng degree bao gồm cả hai đầu mút; bucket 0 được giữ riêng. Có ${fmt(rows.reduce((sum,row)=>sum+row.paper_count,0))} paper trong phân phối.`;
+}
+async function loadOverview() {
+  chartRequest?.abort();
+  const controller = new AbortController(); chartRequest = controller;
+  try {
+    overview = await get('/api/overview?degree_metric='+$('degreeMetric').value, controller.signal);
+    const counts = overview.counts;
+    $('nodeCount').textContent = fmt(counts.node_count);
+    $('edgeCount').textContent = fmt(counts.edge_count);
+    $('isolatedCount').textContent = fmt(counts.isolated_count);
+    $('isolatedRatio').textContent = fmt(counts.isolated_ratio*100, 2)+'%';
+    drawHistogram();
+    $('degreeSummary').replaceChildren();
+    for (const [key,label] of [['mean','Trung bình'],['p50','P50 / trung vị'],['p90','P90'],['p99','P99'],['max','Lớn nhất']]) {
+      const div=document.createElement('div'), span=document.createElement('span'), strong=document.createElement('strong');
+      span.textContent=label; strong.textContent=fmt(overview.degree_summary[key], key==='mean'?2:0); div.append(span,strong); $('degreeSummary').append(div);
+    }
+    $('correlations').replaceChildren();
+    overview.correlations.forEach(row => {
+      const article=document.createElement('article'), title=document.createElement('h2'), value=document.createElement('strong'), note=document.createElement('p');
+      article.className='panel correlation'; title.textContent=labels[row.left]+' / '+labels[row.right]; value.textContent=fmt(row.value,4); note.className='note'; note.textContent='Tương quan Pearson trên tập paper trong báo cáo'; article.append(title,value,note); $('correlations').append(article);
+    });
+    status('Đã tải số liệu báo cáo từ Git.');
+  } catch(error) { if(error.name!=='AbortError') status(error.message,true); }
+}
+function cell(row,value,className='') { const td=document.createElement('td');td.textContent=value;td.className=className;row.append(td);return td; }
+async function loadPapers() {
+  paperRequest?.abort(); const controller=new AbortController();paperRequest=controller;
+  const params=new URLSearchParams({sort_by:$('rankingMetric').value});
+  for(const [id,key] of [['yearMin','year_min'],['yearMax','year_max'],['query','query']]) if($(id).value.trim()) params.set(key,$(id).value.trim());
+  try {
+    const data=await get('/api/papers?'+params,controller.signal);
+    $('papers').replaceChildren();
+    data.papers.forEach(paper=>{
+      const row=document.createElement('tr');cell(row,paper.rank_in_report);const title=cell(row,paper.title,'paper-title'),id=document.createElement('span');id.className='paper-id';id.textContent=paper.paper_id;title.append(id);
+      cell(row,fmt(paper.year));cell(row,fmt(paper.n_citation_source),'numeric');cell(row,fmt(paper.in_degree),'numeric');cell(row,score(paper.pagerank),'numeric');$('papers').append(row);
+    });
+    if(!data.papers.length){const row=document.createElement('tr');cell(row,'Không có paper khớp trong bảng top được chọn.').colSpan=6;$('papers').append(row);}
+    $('paperNote').textContent=`Hiển thị ${data.papers.length}/${data.reported_count} paper trong bảng ${labels[data.ranking_metric]}. Giữ nguyên hạng gốc của báo cáo. Nguồn: ${data.source_path}.`;
+  } catch(error) { if(error.name!=='AbortError') {$('papers').replaceChildren();$('paperNote').textContent=error.message;} }
+}
+async function init() {
+  try {
+    meta=await get('/api/meta');
+    $('convergence').textContent=`PageRank: ${meta.pagerank_convergence_status} · ${meta.iterations??'Thiếu'} vòng lặp`;
+    const date=meta.analytics_run_id.match(/^(\d{4})(\d{2})(\d{2})/);
+    $('reportDate').textContent=date?`Báo cáo analytics ngày ${date[3]}/${date[2]}/${date[1]}`:'Báo cáo analytics đã commit';
+    $('sources').textContent=JSON.stringify({commit_chua_bao_cao:meta.source_commit,analytics_run_id:meta.analytics_run_id,graph_run_id:meta.graph_run_id,revision_luot_analytics:meta.analytics_code_revision,lien_ket_graph_analytics_da_xac_minh:meta.graph_link_verified,nguon:meta.sources},null,2);
+    await Promise.all([loadOverview(),loadPapers()]);
+  } catch(error) {status(error.message,true);}
+}
+$('degreeMetric').addEventListener('change',loadOverview);
+$('logScale').addEventListener('change',drawHistogram);
+$('paperFilters').addEventListener('submit',event=>{event.preventDefault();loadPapers();});
+$('rankingMetric').addEventListener('change',loadPapers);
+$('query').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(loadPapers,250);});
+init();
+</script>
+</body>
+</html>

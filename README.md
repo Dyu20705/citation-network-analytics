@@ -4,7 +4,7 @@
 
 Citation Network Analytics xử lý bộ dữ liệu **AMiner DBLP-Citation-network V10**, chuẩn hóa metadata bài báo và quan hệ trích dẫn thành dữ liệu canonical, sau đó xây dựng directed citation graph bằng **PySpark + Hadoop FileSystem/HDFS**.
 
-Mục tiêu hiện tại là tạo ra graph data có **schema rõ ràng, provenance, validation và khả năng tái lập**. Các phân tích như PageRank, influential-paper ranking, community detection và technology-trend analysis là các workstream downstream; chúng chưa được xem là hoàn thành trong implementation hiện tại.
+Mục tiêu là tạo ra graph data có **schema rõ ràng, provenance, validation và khả năng tái lập**. Downstream hiện có graph analytics và [publication-year evolution/dashboard](docs/evolution/dashboard_guide.md). Kết quả kiểm chứng local và phần HDFS/YARN chưa xác minh được ghi riêng trong báo cáo từng module.
 
 [Documentation Hub](docs/README.md) · [Getting Started](docs/getting-started.md) · [Troubleshooting](docs/troubleshooting.md) · [Contributing](CONTRIBUTING.md)
 
@@ -31,7 +31,7 @@ Mục tiêu hiện tại là tạo ra graph data có **schema rõ ràng, provena
 | **Processing** | Python streaming pipeline + SQLite-backed index |
 | **Graph layer** | PySpark validation and Hadoop FileSystem / HDFS materialization |
 | **Output** | Canonical paper records, directed citation edges, graph runs, manifests and validation reports |
-| **Current boundary** | Data engineering and graph construction are implemented; downstream analytics are not yet implemented |
+| **Current boundary** | Data engineering, graph construction, graph analytics and evolution/dashboard modules; deployment verification is run-specific |
 
 **The pipeline in one picture**
 
@@ -57,7 +57,7 @@ Hadoop FileSystem / HDFS graph materialization
 Immutable run + manifest + reports
         |
         v
-Downstream graph analytics (future work)
+Graph analytics → Evolution tables / dashboard
 ~~~
 
 **Graph semantics:** an edge points from the paper that makes a citation to the paper being cited.
@@ -181,8 +181,8 @@ This table describes the code and reports tracked in this repository. It is **no
 | Graph construction | PySpark preflight, validation, materialization, run management and graph statistics are implemented |
 | Automated tests | Python and PySpark test suites and synthetic fixtures are present |
 | Hadoop MapReduce analytics | Not implemented in the current source tree |
-| Degree / PageRank / ranking / community detection | Not implemented in the current modules |
-| Technology evolution / trend analysis | Not implemented in the current modules |
+| Degree / PageRank / ranking / community detection | `scripts/analytics/` implements degree, PageRank and optional P1 labels; [schema and runbook](docs/graph/graph_analytics_schema.md) |
+| Technology evolution / trend analysis | PySpark cohort/term/topic tables and Python dashboard; see [run guide](docs/evolution/dashboard_guide.md) and [verification limits](reports/evolution/limitations.md) |
 | Airflow orchestration | No Airflow DAG is committed in this repository |
 | Java application | `src/` contains only a placeholder; `pom.xml` is empty pending an architecture decision |
 

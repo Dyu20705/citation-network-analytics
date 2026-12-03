@@ -12,7 +12,9 @@ The root [README](../README.md) is the landing page: it gives the project overvi
 
 The project processes AMiner DBLP-Citation-network V10. A Python streaming pipeline normalizes paper records and references into canonical JSONL under Data Contract v1.0.0. A PySpark graph pipeline validates the manifest, schema and graph invariants, then materializes a directed citation graph on Hadoop-compatible storage / HDFS.
 
-The current repository contains data engineering and graph construction. Downstream MapReduce, PageRank/ranking, community detection and technology-trend analysis are not implemented yet.
+The repository contains data engineering, graph construction, graph analytics and
+[evolution/dashboard](evolution/dashboard_guide.md) modules. Execution evidence and
+cluster verification are recorded separately; see [evolution limits](../reports/evolution/limitations.md).
 
 ~~~text
 AMiner V10
@@ -33,7 +35,7 @@ Hadoop FileSystem / HDFS graph materialization
 Run manifest + reports
     |
     v
-Downstream analytics (future work)
+Graph analytics → Evolution tables / dashboard
 ~~~
 
 Approved edge direction:
@@ -59,6 +61,7 @@ citing_paper_id  →  cited_paper_id
 | Consume graph output in a downstream job | [Graph Data Contract](graph/graph_data_contract.md) → [Graph Storage Layout](graph/graph_storage_layout.md) → [MapReduce Handoff](graph/graph_handoff_to_mapreduce.md) |
 | Debug a local / Spark / HDFS failure | [Troubleshooting Guide](troubleshooting.md) |
 | Understand what has actually been verified | [Data reports](../reports/data/README.md) → [Graph reports](../reports/graph/README.md) |
+| Run publication-year analytics and dashboard | [Evolution guide](evolution/dashboard_guide.md) → [Output schema](evolution/evolution_schema.md) → [Methodology](../reports/evolution/methodology.md) |
 | Contribute code or documentation | [CONTRIBUTING.md](../CONTRIBUTING.md) → [AGENTS.md](../AGENTS.md) |
 
 ## Documentation by Domain
@@ -157,4 +160,6 @@ The root [AGENTS.md](../AGENTS.md) provides repository-wide collaboration rules 
 
 The documentation covers dataset provenance, canonical schema, processing usage, graph contracts, materialization, validation, storage, runbooks, statistics, downstream handoff, onboarding and troubleshooting.
 
-The documentation describes some downstream interfaces and intended analyses, but the corresponding MapReduce, ranking and trend-analysis implementations are not present in the current source tree. Future work in these areas should add a problem definition, methodology, metric definitions, evaluation protocol and reproducible results before claiming those capabilities.
+The evolution module documents its metric definitions, lexical methodology,
+report-dashboard tests and verification limits. Full-data HDFS/YARN results still
+require actual cluster evidence. Hadoop MapReduce is not implemented in this tree.
