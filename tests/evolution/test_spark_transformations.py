@@ -169,7 +169,7 @@ def test_term_trend_classification_distinguishes_rising_declining_emerging(spark
     rows = []
     for term, frequencies in profiles.items():
         for year, frequency in zip((2019, 2020, 2021, 2022), frequencies):
-            denominator = 0 if term == "insufficient" and year == 2019 else 10
+            denominator = 0 if term == "insufficient" and year in (2019, 2020) else 10
             relative = frequency / denominator if denominator else None
             rows.append((year, "term", term, frequency, denominator, relative))
     series = spark.createDataFrame(rows, schema)
