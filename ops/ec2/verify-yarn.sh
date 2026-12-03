@@ -30,4 +30,9 @@ if [ "$RM_CODE" != "200" ] && [ "$RM_CODE" != "302" ]; then
   exit 1
 fi
 echo "[OK] YARN RM UI reachable on 127.0.0.1:8088 (HTTP ${RM_CODE})"
+if ss -tln | grep -E '0\.0\.0\.0:8088|\*:8088|\[::\]:8088' >/dev/null 2>&1; then
+  echo "[FAIL] ResourceManager port 8088 is bound on a non-loopback interface" >&2
+  exit 1
+fi
+echo "[OK] ResourceManager port 8088 is loopback-only"
 echo "VERIFY_YARN=PASS"
