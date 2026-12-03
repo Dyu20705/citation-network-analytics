@@ -19,7 +19,7 @@ SAFEMODE=$(hdfs dfsadmin -safemode get)
 echo "$SAFEMODE"
 echo "$SAFEMODE" | grep -qi "OFF"
 
-hdfs dfsadmin -report | head -n 25
+hdfs dfsadmin -report | sed -n '1,25p'
 
 REQUIRED_DIRS=(
   /cna
