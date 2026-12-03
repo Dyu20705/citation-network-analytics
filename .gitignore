@@ -34,3 +34,10 @@ Thumbs.db
 *.log
 *.tmp
 test-reports/
+
+# Local evolution demo data, fixture-dependent checks and generated evidence
+/graph-handoff.zip
+/tests/fixtures/evolution/
+/tests/evolution/test_evolution.py
+/reports/evolution/data_coverage.md
+/reports/evolution/execution_report.md

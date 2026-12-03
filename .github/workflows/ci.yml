@@ -42,6 +42,8 @@ jobs:
             tests/test_prepare_graph_data.py \
             tests/graph/test_run_manager.py \
             tests/graph/test_preview.py \
+            tests/evolution/test_dashboard.py \
+            tests/evolution/test_repository_reports.py \
             --junitxml=test-reports/python-junit.xml
 
       - name: Upload Python test report
