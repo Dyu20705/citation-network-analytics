@@ -35,6 +35,18 @@ jobs:
       - name: Check Python syntax compilation
         run: python -m compileall -q scripts tests
 
+      - name: Validate EC2 operational shell scripts
+        shell: bash
+        run: |
+          if compgen -G "ops/ec2/*.sh" > /dev/null; then
+            for script in ops/ec2/*.sh; do
+              echo "Checking $script"
+              bash -n "$script"
+            done
+          else
+            echo "No EC2 operational scripts in this revision; skipping."
+          fi
+
       - name: Run pure-Python unit tests
         run: |
           mkdir -p test-reports
