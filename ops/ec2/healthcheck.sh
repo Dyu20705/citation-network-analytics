@@ -10,6 +10,11 @@ fi
 
 DISK_WARN_PCT="${CNA_DISK_MAX_PCT:-80}"
 FAIL=0
+if ! [[ "$DISK_WARN_PCT" =~ ^[0-9]+$ ]] || [ "$DISK_WARN_PCT" -lt 1 ] || [ "$DISK_WARN_PCT" -gt 100 ]; then
+  echo "[FAIL] CNA_DISK_MAX_PCT must be an integer from 1 to 100; using 80 for this check"
+  DISK_WARN_PCT=80
+  FAIL=1
+fi
 
 mark_fail() {
   echo "[FAIL] $1"
@@ -36,8 +41,10 @@ fi
 echo ""
 echo "--- 2. Disk Usage ---"
 df -h /
-ROOT_PCT=$(df --output=pcent / | tail -n 1 | tr -dc '0-9')
-if [ -n "$ROOT_PCT" ] && [ "$ROOT_PCT" -ge "$DISK_WARN_PCT" ]; then
+ROOT_PCT=$(df --output=pcent / 2>/dev/null | tail -n 1 | tr -dc '0-9' || true)
+if ! [[ "$ROOT_PCT" =~ ^[0-9]+$ ]]; then
+  mark_fail "Unable to determine root filesystem usage; disk safety cannot be verified"
+elif [ "$ROOT_PCT" -ge "$DISK_WARN_PCT" ]; then
   mark_fail "Root filesystem usage is ${ROOT_PCT}% (>= ${DISK_WARN_PCT}% threshold)"
 else
   mark_ok "Root filesystem usage is ${ROOT_PCT}% (< ${DISK_WARN_PCT}% threshold)"
