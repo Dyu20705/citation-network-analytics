@@ -144,6 +144,8 @@ The current processor reads local input files and publishes a local output direc
 
 This PR does not provision a dedicated S3 bucket or a separate bulk-upload service. Confirm that the agreed sample files have already been staged under the shared raw-data path before running the processor.
 
+**Kafka note:** Kafka is not part of the current EC2 platform baseline. The direct file/micro-batch-to-HDFS replay remains the P0 path. Bảo's optional Kafka-backed producer/consumer and HDFS sink are tracked separately in [ING-02 #49](https://github.com/Dyu20705/citation-network-analytics/issues/49). Do not install or run a broker on the shared host until the resource budget and Duy's approval gate in #49 are satisfied. Kafka is not a prerequisite for the pipeline runbook below.
+
 ~~~bash
 RAW_DIR="/opt/cna/shared/data/raw/aminer-v10-sample"
 HANDOFF_ID="aminer-v10-sample-20261203-01"
@@ -404,6 +406,8 @@ DAG design constraints:
 
 Do not deploy the full project DAG until the manual sample workflow passes end-to-end. This separates application defects from orchestration defects and gives each task a known CLI interface.
 
+**Optional forecasting:** AI/ML forecasting of future concept signals is a separate P2 experiment in [AI-01 #50](https://github.com/Dyu20705/citation-network-analytics/issues/50). It starts only after Tuân's GA-01 and Phong's TE-01 detection/ranking/evaluation pass; it must not block the core dashboard or presentation.
+
 ## 7. End-to-end acceptance checklist
 
 Accept a run only when every applicable row has evidence:
@@ -420,7 +424,7 @@ Accept a run only when every applicable row has evidence:
 | Dashboard | dashboard --check exits 0 against the exact evolution manifest; the dashboard is serving the selected live HDFS run on port 8090 | Phong |
 | Orchestration | A reviewed DAG runs the same stages and preserves handoff lineage; otherwise record the execution as manual | Duy |
 
-For every demo run, record the reviewed Git SHA, HANDOFF_ID, GRAPH_RUN_ID, analytics run ID, evolution run ID, manifest paths, counts, warnings, execution reports and healthcheck evidence.
+For every demo run, record the reviewed Git SHA, HANDOFF_ID, GRAPH_RUN_ID, analytics run ID, evolution run ID, manifest paths, counts, warnings, execution reports and healthcheck evidence. Final report, slides, demo script, annotated Git tag and the BigData_NhomXX submission folder are tracked in [REL-01 #51](https://github.com/Dyu20705/citation-network-analytics/issues/51).
 
 ## 8. Failure handling and operating rules
 
