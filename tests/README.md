@@ -15,6 +15,7 @@ lên Git.
 ~~~bash
 python -m pytest -v tests/test_prepare_graph_data.py tests/graph/test_run_manager.py tests/graph/test_preview.py
 python -m pytest -v tests/graph/test_validation.py tests/graph/test_stats.py tests/graph/test_pipeline_integration.py
+python -m pytest -v tests/evolution/test_spark_transformations.py
 python -m pytest -v tests/evolution/test_dashboard.py
 python -m pytest -v tests/evolution/test_repository_reports.py
 ~~~

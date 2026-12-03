@@ -99,6 +99,12 @@ tests. Labels describe the entire run period and do not change with year filters
 “Emerging” means newly observed in this dataset/vocabulary, not a real invention
 date. Representative papers provide a way to inspect matches.
 
+Topic memberships currently expose yearly absolute/relative frequency and topic
+filters, but do not receive rising/declining/emerging labels. Classification is
+term-only in schema 1.0.0; topic-level classification is deferred until a
+separate methodology and evaluation justify labels for the overlapping curated
+topic lexicon. Do not infer topic trend classes from term labels.
+
 ## Dashboard and reproducibility
 
 Precompute each year for all papers, each topic, and each retained term. Topic OR

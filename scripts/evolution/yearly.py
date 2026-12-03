@@ -42,8 +42,14 @@ def join_metadata(nodes: DataFrame, metrics: DataFrame, communities=None) -> Dat
     joined = nodes.join(selected, "paper_id", "left")
     if communities is not None:
         require_unique_ids(communities, "communities")
-        if communities.filter(F.col("community_id").isNull()).limit(1).count():
-            raise ValueError("communities: null community_id")
+        if communities.filter(
+            F.col("community_id").isNull() | (F.trim("community_id") == "")
+        ).limit(1).count():
+            raise ValueError("communities: null or blank community_id")
+        if communities.join(
+            nodes.select("paper_id"), "paper_id", "left_anti"
+        ).limit(1).count():
+            raise ValueError("communities: paper_id absent from canonical nodes")
         joined = joined.join(communities.select("paper_id", "community_id"), "paper_id", "left")
     else:
         joined = joined.withColumn("community_id", F.lit(None).cast("string"))

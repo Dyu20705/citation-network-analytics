@@ -21,6 +21,9 @@ describe the separate optional cohort pipeline, not a reason to block that view.
   accuracy evaluation. Topics overlap and their counts are not additive.
 - Relative frequencies and thresholds describe this corpus. No uncertainty or
   causal inference is supplied; newly observed terms need not be new technologies.
+- Topic categories expose frequency series only. Rising/declining/emerging
+  classification is currently term-only; overlapping curated topics are not
+  assigned trend labels in schema 1.0.0.
 - Representative top K supports metric/year/scope filtering. Search covers only
   representatives, not every paper. Topic and term intersections are not supported.
 - Upstream NOT_CONVERGED PageRank is accepted only with an explicit warning;
