@@ -50,6 +50,7 @@ citing_paper_id  →  cited_paper_id
 |---|---|
 | Understand the project quickly | [Root README](../README.md) |
 | Set up a local development environment | [Getting Started](getting-started.md) → [Troubleshooting](troubleshooting.md) |
+| Onboard the five-member shared EC2 environment and run the cloud pipeline | [Shared EC2 Environment](cloud/shared-ec2-development-environment.md) → [Five-Member Pipeline Runbook](cloud/five-member-pipeline-runbook.md) → [EC2 Operations](cloud/ec2-operations-runbook.md) |
 | Run tests or prepare a local Spark environment | [Getting Started](getting-started.md#4-set-up-the-python-environment) |
 | Understand the source dataset | [Dataset Provenance](data/provenance.md) → [Data Contract](data/data-contract-v1.md) |
 | Understand what a paper / citation record means | [Data Contract](data/data-contract-v1.md) → [Graph Data Contract](graph/graph_data_contract.md) |
@@ -72,6 +73,9 @@ citing_paper_id  →  cited_paper_id
 |---|---|---|
 | [getting-started.md](getting-started.md) | How do I clone the repository, set up Python / PySpark, run tests, verify the dataset and execute the available pipelines? | Installation and end-to-end usage walkthrough |
 | [troubleshooting.md](troubleshooting.md) | How do I diagnose Python, Java, PySpark, Hadoop/HDFS, manifest, graph-run, resource and Windows/WSL failures? | Troubleshooting and recovery reference |
+| [cloud/shared-ec2-development-environment.md](cloud/shared-ec2-development-environment.md) | How do the five IAM/Linux users connect to the shared EC2 host and access its preconfigured services? | Shared cloud environment and developer onboarding |
+| [cloud/five-member-pipeline-runbook.md](cloud/five-member-pipeline-runbook.md) | How do Bảo, Hiếu, Tuân, Phong and Duy hand off manifests and run each implemented pipeline stage on EC2/HDFS/YARN? | **End-to-end cloud pipeline runbook** |
+| [cloud/ec2-operations-runbook.md](cloud/ec2-operations-runbook.md) | How are platform services monitored, recovered and deployed safely? | EC2 operations and recovery |
 
 ### 2. Dataset and Data Engineering
 
@@ -158,7 +162,7 @@ The root [AGENTS.md](../AGENTS.md) provides repository-wide collaboration rules 
 
 ## Current Documentation Coverage and Gaps
 
-The documentation covers dataset provenance, canonical schema, processing usage, graph contracts, materialization, validation, storage, runbooks, statistics, downstream handoff, onboarding and troubleshooting.
+The documentation covers dataset provenance, canonical schema, processing usage, graph contracts, materialization, validation, storage, runbooks, statistics, downstream handoff, onboarding and troubleshooting. The [shared EC2 environment](cloud/shared-ec2-development-environment.md) and [five-member cloud pipeline runbook](cloud/five-member-pipeline-runbook.md) connect the existing stage-specific guides into one sample-scale team workflow and explicitly document current MFA, storage and Airflow-DAG limitations.
 
 The evolution module documents its metric definitions, lexical methodology,
 report-dashboard tests and verification limits. Full-data HDFS/YARN results still
