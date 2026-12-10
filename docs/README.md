@@ -129,9 +129,9 @@ Each major directory also contains a README describing its local responsibility 
 | Dataset metadata and storage | [../data/README.md](../data/README.md) |
 | Documentation | [README.md](README.md) |
 | Reports and evidence | [../reports/README.md](../reports/README.md) |
-| Runtime results | [../results/README.md](../results/README.md) |
+| Curated results & cloud snapshots | [../results/README.md](../results/README.md) |
 | Python implementation | [../scripts/README.md](../scripts/README.md) |
-| Reserved application source | [../src/README.md](../src/README.md) |
+| Architecture decisions (ADRs) | [adr/README.md](adr/README.md) |
 | Tests and fixtures | [../tests/README.md](../tests/README.md) |
 
 Directory README files are explanatory indexes. They do not replace source code, approved contracts or test results.

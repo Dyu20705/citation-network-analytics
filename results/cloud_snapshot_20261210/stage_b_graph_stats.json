@@ -1,0 +1,31 @@
+{
+  "report_type": "graph_stats",
+  "contract_version": "1.0.0",
+  "validation_status": "SUCCESS",
+  "node_count": 3079007,
+  "candidate_edge_count": 25166994,
+  "valid_edge_count": 25166994,
+  "unresolved_reference_count": 0,
+  "density": 2.654667507029853e-06,
+  "density_definition": "|E| / (|V| * (|V| - 1)); directed simple graph without self-loops",
+  "validation_counts": {
+    "duplicate_node_count": 0,
+    "null_node_id_count": 0,
+    "empty_node_id_count": 0,
+    "null_edge_endpoint_count": 0,
+    "empty_edge_endpoint_count": 0,
+    "duplicate_edge_count": 0,
+    "self_loop_count": 0,
+    "dangling_source_count": 0,
+    "dangling_target_count": 0,
+    "unresolved_missing_source_count": 0,
+    "unresolved_present_target_count": 0
+  },
+  "generated_at": "2026-12-07T06:55:44.420701+00:00",
+  "input": {
+    "nodes": "hdfs://localhost:9000/cna/processed/aminer-dblp-v10-v1.0.0-20261207/papers_clean.jsonl",
+    "edges": "hdfs://localhost:9000/cna/processed/aminer-dblp-v10-v1.0.0-20261207/citation_edges_internal.jsonl",
+    "unresolved_references": "hdfs://localhost:9000/cna/processed/aminer-dblp-v10-v1.0.0-20261207/reference_targets_unresolved.jsonl"
+  },
+  "published_edge_count": 25166994
+}

@@ -150,9 +150,8 @@ For full installation, dataset preparation, data processing and HDFS graph execu
 | [`data/`](data/README.md) | Dataset metadata, provenance, manifests and checksums |
 | [`docs/`](docs/README.md) | Documentation hub, contracts, setup guides and runbooks |
 | [`reports/`](reports/README.md) | Data / graph decisions, audits and execution evidence |
-| [`results/`](results/README.md) | Runtime-generated results and demo artifacts |
-| [`scripts/`](scripts/README.md) | Python CLI and data / graph implementations |
-| [`src/`](src/README.md) | Reserved for future Java / Hadoop implementation |
+| [`results/`](results/README.md) | Curated cloud execution snapshots and gitignored runtime output area (`results/generated/`) |
+| [`scripts/`](scripts/README.md) | Python CLI and data / graph / analytics / evolution implementations |
 | [`tests/`](tests/README.md) | Unit tests, graph tests and synthetic fixtures |
 
 Key files:
@@ -180,11 +179,10 @@ This table describes the code and reports tracked in this repository. It is **no
 | Canonical processed handoff | Reports record the v1.0.0 handoff as completed; large data files remain outside Git |
 | Graph construction | PySpark preflight, validation, materialization, run management and graph statistics are implemented |
 | Automated tests | Python and PySpark test suites and synthetic fixtures are present |
-| Hadoop MapReduce analytics | Not implemented in the current source tree |
+| Hadoop MapReduce / Java application | Retired by [ADR-0001](docs/adr/0001-standardize-on-hdfs-yarn-spark-drop-java-mapreduce.md); the Hadoop ecosystem layer standardizes on HDFS + YARN + Apache Spark (`pom.xml` and `src/` removed) |
 | Degree / PageRank / ranking / community detection | `scripts/analytics/` implements degree, PageRank and optional P1 labels; [schema and runbook](docs/graph/graph_analytics_schema.md) |
 | Technology evolution / trend analysis | PySpark cohort/term/topic tables and Python dashboard; see [run guide](docs/evolution/dashboard_guide.md) and [verification limits](reports/evolution/limitations.md) |
 | Airflow orchestration | No Airflow DAG is committed in this repository |
-| Java application | `src/` contains only a placeholder; `pom.xml` is empty pending an architecture decision |
 
 A previous full-dataset graph execution report records **3,079,007 nodes** and **25,166,994 internal edges** in a WSL/Spark/HDFS test environment. Treat this as historical execution evidence, not proof that the current AWS environment has been validated. See the [Spark Execution Report](reports/graph/spark_execution_report.md).
 
