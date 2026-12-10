@@ -1,3 +1,5 @@
+"""Định nghĩa schema Spark tường minh cho nút, cạnh trích dẫn có hướng và tham chiếu chưa phân giải."""
+
 from pyspark.sql.types import (
     ArrayType,
     IntegerType,
@@ -5,8 +7,6 @@ from pyspark.sql.types import (
     StructField,
     StructType,
 )
-
-from scripts.graph.contract import EDGE_REQUIRED_COLUMNS, NODE_REQUIRED_COLUMNS
 
 GRAPH_CONTRACT_VERSION = "1.0.0"
 DATA_CONTRACT_VERSION = "1.0.0"
@@ -33,7 +33,7 @@ NODE_SCHEMA = StructType(
     ]
 )
 
-# Approved direction: citing_paper_id -> cited_paper_id.
+# Chiều trích dẫn đã được phê duyệt theo Data Contract v1.0.0: citing_paper_id -> cited_paper_id.
 EDGE_SCHEMA = StructType(
     [
         StructField("citing_paper_id", StringType(), nullable=False),
@@ -49,10 +49,10 @@ UNRESOLVED_SCHEMA = StructType(
 )
 
 def get_node_schema() -> StructType:
-    """Return the explicit schema for canonical graph nodes."""
+    """Trả về schema tường minh cho bảng nút chuẩn của đồ thị."""
     return NODE_SCHEMA
 
 
 def get_edge_schema() -> StructType:
-    """Return the explicit schema for directed graph edges."""
+    """Trả về schema tường minh cho bảng cạnh trích dẫn có hướng."""
     return EDGE_SCHEMA

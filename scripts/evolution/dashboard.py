@@ -1,4 +1,4 @@
-"""Serve a validated evolution bundle without Spark or third-party packages."""
+"""Máy chủ HTTP phục vụ dashboard tiến hóa công nghệ từ gói dữ liệu đã kiểm định mà không cần Spark hay thư viện ngoài."""
 
 from __future__ import annotations
 
@@ -173,7 +173,9 @@ def make_server(store, host="127.0.0.1", port=8080):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Serve a validated evolution bundle without Spark or third-party packages."
+    )
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--manifest")
     source.add_argument("--latest")

@@ -1,4 +1,4 @@
-"""Distributed degree metrics and degree distribution for directed citation graphs."""
+"""Tính toán phân tán các chỉ số bậc (degree) và phân phối bậc cho đồ thị trích dẫn có hướng."""
 
 from __future__ import annotations
 
@@ -8,10 +8,10 @@ from pyspark.sql import DataFrame, functions as F
 
 
 def compute_degree_metrics(nodes_df: DataFrame, edges_df: DataFrame) -> DataFrame:
-    """Compute in_degree, out_degree, total_degree, and is_isolated for all nodes.
+    """Tính `in_degree`, `out_degree`, `total_degree` và `is_isolated` cho toàn bộ nút.
 
-    Direction convention: ``citing_paper_id -> cited_paper_id``.
-    Every node in ``nodes_df`` is preserved (isolated nodes receive degree 0).
+    Quy ước chiều cạnh: ``citing_paper_id -> cited_paper_id``.
+    Mọi nút trong ``nodes_df`` đều được giữ lại (nút cô lập có bậc bằng 0).
     """
     node_ids = nodes_df.select(F.col("paper_id").cast("string").alias("paper_id")).distinct()
     edges_clean = edges_df.select(
@@ -45,7 +45,7 @@ def compute_degree_metrics(nodes_df: DataFrame, edges_df: DataFrame) -> DataFram
 
 
 def _summarize_degree_column(degree_df: DataFrame, col_name: str) -> dict[str, Any]:
-    """Compute summary statistics and exact histogram for a degree column."""
+    """Tính thống kê tóm tắt (min, max, mean, sum, phân vị) và biểu đồ tần suất chính xác cho một cột bậc."""
     stats_row = degree_df.agg(
         F.min(col_name).cast("long").alias("min"),
         F.max(col_name).cast("long").alias("max"),
@@ -83,7 +83,7 @@ def compute_degree_distribution(
     expected_node_count: int,
     expected_edge_count: int,
 ) -> dict[str, Any]:
-    """Compute degree distributions and verify graph degree invariants."""
+    """Tính phân phối bậc và kiểm chứng các bất biến bảo toàn số nút, tổng `in_degree` và tổng `out_degree`."""
     agg_row = degree_df.agg(
         F.count(F.lit(1)).cast("long").alias("output_node_count"),
         F.sum(F.when(F.col("is_isolated"), 1).otherwise(0)).cast("long").alias("isolated_count"),

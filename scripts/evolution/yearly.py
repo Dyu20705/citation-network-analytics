@@ -1,4 +1,4 @@
-"""Distributed publication-cohort summaries; canonical metadata is the left side."""
+"""Tổng hợp phân tán các chỉ số theo nhóm năm xuất bản (publication cohort), lấy siêu dữ liệu chuẩn làm bảng gốc (left side)."""
 
 from pyspark.sql import DataFrame, Window, functions as F
 
@@ -22,6 +22,7 @@ def require_unique_ids(frame: DataFrame, label: str) -> None:
 
 
 def join_metadata(nodes: DataFrame, metrics: DataFrame, communities=None) -> DataFrame:
+    """Ghép left-join siêu dữ liệu nút chuẩn với bảng chỉ số đồ thị và cộng đồng (tùy chọn), kiểm chặt tính duy nhất và miền giá trị."""
     require_unique_ids(nodes, "nodes")
     require_unique_ids(metrics, "paper_metrics")
     if nodes.filter(F.col("metadata_quality_flags").isNull()).limit(1).count():

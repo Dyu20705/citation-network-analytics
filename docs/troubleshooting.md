@@ -1,12 +1,12 @@
-# Troubleshooting Guide
+# Hướng dẫn xử lý sự cố
 
-[← Documentation Hub](README.md) · [← Getting Started](getting-started.md)
+[← Trung tâm tài liệu](README.md) · [← Hướng dẫn bắt đầu](getting-started.md)
 
-This guide covers common local development, Python, Spark, Hadoop/HDFS, data-integrity and full-run failures. Diagnose the environment first; avoid changing versions, manifests, permissions or existing data as blind workarounds.
+Hướng dẫn này bao quát các sự cố thường gặp khi phát triển cục bộ, với Python, Spark, Hadoop/HDFS, toàn vẹn dữ liệu và lượt chạy toàn bộ dữ liệu. Hãy chẩn đoán môi trường trước; tránh thay đổi phiên bản, manifest, phân quyền hoặc dữ liệu sẵn có như những cách xử lý tình thế thiếu kiểm chứng.
 
-## 1. First Diagnostic Pass
+## 1. Bước chẩn đoán đầu tiên
 
-Capture the environment before modifying it:
+Ghi nhận trạng thái môi trường trước khi chỉnh sửa bất kỳ thành phần nào:
 
 ~~~bash
 git status --short
@@ -17,7 +17,7 @@ java -version
 python -c "import pyspark; print(pyspark.__version__)"
 ~~~
 
-For HDFS-backed execution, also capture:
+Với lượt chạy trên HDFS, thu thập thêm thông tin sau:
 
 ~~~bash
 which hdfs
@@ -29,55 +29,55 @@ hdfs getconf -confKey fs.defaultFS
 hdfs dfs -ls /
 ~~~
 
-Record the exact command, full traceback, operating system, runtime versions and graph run ID. Remove passwords, tokens, private keys and sensitive infrastructure details before sharing logs.
+Ghi lại chính xác câu lệnh, toàn bộ traceback, hệ điều hành, phiên bản runtime và graph run ID. Xóa mật khẩu, token, private key và thông tin hạ tầng nhạy cảm trước khi chia sẻ log.
 
-## 2. Python Version Is Too Old
+## 2. Phiên bản Python quá cũ
 
-**Symptoms**
+**Triệu chứng**
 
-- setup_env.py stops and reports that Python 3.11+ is required.
-- The virtual environment uses an older interpreter than expected.
-- A package installation succeeds but the project fails at runtime due to interpreter mismatch.
+- setup_env.py dừng lại và báo cần Python 3.11+.
+- Môi trường ảo sử dụng trình thông dịch cũ hơn dự kiến.
+- Cài đặt gói báo thành công nhưng dự án lỗi lúc chạy do lệch trình thông dịch.
 
-**Check**
+**Kiểm tra**
 
 ~~~bash
 python --version
 python3 --version
 ~~~
 
-On Windows:
+Trên Windows:
 
 ~~~powershell
 py -0p
 py -3.11 --version
 ~~~
 
-**Resolution**
+**Cách xử lý**
 
-Use Python 3.11 or later and create the virtual environment with that explicit interpreter:
+Sử dụng Python 3.11 trở lên và tạo môi trường ảo bằng đúng trình thông dịch đó một cách tường minh:
 
 ~~~bash
 python3.11 -m venv .venv
 ~~~
 
-On Windows:
+Trên Windows:
 
 ~~~powershell
 py -3.11 -m venv .venv
 ~~~
 
-Activate the environment and confirm python --version before installing requirements.
+Kích hoạt môi trường và xác nhận lại python --version trước khi cài đặt các tệp requirements.
 
-## 3. pip Installs into the Wrong Environment
+## 3. pip cài đặt vào nhầm môi trường
 
-**Symptoms**
+**Triệu chứng**
 
-- Installation reports success, but Python cannot import pytest, yaml or pyspark.
-- which python and pip --version point to different environments.
-- A globally installed package is visible outside .venv but not inside it.
+- Quá trình cài đặt báo thành công, nhưng Python không thể import pytest, yaml hoặc pyspark.
+- which python và pip --version trỏ về hai môi trường khác nhau.
+- Gói đã cài toàn cục hiển thị bên ngoài .venv nhưng không có bên trong .venv.
 
-**Check**
+**Kiểm tra**
 
 ~~~bash
 which python
@@ -85,59 +85,59 @@ python -m pip --version
 python -m pip show pytest PyYAML pyspark
 ~~~
 
-On Windows:
+Trên Windows:
 
 ~~~powershell
 Get-Command python
 python -m pip --version
 ~~~
 
-**Resolution**
+**Cách xử lý**
 
-Activate the intended .venv and invoke pip through the active interpreter:
+Kích hoạt đúng .venv mục tiêu và gọi pip thông qua trình thông dịch đang hoạt động:
 
 ~~~bash
 python -m pip install -r requirements-test.txt
 ~~~
 
-For Spark tests:
+Đối với kiểm thử Spark:
 
 ~~~bash
 python -m pip install -r requirements-spark.txt
 ~~~
 
-If the environment is inconsistent, remove and recreate only the local .venv directory. Do not remove project data or shared runtime files.
+Nếu môi trường bị sai lệch, chỉ xóa và tạo lại thư mục .venv cục bộ. Không xóa dữ liệu dự án hay các tệp runtime dùng chung.
 
-## 4. PowerShell Cannot Activate .venv
+## 4. PowerShell không thể kích hoạt .venv
 
-**Symptom**
+**Triệu chứng**
 
-PowerShell reports that script execution is disabled while running the activation script.
+PowerShell báo việc thực thi script đang bị vô hiệu hóa khi chạy script kích hoạt môi trường ảo.
 
-**Resolution**
+**Cách xử lý**
 
-Allow script execution for the current process only:
+Chỉ cho phép chạy script trong phạm vi tiến trình hiện tại:
 
 ~~~powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\.venv\Scripts\Activate.ps1
 ~~~
 
-Alternatively, avoid activation and call the virtual-environment interpreter directly:
+Hoặc bỏ qua bước kích hoạt và gọi trực tiếp trình thông dịch bên trong môi trường ảo:
 
 ~~~powershell
 .\.venv\Scripts\python.exe -m pytest -v
 ~~~
 
-## 5. Java Is Not Found
+## 5. Không tìm thấy Java
 
-**Symptoms**
+**Triệu chứng**
 
-- java is not recognized or command -v java returns nothing.
-- setup_env.py reports Java is unavailable.
-- PySpark fails while starting its Java gateway.
+- Thông báo java không được nhận diện hoặc command -v java không trả về kết quả.
+- setup_env.py báo Java không khả dụng.
+- PySpark lỗi khi khởi động Java gateway.
 
-**Check**
+**Kiểm tra**
 
 ~~~bash
 which java
@@ -145,7 +145,7 @@ echo "$JAVA_HOME"
 java -version
 ~~~
 
-On Windows:
+Trên Windows:
 
 ~~~powershell
 where.exe java
@@ -153,26 +153,26 @@ $env:JAVA_HOME
 java -version
 ~~~
 
-**Resolution**
+**Cách xử lý**
 
-1. Install a JDK compatible with the Spark runtime.
-2. Set JAVA_HOME to the JDK root directory, not its bin directory.
-3. Add the JDK bin directory to PATH.
-4. Open a new terminal and run java -version again.
-5. Re-run python scripts/setup_env.py --check.
+1. Cài đặt JDK tương thích với runtime Spark.
+2. Thiết lập JAVA_HOME trỏ tới thư mục gốc của JDK, không trỏ vào thư mục bin.
+3. Thêm thư mục bin của JDK vào PATH.
+4. Mở cửa sổ terminal mới và chạy lại java -version.
+5. Chạy lại python scripts/setup_env.py --check.
 
-The repository CI uses Java 17. The documented historical full graph run uses a different WSL Spark runtime; follow its runbook rather than assuming the local CI profile is identical.
+CI của repository sử dụng Java 17. Lượt chạy đồ thị đầy đủ lịch sử được ghi nhận trong tài liệu dùng một runtime Spark trên WSL khác; hãy bám theo runbook tương ứng thay vì giả định cấu hình CI cục bộ là giống hệt.
 
-## 6. PySpark Cannot Import or Start
+## 6. PySpark không thể import hoặc khởi chạy
 
-**Symptoms**
+**Triệu chứng**
 
 - ModuleNotFoundError: No module named pyspark.
-- SparkSession creation fails.
-- The Java gateway process exits before returning its port.
-- A Java / Spark compatibility exception appears during startup.
+- Khởi tạo SparkSession thất bại.
+- Tiến trình Java gateway thoát trước khi trả về cổng kết nối.
+- Xuất hiện ngoại lệ không tương thích giữa Java / Spark lúc khởi động.
 
-**Check**
+**Kiểm tra**
 
 ~~~bash
 python -c "import sys; print(sys.executable)"
@@ -181,29 +181,29 @@ java -version
 python scripts/setup_env.py --check
 ~~~
 
-**Resolution**
+**Cách xử lý**
 
-1. Confirm the active Python is the interpreter where requirements-spark.txt was installed.
-2. Install the repository dependency group rather than an arbitrary PySpark version.
-3. Confirm Java is available in the same shell.
-4. Check whether a separate Spark distribution or SPARK_HOME is overriding the expected local PySpark package.
-5. Run one focused graph test before attempting a full dataset.
+1. Xác nhận Python đang hoạt động chính là trình thông dịch đã cài requirements-spark.txt.
+2. Cài đặt nhóm dependency của repository thay vì một phiên bản PySpark tùy ý.
+3. Xác nhận Java khả dụng trong cùng shell đó.
+4. Kiểm tra xem có bản phân phối Spark riêng biệt hay biến SPARK_HOME nào đang ghi đè gói PySpark cục bộ kỳ vọng hay không.
+5. Chạy một bài kiểm thử đồ thị trọng tâm trước khi thử trên bộ dữ liệu đầy đủ.
 
-Do not independently upgrade Spark, PySpark and Java without verifying the compatibility matrix.
+Không tự ý nâng cấp riêng lẻ Spark, PySpark và Java mà chưa kiểm chứng ma trận tương thích.
 
-## 7. Hadoop Commands Are Not Found
+## 7. Không tìm thấy các lệnh Hadoop
 
-**Symptoms**
+**Triệu chứng**
 
 - hdfs: command not found.
-- start-dfs.sh is missing.
-- The graph pipeline cannot resolve an HDFS filesystem URI.
+- Thiếu start-dfs.sh.
+- Pipeline đồ thị không thể phân giải URI filesystem HDFS.
 
-**Cause**
+**Nguyên nhân**
 
-Hadoop binaries are not installed or Hadoop environment variables are not configured. Installing requirements-test.txt or requirements-spark.txt does not install Hadoop.
+Chưa cài đặt binary Hadoop hoặc chưa cấu hình biến môi trường Hadoop. Việc cài requirements-test.txt hoặc requirements-spark.txt không cài đặt Hadoop.
 
-**Check**
+**Kiểm tra**
 
 ~~~bash
 which hdfs
@@ -212,29 +212,29 @@ echo "$HADOOP_CONF_DIR"
 hdfs version
 ~~~
 
-**Resolution**
+**Cách xử lý**
 
-1. Install or locate the Hadoop distribution required by the target environment.
-2. Set HADOOP_HOME to the Hadoop installation root.
-3. Add the relevant Hadoop bin and sbin directories to PATH.
-4. Set HADOOP_CONF_DIR to the directory containing the effective Hadoop XML configuration.
-5. Confirm the active filesystem URI:
+1. Cài đặt hoặc xác định vị trí bản phân phối Hadoop theo yêu cầu của môi trường đích.
+2. Thiết lập HADOOP_HOME trỏ tới thư mục gốc cài đặt Hadoop.
+3. Thêm các thư mục bin và sbin tương ứng của Hadoop vào PATH.
+4. Thiết lập HADOOP_CONF_DIR trỏ tới thư mục chứa các tệp cấu hình XML Hadoop đang có hiệu lực.
+5. Xác nhận URI filesystem đang hoạt động:
 
 ~~~bash
 hdfs getconf -confKey fs.defaultFS
 ~~~
 
-Use the [Graph Construction Guide](graph/graph_construction_guide.md) for the documented WSL setup. Do not treat a local pseudo-distributed environment as proof that an AWS cluster is configured correctly.
+Tham khảo [Hướng dẫn dựng đồ thị](graph/graph_construction_guide.md) cho cấu hình WSL đã tài liệu hóa. Không xem môi trường pseudo-distributed cục bộ là bằng chứng cho thấy cụm AWS đã được cấu hình đúng.
 
-## 8. HDFS Is in Safe Mode or Output Is Not Writable
+## 8. HDFS đang ở Safe Mode hoặc không ghi được đầu ra
 
-**Symptoms**
+**Triệu chứng**
 
-- HDFS reports safe mode.
-- Writes fail with Permission denied.
-- The destination path does not exist or cannot be created.
+- HDFS báo đang ở trạng thái safe mode.
+- Thao tác ghi thất bại với lỗi Permission denied.
+- Đường dẫn đích không tồn tại hoặc không thể tạo mới.
 
-**Check**
+**Kiểm tra**
 
 ~~~bash
 hdfs dfsadmin -safemode get
@@ -243,200 +243,200 @@ hdfs dfs -ls <parent-output-directory>
 hdfs dfs -test -w <parent-output-directory>
 ~~~
 
-**Resolution**
+**Cách xử lý**
 
-- Confirm NameNode and DataNode services are healthy.
-- Confirm the filesystem has left safe mode before attempting writes.
-- Confirm the effective user has the required permissions on the destination and parent directories.
-- Check HDFS capacity and NameNode/DataNode logs.
-- Ask the cluster administrator to resolve cluster-level permission or storage issues.
+- Xác nhận các dịch vụ NameNode và DataNode đang hoạt động ổn định.
+- Xác nhận filesystem đã thoát khỏi safe mode trước khi thực hiện ghi.
+- Xác nhận người dùng thực thi có đủ quyền trên thư mục đích và các thư mục cha.
+- Kiểm tra dung lượng HDFS và log của NameNode/DataNode.
+- Liên hệ quản trị viên cụm để xử lý các vấn đề phân quyền hoặc lưu trữ cấp cụm.
 
-Do not disable safe mode or recursively change HDFS permissions as a blind workaround. Do not delete an existing graph output directory to force a retry.
+Không tắt safe mode hay thay đổi quyền HDFS đệ quy như một cách xử lý mù quáng. Không xóa thư mục đầu ra đồ thị sẵn có để ép chạy lại.
 
-## 9. Source Manifest or Checksum Validation Fails
+## 9. Kiểm định Source Manifest hoặc Checksum thất bại
 
-**Symptoms**
+**Triệu chứng**
 
-Graph preflight reports one or more of:
+Bước preflight đồ thị báo một hoặc nhiều lỗi sau:
 
-- Missing manifest or declared input file.
-- Byte-size mismatch.
-- SHA-256 mismatch.
-- Record-count mismatch.
-- Unsupported contract version or processing status.
+- Thiếu manifest hoặc tệp đầu vào được khai báo.
+- Sai lệch kích thước byte.
+- Sai lệch SHA-256.
+- Sai lệch số lượng bản ghi.
+- Phiên bản contract hoặc trạng thái xử lý không được hỗ trợ.
 
-**Check**
+**Kiểm tra**
 
-1. Confirm --source-manifest points to the intended manifest.
-2. Inspect the manifest's output_files entries.
-3. Check that every declared file exists at the resolved path.
-4. Recompute SHA-256 for the actual files and compare them with the manifest.
-5. Confirm data_contract_version is 1.0.0.
-6. Confirm processing_status is SUCCESS and reference_direction_status is RESOLVED.
+1. Xác nhận --source-manifest trỏ đúng tệp manifest mong muốn.
+2. Kiểm tra các mục output_files trong manifest.
+3. Kiểm tra mọi tệp được khai báo đều tồn tại tại đường dẫn đã phân giải.
+4. Tính lại SHA-256 cho các tệp thực tế và đối chiếu với manifest.
+5. Xác nhận data_contract_version là 1.0.0.
+6. Xác nhận processing_status là SUCCESS và reference_direction_status là RESOLVED.
 
-**Resolution**
+**Cách xử lý**
 
-Restore or transfer the exact canonical handoff, preserving file bytes, then verify it again. If a file changes during transfer, transfer it again from the source of truth.
+Khôi phục hoặc truyền lại chính xác gói bàn giao chuẩn, bảo toàn nguyên vẹn từng byte tệp, sau đó xác minh lại. Nếu tệp bị thay đổi trong quá trình truyền tải, hãy truyền lại từ nguồn chân lý.
 
-Do not edit a manifest to hide a mismatch, rename files to bypass preflight, or use an exploratory output as canonical without approval. See [Data Contract](data/data-contract-v1.md) and [Graph Construction Guide](graph/graph_construction_guide.md).
+Không chỉnh sửa manifest để che giấu sai lệch, không đổi tên tệp để vượt qua preflight, và không dùng đầu ra thử nghiệm làm dữ liệu chuẩn khi chưa được phê duyệt. Xem [Data Contract](data/data-contract-v1.md) và [Hướng dẫn dựng đồ thị](graph/graph_construction_guide.md).
 
-## 10. Citation Direction Is UNRESOLVED
+## 10. Chiều trích dẫn ở trạng thái UNRESOLVED
 
-**Symptoms**
+**Triệu chứng**
 
-- The processing manifest reports reference_direction_status as UNRESOLVED.
-- The output contains unoriented reference pairs instead of citation_edges_internal.jsonl.
-- Graph preflight blocks the run due to unresolved citation semantics.
+- Manifest xử lý báo reference_direction_status là UNRESOLVED.
+- Đầu ra chứa các cặp tham chiếu chưa định hướng thay vì citation_edges_internal.jsonl.
+- Preflight đồ thị chặn lượt chạy do ngữ nghĩa trích dẫn chưa được giải quyết.
 
-**Cause**
+**Nguyên nhân**
 
-The processor was run without the approved direction option, or without the approved contract version.
+Bộ xử lý đã được chạy mà không có tùy chọn chiều trích dẫn đã phê duyệt, hoặc thiếu phiên bản contract đã phê duyệt.
 
-**Resolution**
+**Cách xử lý**
 
-After verifying the approved contract, run data processing into a new output directory with:
+Sau khi xác minh contract đã phê duyệt, chạy lại bước xử lý dữ liệu vào một thư mục đầu ra mới với:
 
 ~~~bash
 --contract-direction paper_to_ref --data-contract-version 1.0.0
 ~~~
 
-The approved convention is:
+Quy ước đã được phê duyệt là:
 
 ~~~text
 citing_paper_id -> cited_paper_id
 ~~~
 
-Do not rename unoriented pairs into directed edges or guess the direction from field names.
+Không đổi tên các cặp chưa định hướng thành cạnh có hướng hoặc đoán chiều trích dẫn từ tên trường.
 
-## 11. Graph Run Is BLOCKED or FAILED
+## 11. Lượt chạy đồ thị ở trạng thái BLOCKED hoặc FAILED
 
-**Symptoms**
+**Triệu chứng**
 
-- The graph pipeline exits non-zero.
-- The run is placed under failed/ rather than runs/.
-- A failure.json or validation report records a blocking condition.
+- Pipeline đồ thị thoát với mã lỗi khác 0.
+- Lượt chạy được đặt vào failed/ thay vì runs/.
+- Tệp failure.json hoặc báo cáo kiểm định ghi nhận một điều kiện chặn (blocking).
 
-**Resolution workflow**
+**Quy trình xử lý**
 
-1. Record the exact command, run ID and exit code.
-2. Inspect failure.json and the input_validation / graph_validation reports available for that run.
-3. Classify the failure as source-manifest blocker, input/schema error, graph invariant violation, filesystem failure or Spark execution error.
-4. Identify the responsible layer: data producer, graph code, configuration or infrastructure.
-5. Fix the root cause.
-6. Generate a new run ID and retry.
+1. Ghi lại chính xác câu lệnh, run ID và mã thoát (exit code).
+2. Kiểm tra failure.json cùng các báo cáo input_validation / graph_validation hiện có của lượt chạy đó.
+3. Phân loại nguyên nhân lỗi: chặn do source-manifest, lỗi đầu vào/schema, vi phạm bất biến đồ thị, lỗi filesystem hoặc lỗi thực thi Spark.
+4. Xác định tầng chịu trách nhiệm: bộ tạo dữ liệu, mã nguồn đồ thị, cấu hình hoặc hạ tầng.
+5. Khắc phục nguyên nhân gốc rễ.
+6. Tạo một run ID mới và chạy lại.
 
-The graph CLI reports these exit-code meanings:
+CLI đồ thị báo các ý nghĩa mã thoát sau:
 
-| Exit code | Meaning |
+| Mã thoát | Ý nghĩa |
 |---:|---|
-| 0 | Successful publish |
-| 1 | Execution error |
-| 2 | Structural validation failure |
-| 3 | Blocked run or run-ID conflict |
+| 0 | Công bố thành công |
+| 1 | Lỗi thực thi |
+| 2 | Lỗi kiểm định cấu trúc |
+| 3 | Lượt chạy bị chặn (blocked) hoặc trùng lặp run-ID |
 
-A diagnostic manifest under failed does not mean a valid graph was published. Preserve failed-run diagnostics for investigation. See [Graph Storage Layout](graph/graph_storage_layout.md).
+Một manifest chẩn đoán nằm trong failed không có nghĩa là đồ thị hợp lệ đã được công bố. Hãy giữ lại các tệp chẩn đoán của lượt chạy thất bại để điều tra. Xem [Graph Storage Layout](graph/graph_storage_layout.md).
 
-## 12. Output Directory or Run ID Already Exists
+## 12. Thư mục đầu ra hoặc Run ID đã tồn tại
 
-**Symptoms**
+**Triệu chứng**
 
-- Data processing refuses to write to a non-empty output directory.
-- Graph run creation reports a run-ID collision or destination already exists.
+- Pipeline xử lý dữ liệu từ chối ghi vào thư mục đầu ra không rỗng.
+- Bước khởi tạo lượt chạy đồ thị báo xung đột run-ID hoặc đường dẫn đích đã tồn tại.
 
-**Resolution**
+**Cách xử lý**
 
-- Use a new versioned output path for another data-processing run.
-- Generate a new graph run ID for every graph execution or retry.
-- Preserve previous successful and failed runs for traceability.
+- Dùng một đường dẫn đầu ra mới có đánh phiên bản cho lượt chạy xử lý dữ liệu tiếp theo.
+- Tạo một graph run ID mới cho mỗi lượt thực thi hoặc chạy lại đồ thị.
+- Bảo toàn các lượt chạy thành công và thất bại trước đó để truy vết nguồn gốc.
 
-Do not use --overwrite on canonical data as a routine retry mechanism. Do not reuse or replace a published graph run ID.
+Không dùng --overwrite trên dữ liệu chuẩn như một cơ chế chạy lại thường xuyên. Không dùng lại hoặc ghi đè một graph run ID đã được công bố.
 
-## 13. Full-Data Run Is Slow or Runs Out of Memory
+## 13. Lượt chạy toàn bộ dữ liệu bị chậm hoặc tràn bộ nhớ
 
-**Symptoms**
+**Triệu chứng**
 
-- The operating system terminates the process.
-- Python or Spark reports memory errors.
-- SQLite temporary files or graph output fill the disk.
-- A full run is much slower than fixture tests.
+- Hệ điều hành kết thúc tiến trình.
+- Python hoặc Spark báo lỗi hết bộ nhớ.
+- Các tệp tạm SQLite hoặc đầu ra đồ thị làm đầy ổ đĩa.
+- Lượt chạy đầy đủ chậm hơn rất nhiều so với kiểm thử trên fixture.
 
-**Check**
+**Kiểm tra**
 
-- Available RAM and free disk space.
-- The location and size of the SQLite temporary database.
-- Input/output filesystem throughput.
-- Spark driver and executor logs.
-- Spark partition and memory configuration.
-- Whether code collects large distributed datasets to the driver.
+- RAM khả dụng và dung lượng đĩa trống.
+- Vị trí và kích thước cơ sở dữ liệu SQLite tạm thời.
+- Thông lượng đọc/ghi của filesystem đầu vào/đầu ra.
+- Log của Spark driver và executor.
+- Cấu hình phân vùng (partition) và bộ nhớ của Spark.
+- Kiểm tra xem mã nguồn có gom (collect) tập dữ liệu phân tán lớn về driver hay không.
 
-**Resolution**
+**Cách xử lý**
 
-- Keep the data-processing stage streaming; do not load the complete raw dataset into a Python list or an in-memory index.
-- Keep Spark operations distributed; avoid collect() on full node or edge datasets.
-- Ensure local disk has room for SQLite indexes, staging outputs and temporary files.
-- Measure input and output throughput before changing partition counts.
-- Adjust Spark parallelism and memory according to the actual machine/cluster capacity.
-- Start with synthetic fixtures or a controlled sample before rerunning a full dataset.
+- Giữ giai đoạn xử lý dữ liệu chạy theo luồng (streaming); không nạp toàn bộ dữ liệu thô vào list Python hay chỉ mục trong bộ nhớ.
+- Giữ các thao tác Spark chạy phân tán; tránh gọi collect() trên toàn bộ tập nút hoặc tập cạnh.
+- Đảm bảo đĩa cục bộ đủ chỗ cho chỉ mục SQLite, đầu ra staging và các tệp tạm.
+- Đo thông lượng đầu vào và đầu ra trước khi điều chỉnh số lượng partition.
+- Điều chỉnh mức độ song song (parallelism) và bộ nhớ Spark phù hợp với năng lực thực tế của máy/cụm.
+- Chạy thử trên fixture tổng hợp hoặc mẫu kiểm soát trước khi chạy lại trên toàn bộ bộ dữ liệu.
 
-A successful fixture run does not predict full-dataset resource requirements. Record the runtime configuration and measured resource usage for full runs.
+Một lượt chạy fixture thành công không dự báo được yêu cầu tài nguyên cho toàn bộ bộ dữ liệu. Hãy ghi nhận cấu hình runtime và mức tiêu thụ tài nguyên đo được cho các lượt chạy đầy đủ.
 
-## 14. Tests Pass Locally but Fail in GitHub Actions
+## 14. Kiểm thử đạt ở máy cục bộ nhưng thất bại trên GitHub Actions
 
-**Symptoms**
+**Triệu chứng**
 
-Local pytest passes, but a GitHub Actions job fails or reports different results.
+Chạy pytest cục bộ đạt, nhưng một job trên GitHub Actions thất bại hoặc trả về kết quả khác.
 
-**Check**
+**Kiểm tra**
 
-- Open the failing job in the repository Actions tab.
-- Compare the Python and Java versions.
-- Compare the installed dependency group and PySpark version.
-- Inspect the exact command, traceback and uploaded JUnit report.
-- Confirm the failing module is not relying on untracked local data or environment variables.
+- Mở job thất bại trong tab Actions của repository.
+- So sánh phiên bản Python và Java.
+- So sánh nhóm dependency đã cài và phiên bản PySpark.
+- Kiểm tra chính xác câu lệnh, traceback và báo cáo JUnit đã tải lên.
+- Xác nhận module lỗi không phụ thuộc vào dữ liệu cục bộ chưa theo dõi hoặc biến môi trường cục bộ.
 
-**Resolution**
+**Cách xử lý**
 
-Reproduce the corresponding CI dependency group locally, then run the failing test module. Fix the reproducibility gap rather than weakening the test or adding environment-specific skips without a reason.
+Tái lập đúng nhóm dependency của CI tại máy cục bộ, sau đó chạy lại module kiểm thử bị lỗi. Khắc phục khoảng cách tái lập thay vì nới lỏng kiểm thử hoặc thêm skip theo môi trường mà không có lý do chính đáng.
 
-CI uses synthetic fixtures and managed runners. It does not mirror the AWS cluster or certify full-data processing.
+CI sử dụng fixture tổng hợp và runner được quản lý. CI không phản ánh cụm AWS và không chứng nhận xử lý toàn bộ bộ dữ liệu.
 
-## 15. Windows / WSL Path Problems
+## 15. Sự cố đường dẫn Windows / WSL
 
-**Symptoms**
+**Triệu chứng**
 
-- A file exists in Windows but cannot be found by a process running inside WSL.
-- Hadoop or Spark receives a Windows drive path where a Linux path is expected.
-- A local path is accidentally treated as an HDFS URI.
+- Tệp tồn tại trên Windows nhưng tiến trình chạy bên trong WSL không tìm thấy.
+- Hadoop hoặc Spark nhận đường dẫn ổ đĩa Windows ở nơi yêu cầu đường dẫn Linux.
+- Một đường dẫn cục bộ vô tình bị hiểu nhầm là URI HDFS.
 
-**Resolution**
+**Cách xử lý**
 
-- Run commands in the environment where the target process executes.
-- In WSL, use Linux paths such as /home/... or /mnt/c/... .
-- Do not pass C:\... paths directly to Linux processes.
-- Distinguish local file paths / file:// URIs from HDFS URIs.
-- Confirm the effective filesystem URI using hdfs getconf -confKey fs.defaultFS.
-- Verify the path from the same shell and user that runs Spark.
+- Chạy câu lệnh trong đúng môi trường nơi tiến trình mục tiêu thực thi.
+- Trong WSL, dùng đường dẫn kiểu Linux như /home/... hoặc /mnt/c/... .
+- Không truyền trực tiếp đường dẫn C:\... vào các tiến trình Linux.
+- Phân biệt rõ đường dẫn tệp cục bộ / URI file:// với URI HDFS.
+- Xác nhận URI filesystem đang có hiệu lực bằng hdfs getconf -confKey fs.defaultFS.
+- Kiểm tra đường dẫn từ đúng shell và người dùng thực thi Spark.
 
-## 16. What to Include in a Bug Report
+## 16. Thông tin cần đính kèm khi báo lỗi
 
-When opening a GitHub Issue, include:
+Khi mở một GitHub Issue, hãy cung cấp:
 
-- Operating system and whether execution is native Linux, WSL or Windows.
-- Python, Java, PySpark, Spark and Hadoop versions as applicable.
-- Exact command and working directory.
-- Complete error message / relevant traceback.
-- Run ID and source manifest identity for graph failures.
-- Relevant validation report, failure.json or CI job link.
-- Whether the error is reproducible and the smallest steps that reproduce it.
+- Hệ điều hành và môi trường chạy thực tế là Linux gốc, WSL hay Windows.
+- Các phiên bản Python, Java, PySpark, Spark và Hadoop có liên quan.
+- Câu lệnh chính xác và thư mục làm việc hiện tại.
+- Thông báo lỗi đầy đủ / traceback liên quan.
+- Run ID và định danh source manifest đối với lỗi đồ thị.
+- Báo cáo kiểm định liên quan, tệp failure.json hoặc liên kết tới CI job.
+- Lỗi có tái lập được không và các bước tối thiểu để tái lập.
 
-Remove credentials, access tokens, private keys, personal data and sensitive infrastructure addresses before sharing logs.
+Xóa thông tin xác thực, access token, private key, dữ liệu cá nhân và địa chỉ hạ tầng nhạy cảm trước khi chia sẻ log.
 
-## 17. Related Documents
+## 17. Tài liệu liên quan
 
-- [Getting Started](getting-started.md): installation and execution walkthrough.
-- [Data Contract v1.0.0](data/data-contract-v1.md): canonical data semantics.
-- [Processing Usage](data/processing_usage.md): data processor CLI and artifacts.
-- [Graph Data Contract](graph/graph_data_contract.md): graph schema and invariants.
-- [Graph Storage Layout](graph/graph_storage_layout.md): staging, published and failed runs.
-- [Graph Pipeline Runbook](graph/graph_pipeline_runbook.md): graph execution and recovery.
-- [Spark Execution Report](../reports/graph/spark_execution_report.md): recorded test and full-run evidence.
+- [Hướng dẫn bắt đầu](getting-started.md): cài đặt và hướng dẫn thực thi từng bước.
+- [Data Contract v1.0.0](data/data-contract-v1.md): ngữ nghĩa dữ liệu chuẩn.
+- [Hướng dẫn xử lý dữ liệu](data/processing_usage.md): CLI bộ xử lý dữ liệu và các artifact.
+- [Graph Data Contract](graph/graph_data_contract.md): schema đồ thị và các bất biến.
+- [Graph Storage Layout](graph/graph_storage_layout.md): staging, lượt chạy đã công bố và lượt chạy thất bại.
+- [Graph Pipeline Runbook](graph/graph_pipeline_runbook.md): thực thi và khôi phục đồ thị.
+- [Báo cáo thực thi Spark](../reports/graph/spark_execution_report.md): bằng chứng kiểm thử và lượt chạy đầy đủ đã ghi nhận.

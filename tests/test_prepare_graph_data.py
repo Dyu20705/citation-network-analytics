@@ -1,4 +1,4 @@
-"""Unit tests with synthetic fixtures for AMiner DBLP V10 processing pipeline."""
+"""Kiểm thử đơn vị với bộ dữ liệu tổng hợp (synthetic fixtures) cho pipeline xử lý AMiner DBLP V10."""
 
 from __future__ import annotations
 
@@ -31,11 +31,11 @@ def _read_jsonl(path: Path) -> list[dict]:
 
 
 def _create_synthetic_dataset(raw_dir: Path) -> None:
-    """Create a multi-file synthetic dataset covering all required edge cases."""
+    """Tạo bộ dữ liệu tổng hợp đa tệp bao phủ các trường hợp biên bắt buộc của Data Contract v1.0.0."""
     raw_dir.mkdir(parents=True, exist_ok=True)
 
     file0 = [
-        # 1. Valid paper with numeric zero n_citation and references
+        # Bài báo hợp lệ có n_citation = 0 (không được nhầm với null) và đủ loại tham chiếu biên (trùng, tự tham chiếu, ngoài tập, sai kiểu).
         {
             "id": "p1",
             "title": "Valid Paper One",
@@ -46,7 +46,7 @@ def _create_synthetic_dataset(raw_dir: Path) -> None:
             "references": ["p2", "p2", "p1", "ext-1", 123, ""],
             "abstract": "Abstract one.",
         },
-        # 2. Missing optional fields, missing year, abtract typo only, unexpected extra field
+        # Thiếu trường tùy chọn, lỗi chính tả `abtract` duy nhất và chứa trường lạ cần đưa vào extra_fields_json.
         {
             "id": "p2",
             "title": "Paper Two",
@@ -57,7 +57,7 @@ def _create_synthetic_dataset(raw_dir: Path) -> None:
             "references": [],
             "custom_tag": "extra_val",
         },
-        # 3. JSON null fields, both abstract and abtract (conflicting values)
+        # Giá trị null tường minh và xung đột giữa hai trường `abstract` với `abtract`.
         {
             "id": "p3",
             "title": None,
@@ -69,18 +69,14 @@ def _create_synthetic_dataset(raw_dir: Path) -> None:
             "abstract": "Official abstract",
             "abtract": "Different abtract",
         },
-        # 4. Blank line
         "",
-        # 5. Malformed JSON
         '{"id": "bad-json", "title": "unterminated',
-        # 6. Invalid JSON root type
         "[1, 2, 3]",
-        # 7. Invalid IDs: missing, null, wrong type, empty
         {"title": "No ID"},
         {"id": None, "title": "Null ID"},
         {"id": 999, "title": "Int ID"},
         {"id": "   ", "title": "Blank ID"},
-        # 8. Conflicting duplicate first occurrence
+        # Bản ghi đầu tiên của ID trùng lặp nhưng khác nội dung (sẽ bị cách ly cả hai bản ghi).
         {
             "id": "conflict-1",
             "title": "Version A",
@@ -92,7 +88,7 @@ def _create_synthetic_dataset(raw_dir: Path) -> None:
     ]
 
     file1 = [
-        # 9. Exact duplicate of p1 across files (different key order, identical JSON content)
+        # Bản sao y hệt p1 ở tệp khác (chỉ đổi thứ tự khóa JSON) phải được gộp thành exact duplicate.
         {
             "abstract": "Abstract one.",
             "references": ["p2", "p2", "p1", "ext-1", 123, ""],
@@ -103,7 +99,7 @@ def _create_synthetic_dataset(raw_dir: Path) -> None:
             "title": "Valid Paper One",
             "id": "p1",
         },
-        # 10. Conflicting duplicate second occurrence across files
+        # Bản ghi thứ hai gây xung đột nội dung cho conflict-1.
         {
             "id": "conflict-1",
             "title": "Version B",
@@ -112,7 +108,7 @@ def _create_synthetic_dataset(raw_dir: Path) -> None:
             "year": 2019,
             "n_citation": 1,
         },
-        # 11. Invalid types for year, n_citation, authors, references, plus reference to conflict-1
+        # Sai kiểu dữ liệu cho year/n_citation/authors/references: không ép kiểu ngầm, lưu thô vào extra_fields_json.
         {
             "id": "p4",
             "title": "Bad Field Types",
@@ -122,7 +118,7 @@ def _create_synthetic_dataset(raw_dir: Path) -> None:
             "n_citation": -3,
             "references": "not-a-list",
         },
-        # 12. Paper referencing p1 (newer -> older) and conflict-1 (quarantined target -> external)
+        # Tham chiếu tới p1 (mới -> cũ) và tới conflict-1 (đích bị cách ly nên phải xếp vào unresolved).
         {
             "id": "p5",
             "title": "Referencing Paper",
@@ -155,19 +151,16 @@ def test_full_pipeline_synthetic_unoriented(tmp_path: Path) -> None:
     )
     assert rc == 0
 
-    # 1. Check canonical papers_clean.jsonl
     papers = {p["paper_id"]: p for p in _read_jsonl(out_dir / "papers_clean.jsonl")}
     assert set(papers.keys()) == {"p1", "p2", "p3", "p4", "p5"}
     assert "conflict-1" not in papers
 
-    # p1: numeric zero preserved, extra_fields_json present and null
     assert papers["p1"]["n_citation_source"] == 0
     assert papers["p1"]["year"] == 2020
     assert papers["p1"]["abstract"] == "Abstract one."
     assert "extra_fields_json" in papers["p1"]
     assert papers["p1"]["extra_fields_json"] is None
 
-    # p2: empty array, empty string, missing year, abtract typo, extra_fields_json
     assert papers["p2"]["authors"] == []
     assert "EMPTY_AUTHORS" in papers["p2"]["metadata_quality_flags"]
     assert papers["p2"]["venue"] == ""
@@ -179,7 +172,6 @@ def test_full_pipeline_synthetic_unoriented(tmp_path: Path) -> None:
     assert json.loads(papers["p2"]["extra_fields_json"]) == {"custom_tag": "extra_val"}
     assert "HAS_EXTRA_FIELDS" in papers["p2"]["metadata_quality_flags"]
 
-    # p3: null vs missing, both abstract & abtract preserved in extra_fields_json
     assert papers["p3"]["title"] is None
     assert "NULL_TITLE" in papers["p3"]["metadata_quality_flags"]
     assert papers["p3"]["authors"] is None
@@ -189,7 +181,6 @@ def test_full_pipeline_synthetic_unoriented(tmp_path: Path) -> None:
     assert "ABSTRACT_ABTRACT_CONFLICT" in papers["p3"]["metadata_quality_flags"]
     assert json.loads(papers["p3"]["extra_fields_json"]) == {"abtract": "Different abtract"}
 
-    # p4: invalid types not coerced, raw values preserved in extra_fields_json
     assert papers["p4"]["authors"] is None
     assert "INVALID_AUTHORS_TYPE" in papers["p4"]["metadata_quality_flags"]
     assert papers["p4"]["year"] is None
@@ -204,7 +195,6 @@ def test_full_pipeline_synthetic_unoriented(tmp_path: Path) -> None:
         "_raw_year": "2021",
     }
 
-    # 2. Check reference pairs (unoriented, canonical unresolved filename)
     internal_pairs = _read_jsonl(out_dir / "reference_pairs_internal_unoriented.jsonl")
     unresolved_pairs = _read_jsonl(out_dir / "reference_targets_unresolved.jsonl")
     assert internal_pairs == [
@@ -219,7 +209,6 @@ def test_full_pipeline_synthetic_unoriented(tmp_path: Path) -> None:
     assert not (out_dir / "citation_edges_external.jsonl").exists()
     assert not (out_dir / "reference_pairs_external_unresolved.jsonl").exists()
 
-    # 3. Check quarantine
     q_records = _read_jsonl(out_dir / "quarantine" / "records.jsonl")
     reasons = [r["reason"] for r in q_records]
     assert "MALFORMED_JSON" in reasons
@@ -237,7 +226,6 @@ def test_full_pipeline_synthetic_unoriented(tmp_path: Path) -> None:
     assert ref_reasons.count("INVALID_REFERENCE_ID") == 2
     assert "INVALID_REFERENCES_TYPE" in ref_reasons
 
-    # 4. Check quality_summary.json & invariants
     qs = json.loads((out_dir / "reports" / "data_quality" / "quality_summary.json").read_text("utf-8"))
     assert qs["invariants_check"]["all_passed"] is True
     assert qs["accepted_unique_papers"] == 5
@@ -253,7 +241,6 @@ def test_full_pipeline_synthetic_unoriented(tmp_path: Path) -> None:
     assert qs["n_citation_stats"] == {"min": 0, "max": 5, "zero_count": 1}
     assert (out_dir / "logs" / "processing.log").is_file()
 
-    # 5. Check reference_direction_evidence.json & manifest.json
     ev = json.loads((out_dir / "reports" / "reference_direction_evidence.json").read_text("utf-8"))
     assert ev["reference_direction_status"] == "UNRESOLVED"
     assert ev["n_citation_vs_len_references"]["n_citation_zero_with_nonempty_references_count"] == 1
@@ -303,7 +290,7 @@ def test_approved_contract_direction_locked_paper_to_ref(tmp_path: Path) -> None
     assert mf["reference_direction_convention"] == "citing_paper_id -> cited_paper_id"
     assert mf["data_contract_version"] == "1.0.0"
 
-    # ref_to_paper must be rejected by CLI parser
+    # Chiều đảo `ref_to_paper` trái với Data Contract v1.0.0 phải bị CLI từ chối ngay.
     with pytest.raises(SystemExit) as exc_info:
         cli_main(
             [
@@ -325,7 +312,7 @@ def test_deterministic_output_and_overwrite_protection(tmp_path: Path) -> None:
     out2 = tmp_path / "out2"
 
     assert cli_main(["--input-dir", str(raw_dir), "--output-dir", str(out1)]) == 0
-    # Without --overwrite, running again on out1 must fail cleanly (exit code 1)
+    # Không có cờ --overwrite thì ghi đè lên thư mục đích đã tồn tại phải thất bại an toàn (mã thoát 1).
     assert cli_main(["--input-dir", str(raw_dir), "--output-dir", str(out1)]) == 1
     assert cli_main(["--input-dir", str(raw_dir), "--output-dir", str(out2)]) == 0
 

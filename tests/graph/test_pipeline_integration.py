@@ -1,4 +1,4 @@
-"""Local Spark integration tests for graph run orchestration."""
+"""Kiểm thử tích hợp Spark cục bộ cho quy trình điều phối lượt chạy dựng đồ thị."""
 
 import hashlib
 import json
@@ -137,7 +137,7 @@ class GraphPipelineIntegrationTest(unittest.TestCase):
             filesystem.rename(source, destination)
         self.assertTrue(filesystem.exists(source))
 
-        # Pointer updates must overwrite the old file atomically without a delete window.
+        # Cập nhật con trỏ phải thay thế nguyên tử tệp cũ, không tạo khoảng trống bị mất tệp ở giữa.
         pointer = self._local_uri(self.input_dir / "latest.json")
         staged_pointer = self._local_uri(self.input_dir / "latest.next.json")
         filesystem.write_bytes_exclusive(pointer, b'{"run_id":"old"}')

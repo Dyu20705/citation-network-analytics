@@ -1,4 +1,4 @@
-"""Run lifecycle, source-manifest preflight, and graph manifest helpers."""
+"""Quản lý vòng đời lượt chạy, kiểm tra tiền điều kiện source manifest và tạo graph manifest."""
 
 from __future__ import annotations
 
@@ -45,15 +45,15 @@ LOGGER = logging.getLogger(__name__)
 
 
 class RunManagerError(RuntimeError):
-    """Raised when a run cannot safely transition between lifecycle states."""
+    """Ném ra khi một lượt chạy không thể chuyển trạng thái vòng đời một cách an toàn."""
 
 
 class RunConflictError(RunManagerError):
-    """Raised when a run path already exists and must not be overwritten."""
+    """Ném ra khi đường dẫn lượt chạy đã tồn tại và không được phép ghi đè."""
 
 
 class ManifestBlockedError(ValueError):
-    """Raised when required graph manifest data is missing or unverified."""
+    """Ném ra khi dữ liệu bắt buộc của graph manifest bị thiếu hoặc chưa được xác minh."""
 
     def __init__(self, reasons: list[str]):
         self.reasons = reasons
@@ -61,12 +61,12 @@ class ManifestBlockedError(ValueError):
 
 
 def utc_timestamp() -> str:
-    """Return a timezone-aware UTC timestamp."""
+    """Trả về dấu thời gian ISO-8601 có múi giờ UTC."""
     return datetime.now(timezone.utc).isoformat()
 
 
 def validate_run_id(run_id: str, code_revision: str) -> None:
-    """Require the UTC timestamp, repository revision, and UUID4 identity."""
+    """Yêu cầu `run_id` mang đủ dấu thời gian UTC, mã commit Git của repo và định danh UUID4."""
     match = RUN_ID_PATTERN.fullmatch(run_id) if isinstance(run_id, str) else None
     if match is None:
         raise RunManagerError(
@@ -90,7 +90,7 @@ def validate_run_id(run_id: str, code_revision: str) -> None:
 
 
 def new_run_id(code_revision: str | None = None) -> str:
-    """Generate a timestamped run ID bound to the current Git revision."""
+    """Sinh `run_id` gắn dấu thời gian UTC và mã commit Git hiện tại."""
     revision = (
         get_git_revision()
         if code_revision is None
@@ -112,7 +112,7 @@ def new_run_id(code_revision: str | None = None) -> str:
 
 
 def get_git_revision(repository_root: str | None = None) -> str | None:
-    """Return the current commit SHA, or None when it cannot be verified."""
+    """Trả về mã commit SHA hiện tại của repo, hoặc `None` nếu không thể xác minh."""
     root = repository_root or str(Path(__file__).resolve().parents[2])
     try:
         result = subprocess.run(
@@ -129,7 +129,7 @@ def get_git_revision(repository_root: str | None = None) -> str | None:
 
 
 def graph_code_sha256() -> str:
-    """Identify the actual Python graph sources, including local changes."""
+    """Tính dấu vân tay SHA-256 của mã nguồn Python trong `scripts/graph/`, bao gồm cả chỉnh sửa cục bộ."""
     digest = hashlib.sha256()
     for source in sorted(Path(__file__).parent.glob("*.py")):
         digest.update(source.name.encode("utf-8") + b"\0")
@@ -175,7 +175,7 @@ def paths_overlap(
     first_filesystem: Any,
     second_filesystem: Any | None = None,
 ) -> bool:
-    """Return whether either normalized path contains the other."""
+    """Kiểm tra xem một trong hai đường dẫn sau chuẩn hóa có bao hàm đường dẫn còn lại hay không."""
     second_filesystem = second_filesystem or first_filesystem
     first = _normalized_path_identity(first_path, first_filesystem)
     second = _normalized_path_identity(second_path, second_filesystem)
@@ -188,7 +188,7 @@ def paths_overlap(
 
 
 class LocalFileSystem:
-    """Small local-filesystem adapter used by unit tests and local runs."""
+    """Bộ thích ứng hệ thống tệp cục bộ gọn nhẹ dùng cho unit test và lượt chạy local."""
 
     @staticmethod
     def _local_path(path: str | os.PathLike[str]) -> Path:
@@ -217,12 +217,12 @@ class LocalFileSystem:
         return os.path.normcase(str(self._local_path(path).resolve()))
 
     def to_uri(self, path: str) -> str:
-        """Return a file URI suitable for Spark regardless of its default FS."""
+        """Chuyển đường dẫn cục bộ sang URI `file://` để Spark đọc đúng bất kể cấu hình defaultFS."""
         return self._file_uri(self._local_path(path))
 
     @staticmethod
     def _file_uri(path: Path) -> str:
-        # '=' is legal in a URI path; keep run_id=... literal for Hadoop Path.
+        # Ký tự '=' hợp lệ trong URI path; giữ nguyên `run_id=...` thay vì %3D để Hadoop Path đọc đúng thư mục.
         return path.resolve().as_uri().replace("%3D", "=")
 
     def diagnostics(self, path: str) -> dict[str, Any]:
@@ -292,13 +292,13 @@ class LocalFileSystem:
         return True
 
     def replace_atomic(self, source: str, destination: str) -> bool:
-        """Atomically replace a local file on the same filesystem."""
+        """Thay thế nguyên tử tệp đích trên cùng hệ thống tệp cục bộ."""
         os.replace(self._local_path(source), self._local_path(destination))
         return True
 
 
 class HadoopFileSystem:
-    """Hadoop FileSystem adapter backed by the active Spark JVM."""
+    """Bộ thích ứng Hadoop FileSystem thông qua JVM của phiên Spark đang hoạt động."""
 
     def __init__(self, spark: Any):
         self._jvm = spark.sparkContext._jvm
@@ -389,8 +389,8 @@ class HadoopFileSystem:
         filesystem = self._filesystem(path)
         stream = filesystem.open(self._path(path))
         try:
-            # Py4J copies byte arrays across the bridge. Java must return each
-            # filled chunk instead of mutating a Python-owned buffer.
+            # Py4J sao chép mảng byte qua cầu nối Python-JVM nên phía Java phải trả về từng khối
+            # đã đọc thay vì ghi đè trực tiếp lên buffer do Python cấp phát.
             while block := stream.readNBytes(chunk_size):
                 yield block
         finally:
@@ -437,7 +437,7 @@ class HadoopFileSystem:
         return True
 
     def replace_atomic(self, source: str, destination: str) -> bool:
-        """Atomically replace a file using Hadoop FileContext rename semantics."""
+        """Thay thế nguyên tử tệp đích bằng ngữ nghĩa `FileContext.rename(..., OVERWRITE)` của Hadoop."""
         source_path = self._path(source)
         destination_path = self._path(destination)
         context = self._jvm.org.apache.hadoop.fs.FileContext.getFileContext(
@@ -453,7 +453,7 @@ class HadoopFileSystem:
 
 
 def filesystem_for_path(path: str, spark: Any):
-    """Choose the filesystem from an explicit URI or an existing local path."""
+    """Chọn bộ thích ứng hệ thống tệp dựa trên URI tường minh hoặc đường dẫn cục bộ đang tồn tại."""
     value = str(path or "")
     if re.match(r"^[A-Za-z]:[\\/]", value):
         return LocalFileSystem()
@@ -528,7 +528,7 @@ class SourceManifestResult:
 
 
 class RunManager:
-    """Manage isolated staging, immutable published, and failed run paths."""
+    """Quản lý vòng đời thư mục tách biệt giữa `_staging/`, `runs/` bất biến và `failed/`."""
 
     def __init__(
         self,
@@ -938,7 +938,7 @@ def _scan_jsonl(
     path: str,
     dataset: str,
 ) -> dict[str, Any]:
-    """Validate JSONL incrementally while calculating its manifest metadata."""
+    """Kiểm định tệp JSONL theo luồng (UTF-8, LF, JSON object, đủ cột) đồng thời tính SHA-256 và số dòng."""
     digest = hashlib.sha256()
     byte_size = 0
     record_count = 0
@@ -1022,7 +1022,7 @@ def preflight_source_manifest(
     expected_data_contract_version: str | None = None,
     unresolved_references_path: str | None = None,
 ) -> SourceManifestResult:
-    """Verify documented DE-07 handoff fields without inferring approval."""
+    """Kiểm tra đầy đủ các trường bàn giao DE-07 theo tài liệu mà không suy diễn ngầm trạng thái phê duyệt."""
     if not manifest_path:
         return _blocked_result(
             None,
@@ -1277,7 +1277,7 @@ def preflight_source_manifest(
 
 
 def get_execution_environment(spark: Any) -> dict[str, str | None]:
-    """Read execution versions and application ID from the active runtime."""
+    """Thu thập phiên bản Spark/Hadoop/Python và `application_id` từ runtime đang chạy."""
     try:
         spark_version = spark.version
     except Exception:
@@ -1322,7 +1322,7 @@ def build_graph_manifest(
     counts: dict[str, int | None],
     validation_status: str,
 ) -> dict[str, Any]:
-    """Build a success manifest or an explicit incomplete diagnostic manifest."""
+    """Tạo graph manifest cho lượt chạy đạt chuẩn hoặc manifest chẩn đoán tường minh khi bị chặn/thất bại."""
     statuses = {SUCCESS, PASS_WITH_WARNINGS, FAILED, BLOCKED}
     if validation_status not in statuses:
         raise ManifestBlockedError(
@@ -1457,7 +1457,7 @@ def build_graph_manifest(
 
 
 def serialize_graph_manifest(manifest: dict[str, Any]) -> bytes:
-    """Serialize a UTF-8 JSON manifest with a final newline."""
+    """Tuần tự hóa graph manifest thành JSON UTF-8 có ký tự xuống dòng kết thúc tệp."""
     return (
         json.dumps(
             manifest,

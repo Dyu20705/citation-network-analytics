@@ -1,27 +1,27 @@
-# Graph Analytics Output Schema & Runbook (GA-01)
+# Schema Đầu ra & Hướng dẫn Vận hành Phân tích Đồ thị (GA-01)
 
-**Owner:** Tuân Ngô (`@vantuann205`)  
-**Upstream Contract:** Data Contract `1.0.0` (`paper_id` string key, `citing_paper_id -> cited_paper_id`)
+**Người phụ trách:** Tuân Ngô (`@vantuann205`)  
+**Hợp đồng Upstream:** Data Contract `1.0.0` (khóa chuỗi `paper_id`, chiều `citing_paper_id -> cited_paper_id`)
 
-## 1. Output Dataset: `gold/graph_metrics/paper_metrics`
+## 1. Bộ dữ liệu đầu ra: `gold/graph_metrics/paper_metrics`
 
-| Column | Type | Nullable | Description |
+| Cột | Kiểu dữ liệu | Có thể Null | Mô tả |
 |---|---|---|---|
-| `paper_id` | `string` | `false` | Canonical paper identifier (1 row per valid graph node, including isolated nodes). |
-| `in_degree` | `long` | `false` | Count of internal edges where `cited_paper_id == paper_id`. |
-| `out_degree` | `long` | `false` | Count of internal edges where `citing_paper_id == paper_id`. |
+| `paper_id` | `string` | `false` | Định danh bài báo canonical (1 dòng cho mỗi nút đồ thị hợp lệ, bao gồm cả các nút cô lập). |
+| `in_degree` | `long` | `false` | Số cạnh nội bộ có `cited_paper_id == paper_id`. |
+| `out_degree` | `long` | `false` | Số cạnh nội bộ có `citing_paper_id == paper_id`. |
 | `total_degree` | `long` | `false` | `in_degree + out_degree`. |
-| `is_isolated` | `boolean` | `false` | `true` iff `in_degree == 0` and `out_degree == 0`. |
-| `pagerank` | `double` | `false` | Iterative directed PageRank (`damping=0.85`, uniform initialization `1/N`, uniform dangling-mass redistribution). |
-| `n_citation_source` | `long` | `true` | Raw upstream AMiner citation count preserved from canonical node metadata (distinct from `in_degree`). |
+| `is_isolated` | `boolean` | `false` | `true` khi và chỉ khi `in_degree == 0` và `out_degree == 0`. |
+| `pagerank` | `double` | `false` | PageRank có hướng tính lặp (`damping=0.85`, khởi tạo đều `1/N`, phân phối lại đều khối lượng nút treo / dangling-mass). |
+| `n_citation_source` | `long` | `true` | Số trích dẫn gốc từ AMiner được bảo toàn từ metadata nút canonical (tách biệt với `in_degree`). |
 
-### Optional P1 Output: `gold/graph_metrics/communities`
+### Đầu ra P1 tùy chọn: `gold/graph_metrics/communities`
 
-When `--run-p1-lpa` is enabled and succeeds, stores `paper_id` (`string`) and `community_id` (`string`) separately so P0 consumers never depend on P1.
+Khi bật `--run-p1-lpa` và chạy thành công, lưu tách biệt `paper_id` (`string`) và `community_id` (`string`) để các thành phần tiêu thụ P0 không bao giờ phụ thuộc vào P1.
 
-## 2. How to Run / Rerun
+## 2. Cách chạy và chạy lại
 
-Local handoff snapshot:
+Chạy trên bản bàn giao cục bộ:
 
 ```bash
 python -m scripts.analytics.pipeline \
@@ -31,7 +31,7 @@ python -m scripts.analytics.pipeline \
   --output-format parquet
 ```
 
-Spark on YARN with HDFS (run from a node with Spark/YARN client configuration):
+Chạy Spark trên YARN với HDFS (thực thi từ nút đã cấu hình client Spark/YARN):
 
 ```bash
 python -m scripts.analytics.pipeline \
@@ -42,9 +42,9 @@ python -m scripts.analytics.pipeline \
   --output-format parquet
 ```
 
-The YARN command requires a Spark client environment with the correct Hadoop configuration (for example, `HADOOP_CONF_DIR` / `YARN_CONF_DIR`) and access to the HDFS NameNode and ResourceManager. The default `--master local[4]` is for local development only. CI validates Local Spark with synthetic fixtures; it does not replace a real YARN/HDFS smoke test.
+Lệnh YARN yêu cầu môi trường Spark client có cấu hình Hadoop chính xác (ví dụ: `HADOOP_CONF_DIR` / `YARN_CONF_DIR`) và kết nối được tới HDFS NameNode cùng ResourceManager. Giá trị mặc định `--master local[4]` chỉ phục vụ phát triển cục bộ. CI kiểm định Spark cục bộ bằng fixture tổng hợp; điều này không thay thế kiểm thử khói (smoke test) thực tế trên YARN/HDFS.
 
-Generated reports:
+Các báo cáo được sinh ra:
 - `reports/analytics/degree_distribution.json`
-- `reports/analytics/ranking_comparison.md` (also mirrored to `reports/analytics/influence_analysis.md`)
-- `reports/analytics/analytics_execution_report.md` (also mirrored to `reports/analytics/execution_report.md`)
+- `reports/analytics/ranking_comparison.md` (đồng thời sao chiếu sang `reports/analytics/influence_analysis.md`)
+- `reports/analytics/analytics_execution_report.md` (đồng thời sao chiếu sang `reports/analytics/execution_report.md`)

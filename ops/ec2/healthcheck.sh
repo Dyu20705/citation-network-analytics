@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# End-to-end healthcheck for CNA Shared EC2 Development Environment.
-# Returns non-zero exit code when any required service or check fails.
+# Kiểm tra sức khỏe toàn diện (end-to-end) môi trường phát triển EC2 dùng chung của CNA.
+# Trả về mã thoát khác 0 nếu bất kỳ dịch vụ bắt buộc hoặc ngưỡng tài nguyên nào không đạt.
 set -u
 
 if [ -r /opt/cna/config/cna-env.sh ]; then

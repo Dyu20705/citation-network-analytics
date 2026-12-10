@@ -1,36 +1,36 @@
-# Data Contract Proposal — AMiner DBLP-Citation V10 (v1.0.0)
+# Đề xuất Hợp đồng Dữ liệu — AMiner DBLP-Citation V10 (v1.0.0)
 
-**STATUS: SUPERSEDED** — Approved as [docs/data/data-contract-v1.md](file:///d:/Src/citation-network-analytics/docs/data/data-contract-v1.md) (`v1.0.0`, approved by Project Lead `Dyu20705` on `2026-11-28`, `Asia/Ho_Chi_Minh`).
+**TRẠNG THÁI: ĐÃ BỊ THAY THẾ (`SUPERSEDED`)** — Đã được phê duyệt chính thức thành [docs/data/data-contract-v1.md](data-contract-v1.md) (`v1.0.0`, được Project Lead `Dyu20705` phê duyệt ngày `2026-11-28`, `Asia/Ho_Chi_Minh`).
 
 > [!IMPORTANT]
-> This proposal is retained for historical context only. Do **not** use this draft as the canonical specification; refer to [docs/data/data-contract-v1.md](file:///d:/Src/citation-network-analytics/docs/data/data-contract-v1.md) as the single source of truth.
+> Bản đề xuất này chỉ được lưu giữ nhằm mục đích tham khảo lịch sử. **Không** sử dụng bản nháp này làm đặc tả canonical; hãy tham chiếu [docs/data/data-contract-v1.md](data-contract-v1.md) như nguồn chân lý (source of truth) duy nhất.
 
 ---
 
-## 1. Scope & Purpose
+## 1. Phạm vi và Mục đích
 
-This document proposes the canonical Data Contract (`v1.0.0`) between **Data Engineering (DE-05 / DE-06 / DE-07)** and downstream consumers (**Spark Graph Construction CG-EPIC**, **Hadoop MapReduce**, and **Ranking & Evaluation**).
+Tài liệu này đề xuất Hợp đồng Dữ liệu canonical (`v1.0.0`) giữa **Data Engineering (DE-05 / DE-06 / DE-07)** và các thành phần tiêu thụ phía sau (**Spark Graph Construction CG-EPIC**, **Hadoop MapReduce**, và **Ranking & Evaluation**).
 
-- **Source Dataset:** AMiner DBLP-Citation-network V10 (`dblp-ref-0.json` .. `dblp-ref-3.json`).
-- **Out of Scope:** Graph degree metrics, PageRank, HITS, ranking scores, or heuristic metadata enrichment (e.g., inferring missing abstracts or normalizing venue names).
+- **Bộ dữ liệu nguồn:** AMiner DBLP-Citation-network V10 (`dblp-ref-0.json` .. `dblp-ref-3.json`).
+- **Ngoài phạm vi:** Các chỉ số bậc đồ thị, PageRank, HITS, điểm xếp hạng, hoặc làm giàu metadata theo heuristic (ví dụ: suy đoán abstract bị thiếu hoặc chuẩn hóa tên venue).
 
 ---
 
-## 2. Paper Identity Policy
+## 2. Chính sách định danh bài báo
 
-| Property | Contract Rule |
+| Thuộc tính | Quy tắc hợp đồng |
 |---|---|
-| Canonical Field | `paper_id` (mapped from raw `id`) |
-| Type | `string` (never coerced to integer/UUID object; preserved verbatim without trimming) |
-| Validity | Must be present, non-null, `isinstance(id, str)`, and `id.strip() != ""` |
-| Invalid ID Action | Hard-invalid record -> quarantined to `quarantine/records.jsonl` |
-| Conflicting IDs | All occurrences of a `paper_id` with differing canonical JSON content are quarantined (`DUPLICATE_ID_CONFLICT`) and excluded from `papers_clean.jsonl` |
+| Trường canonical | `paper_id` (ánh xạ từ trường `id` gốc) |
+| Kiểu dữ liệu | `string` (không bao giờ ép kiểu sang số nguyên/đối tượng UUID; giữ nguyên nguyên văn không cắt khoảng trắng) |
+| Điều kiện hợp lệ | Phải hiện diện, khác null, `isinstance(id, str)` và `id.strip() != ""` |
+| Xử lý ID không hợp lệ | Bản ghi lỗi nghiêm trọng -> cách ly vào `quarantine/records.jsonl` |
+| Xung đột ID trùng lặp | Mọi bản ghi mang cùng `paper_id` nhưng khác nội dung JSON canonical đều bị cách ly (`DUPLICATE_ID_CONFLICT`) và bị loại khỏi `papers_clean.jsonl` |
 
 ---
 
-## 3. Canonical `PaperRecord` Schema (`papers_clean.jsonl`)
+## 3. Schema `PaperRecord` Canonical (`papers_clean.jsonl`)
 
-Every line in `papers_clean.jsonl` represents one unique, non-conflicting paper node:
+Mỗi dòng trong `papers_clean.jsonl` biểu diễn một nút bài báo duy nhất và không xung đột:
 
 ```json
 {
@@ -46,90 +46,90 @@ Every line in `papers_clean.jsonl` represents one unique, non-conflicting paper 
 }
 ```
 
-### Field Definitions & Validation Rules
+### Định nghĩa trường và Quy tắc kiểm định
 
-| Field | Raw Source | Nullable | Missing / Null / Empty / Invalid Policy |
+| Trường | Nguồn gốc | Có thể Null | Chính sách Missing / Null / Empty / Invalid |
 |---|---|---|---|
-| `paper_id` | `id` | **No** | Missing, `null`, non-string, or whitespace-only -> quarantine record. |
-| `title` | `title` | Yes | Missing -> `null` (`MISSING_TITLE`); `null` -> `null` (`NULL_TITLE`); `""` -> `""` (`EMPTY_TITLE`); non-str -> `null` (`INVALID_TITLE_TYPE`). Never modified. |
-| `authors` | `authors` | **Yes** | Missing -> `null` (`MISSING_AUTHORS`, observed 4x in V10); `null` -> `null` (`NULL_AUTHORS`); `[]` -> `[]` (`EMPTY_AUTHORS`); non-list or non-str element -> `null` (`INVALID_AUTHORS_TYPE`). |
-| `venue` | `venue` | Yes | Missing -> `null` (`MISSING_VENUE`); `null` -> `null` (`NULL_VENUE`); `""` -> `""` (`EMPTY_VENUE`, observed 506,699x in V10); non-str -> `null` (`INVALID_VENUE_TYPE`). |
-| `year` | `year` | Yes | Missing -> `null` (`MISSING_YEAR`); `null` -> `null` (`NULL_YEAR`); bool/non-int -> `null` (`INVALID_YEAR_TYPE`); int outside `[1800, 2030]` -> keep integer + flag `OUT_OF_RANGE_YEAR` (downstream year-adjusted ranking must filter on this flag). |
-| `n_citation_source` | `n_citation` | Yes | Missing -> `null` (`MISSING_N_CITATION`); `null` -> `null` (`NULL_N_CITATION`); bool/non-int -> `null` (`INVALID_N_CITATION_TYPE`); `< 0` -> `null` (`NEGATIVE_N_CITATION`); `0` -> preserved as `0`. Named `n_citation_source` to distinguish AMiner's reported count from graph-computed in-degree. |
-| `abstract` | `abstract` / `abtract` | Yes | See Section 4 (Abstract Alias Resolution). |
-| `metadata_quality_flags` | Derived | **No** | Sorted, deduplicated `["string"]`; `[]` when no quality issues exist. |
-| `extra_fields_json` | Unknown keys + `_raw_*` | Yes | `null` when no unknown/raw-error fields exist; otherwise canonical JSON-serialized string (`json.dumps(..., sort_keys=True)`) so Spark/Hadoop schemas remain statically typed. |
+| `paper_id` | `id` | **Không** | Thiếu, `null`, không phải chuỗi hoặc chỉ gồm khoảng trắng -> cách ly bản ghi. |
+| `title` | `title` | Có | Thiếu -> `null` (`MISSING_TITLE`); `null` -> `null` (`NULL_TITLE`); `""` -> `""` (`EMPTY_TITLE`); không phải chuỗi -> `null` (`INVALID_TITLE_TYPE`). Không bao giờ chỉnh sửa. |
+| `authors` | `authors` | **Có** | Thiếu -> `null` (`MISSING_AUTHORS`, quan sát 4x trong V10); `null` -> `null` (`NULL_AUTHORS`); `[]` -> `[]` (`EMPTY_AUTHORS`); không phải danh sách hoặc phần tử không phải chuỗi -> `null` (`INVALID_AUTHORS_TYPE`). |
+| `venue` | `venue` | Có | Thiếu -> `null` (`MISSING_VENUE`); `null` -> `null` (`NULL_VENUE`); `""` -> `""` (`EMPTY_VENUE`, quan sát 506,699x trong V10); không phải chuỗi -> `null` (`INVALID_VENUE_TYPE`). |
+| `year` | `year` | Có | Thiếu -> `null` (`MISSING_YEAR`); `null` -> `null` (`NULL_YEAR`); bool/không phải int -> `null` (`INVALID_YEAR_TYPE`); int ngoài `[1800, 2030]` -> giữ số nguyên + cờ `OUT_OF_RANGE_YEAR` (tác vụ xếp hạng điều chỉnh theo năm phía sau phải lọc theo cờ này). |
+| `n_citation_source` | `n_citation` | Có | Thiếu -> `null` (`MISSING_N_CITATION`); `null` -> `null` (`NULL_N_CITATION`); bool/không phải int -> `null` (`INVALID_N_CITATION_TYPE`); `< 0` -> `null` (`NEGATIVE_N_CITATION`); `0` -> giữ nguyên là `0`. Đặt tên là `n_citation_source` để phân biệt số trích dẫn do AMiner công bố với bậc vào tính từ đồ thị. |
+| `abstract` | `abstract` / `abtract` | Có | Xem Mục 4 (Phân giải bí danh Abstract). |
+| `metadata_quality_flags` | Dẫn xuất | **Không** | `["string"]` đã sắp xếp và khử trùng; `[]` khi không có vấn đề chất lượng. |
+| `extra_fields_json` | Các khóa không xác định + `_raw_*` | Có | `null` khi không có trường không xác định/lỗi gốc; ngược lại là chuỗi JSON tuần tự hóa canonical (`json.dumps(..., sort_keys=True)`) để schema Spark/Hadoop duy trì kiểu tĩnh. |
 
-*Provenance trade-off:* `source_file` and `line_number` are mandatory in `quarantine/` outputs and omitted from `papers_clean.jsonl` to avoid ~150+ MB overhead on 3M+ nodes; `paper_id` uniquely identifies each record.
-
----
-
-## 4. Abstract Alias Resolution (`abstract` vs `abtract`)
-
-1. Only `abstract` present -> normalize as `abstract`.
-2. Only `abtract` present -> map to `abstract` and add flag `ABSTRACT_FROM_ABTRACT_TYPO`.
-3. Both `abstract` and `abtract` present:
-   - Add flag `BOTH_ABSTRACT_AND_ABTRACT_PRESENT`.
-   - If identical -> use `abstract`.
-   - If differing -> prefer non-empty valid string `abstract` (else `abtract`), preserve the other value inside `extra_fields_json`, and add `ABSTRACT_ABTRACT_CONFLICT` if both are non-empty and different.
-4. Neither present -> `abstract: null` with flag `MISSING_ABSTRACT`.
+*Đánh đổi về truy xuất nguồn gốc (provenance):* `source_file` và `line_number` là bắt buộc trong đầu ra `quarantine/` và được bỏ qua khỏi `papers_clean.jsonl` nhằm tránh tăng thêm ~150+ MB trên hơn 3 triệu nút; `paper_id` định danh duy nhất cho mỗi bản ghi.
 
 ---
 
-## 5. Missing-Value Policy Summary
+## 4. Phân giải bí danh Abstract (`abstract` vs `abtract`)
 
-- **Missing key** -> `null` + `MISSING_<FIELD>` flag.
-- **JSON `null`** -> `null` + `NULL_<FIELD>` flag.
-- **Empty string `""` / empty array `[]`** -> preserved as `""` / `[]` + `EMPTY_<FIELD>` flag.
-- **Numeric zero `0`** -> preserved as `0` with **no** error flag.
-- **Invalid type** -> `null` + `INVALID_<FIELD>_TYPE` flag + raw value preserved in `extra_fields_json`.
-
----
-
-## 6. Duplicate Policy
-
-1. **Exact Duplicate Paper** (same `paper_id`, identical canonical JSON hash `json.dumps(obj, sort_keys=True, separators=(",", ":"))`): collapse to 1 canonical record in `papers_clean.jsonl`; increment `exact_duplicate_records`.
-2. **Conflicting Duplicate Paper** (same `paper_id`, differing canonical JSON hash): **no first-wins/last-wins**. Quarantine **all** occurrences to `quarantine/records.jsonl` with `DUPLICATE_ID_CONFLICT`; exclude `paper_id` from `papers_clean.jsonl`.
-3. **Duplicate Reference Within a Paper**: deduplicate to simple-graph semantics; keep first occurrence, quarantine subsequent occurrences in `quarantine/reference_entries.jsonl` with `DUPLICATE_REFERENCE`.
-4. **Duplicate Directed Citation Edges**: prevented by deduplicating accepted papers (rule 1) and per-paper references (rule 3).
+1. Chỉ có `abstract` -> chuẩn hóa thành `abstract`.
+2. Chỉ có `abtract` -> ánh xạ sang `abstract` và thêm cờ `ABSTRACT_FROM_ABTRACT_TYPO`.
+3. Cả `abstract` và `abtract` cùng hiện diện:
+   - Thêm cờ `BOTH_ABSTRACT_AND_ABTRACT_PRESENT`.
+   - Nếu giống nhau -> dùng `abstract`.
+   - Nếu khác nhau -> ưu tiên chuỗi `abstract` hợp lệ khác rỗng (ngược lại dùng `abtract`), lưu giá trị còn lại vào `extra_fields_json`, và thêm `ABSTRACT_ABTRACT_CONFLICT` nếu cả hai đều khác rỗng và khác nhau.
+4. Không có trường nào -> `abstract: null` kèm cờ `MISSING_ABSTRACT`.
 
 ---
 
-## 7. Citation Reference Semantics & Edge Direction
+## 5. Tóm tắt chính sách giá trị thiếu
 
-### Evidence Summary (AMiner DBLP V10)
-- **Documentation ambiguity:** Some AMiner V10 table descriptions label `references` as `"citing papers' ID"`, whereas AMiner's V10 JSON examples and historical DBLP-Citation docs describe `references` as IDs of papers *referenced by* the current paper.
-- **First-run statistical consistency (25,166,994 internal pairs):**
+- **Thiếu khóa (Missing key)** -> `null` + cờ `MISSING_<FIELD>`.
+- **Giá trị JSON `null`** -> `null` + cờ `NULL_<FIELD>`.
+- **Chuỗi rỗng `""` / mảng rỗng `[]`** -> giữ nguyên `""` / `[]` + cờ `EMPTY_<FIELD>`.
+- **Giá trị số `0`** -> giữ nguyên là `0` và **không** gắn cờ lỗi.
+- **Sai kiểu dữ liệu (Invalid type)** -> `null` + cờ `INVALID_<FIELD>_TYPE` + bảo toàn giá trị gốc trong `extra_fields_json`.
+
+---
+
+## 6. Chính sách xử lý trùng lặp
+
+1. **Bài báo trùng lặp chính xác (Exact Duplicate Paper)** (cùng `paper_id`, trùng mã băm JSON canonical `json.dumps(obj, sort_keys=True, separators=(",", ":"))`): gộp thành 1 bản ghi canonical trong `papers_clean.jsonl`; tăng `exact_duplicate_records`.
+2. **Bài báo trùng lặp xung đột (Conflicting Duplicate Paper)** (cùng `paper_id`, khác mã băm JSON canonical): **không dùng first-wins/last-wins**. Cách ly **mọi** lần xuất hiện vào `quarantine/records.jsonl` với lý do `DUPLICATE_ID_CONFLICT`; loại bỏ `paper_id` khỏi `papers_clean.jsonl`.
+3. **Tham chiếu trùng lặp trong cùng một bài báo**: khử trùng theo ngữ nghĩa đồ thị đơn; giữ lần xuất hiện đầu tiên, cách ly các lần lặp lại tiếp theo vào `quarantine/reference_entries.jsonl` với lý do `DUPLICATE_REFERENCE`.
+4. **Cạnh trích dẫn có hướng trùng lặp**: được ngăn chặn thông qua khử trùng bài báo chấp nhận (quy tắc 1) và khử trùng tham chiếu trong từng bài báo (quy tắc 3).
+
+---
+
+## 7. Ngữ nghĩa tham chiếu trích dẫn và Chiều cạnh
+
+### Tóm tắt bằng chứng (AMiner DBLP V10)
+- **Mơ hồ trong tài liệu gốc:** Một số bảng mô tả của AMiner V10 ghi nhãn `references` là `"citing papers' ID"`, trong khi các ví dụ JSON V10 và tài liệu DBLP-Citation lịch sử mô tả `references` là ID của các bài báo *được tham chiếu bởi* bài báo hiện tại.
+- **Tính nhất quán thống kê ở lượt chạy đầu tiên (25,166,994 cặp nội bộ):**
   - `paper_year > ref_year`: **95.91%** (`24,138,044`)
   - `paper_year == ref_year`: **3.39%** (`852,869`)
   - `paper_year < ref_year`: **0.70%** (`176,081`)
-  - Combined `paper_year >= ref_year`: **99.30%** (vs only **4.09%** for the reverse interpretation).
-  - `n_citation == 0` with non-empty `references`: **463,764** papers (consistent with uncited papers still having outgoing bibliographies).
+  - Tổng hợp `paper_year >= ref_year`: **99.30%** (so với chỉ **4.09%** cho cách diễn giải ngược lại).
+  - `n_citation == 0` kèm `references` không rỗng: **463,764** bài báo (nhất quán với việc bài báo chưa được ai trích dẫn vẫn có danh mục tài liệu tham khảo đi ra).
 
-### Contract Rule (Pending Project Lead Approval)
-- **Recommended Convention:** `paper_id -> reference_id` maps to `citing_paper_id -> cited_paper_id`.
-- **Gating Rule:** Until Project Lead formally approves this convention in DE-04, `reference_direction_status` MUST remain `"UNRESOLVED"`, only `reference_pairs_internal_unoriented.jsonl` (`{"paper_id", "reference_id"}`) may be emitted, and directed `citation_edges_internal.jsonl` generation is **BLOCKED**.
-
----
-
-## 8. Internal vs Unresolved Reference Policy
-
-- **Internal Reference:** Both `paper_id` and `reference_id` exist in the accepted canonical node set (`papers_clean.jsonl`). Emitted to `citation_edges_internal.jsonl` (when approved) or `reference_pairs_internal_unoriented.jsonl`.
-- **Unresolved Reference Target:** `reference_id` is a valid non-self string ID not present in `papers_clean.jsonl` (either absent from raw dataset or quarantined due to `DUPLICATE_ID_CONFLICT`). **Never** fabricate a paper node. Emitted to `reference_targets_unresolved.jsonl` (preferred over `citation_edges_external.jsonl`, which overclaims external provenance).
-- **Quarantined Reference Entries:** `INVALID_REFERENCE_ID`, `SELF_REFERENCE`, `DUPLICATE_REFERENCE`, `INVALID_REFERENCES_TYPE` -> `quarantine/reference_entries.jsonl`.
-
-### Canonical Edge & Quarantine Schemas
-- **Internal Directed Edge (`citation_edges_internal.jsonl`):** `{"citing_paper_id": "string", "cited_paper_id": "string"}`
-- **Unresolved Reference (`reference_targets_unresolved.jsonl`):** `{"paper_id": "string", "reference_id": "string"}` (or `{"citing_paper_id": "string", "cited_paper_id": "string"}` when direction approved)
-- **Paper Quarantine (`quarantine/records.jsonl`):** `{"reason": "string", "source_file": "string", "line_number": "integer", "paper_id": "string|null", "raw_record": "string"}`
-- **Reference Quarantine (`quarantine/reference_entries.jsonl`):** `{"reason": "string", "paper_id": "string", "source_file": "string", "line_number": "integer", "reference_index": "integer|null", "raw_reference": "any"}`
+### Quy tắc hợp đồng (Đang chờ Project Lead phê duyệt tại thời điểm đề xuất)
+- **Quy ước khuyến nghị:** `paper_id -> reference_id` ánh xạ thành `citing_paper_id -> cited_paper_id`.
+- **Quy tắc cổng kiểm soát (Gating Rule):** Cho đến khi Project Lead chính thức phê duyệt quy ước này trong DE-04, `reference_direction_status` BẮT BUỘC giữ nguyên `"UNRESOLVED"`, chỉ được xuất `reference_pairs_internal_unoriented.jsonl` (`{"paper_id", "reference_id"}`), và việc tạo tệp cạnh có hướng `citation_edges_internal.jsonl` bị **BLOCKED**.
 
 ---
 
-## 9. Serialization, Quality, Manifest & Versioning
+## 8. Chính sách Tham chiếu nội bộ vs Chưa phân giải
 
-- **Format:** Plain-text UTF-8 JSONL (no BOM), `\n` line endings, 1 JSON object per physical line, splittable by Spark/Hadoop.
-- **Determinism:** Input files sorted by filename; lines processed sequentially; `metadata_quality_flags` sorted; identical inputs + parser + contract version produce byte-identical data outputs.
-- **Quality Summary (`reports/data_quality/quality_summary.json`):** Must include line reconciliation, reference reconciliation, field quality counts, aggregated `metadata_quality_flags` counts, `year` min/max, `n_citation` min/max/zero count, and `invariants_check`.
-- **Manifest (`manifest.json`):** Must include `dataset_name`, `dataset_version`, `parser_version`, `data_contract_version`, `reference_direction_status`, `reference_direction_convention`, `input_files` (size, SHA-256, line count), `output_files` (record count, byte size, SHA-256), `processing_timestamp`, `processing_status`, and `known_warnings`.
-- **Versioning:** Semantic versioning (`MAJOR.MINOR.PATCH`). Breaking schema/direction changes increment `MAJOR` and write to a new output version directory (e.g., `v2/`).
+- **Tham chiếu nội bộ:** Cả `paper_id` và `reference_id` đều tồn tại trong tập nút canonical được chấp nhận (`papers_clean.jsonl`). Được xuất ra `citation_edges_internal.jsonl` (khi đã phê duyệt) hoặc `reference_pairs_internal_unoriented.jsonl`.
+- **Đích tham chiếu chưa phân giải:** `reference_id` là chuỗi ID hợp lệ không phải tự tham chiếu và không có mặt trong `papers_clean.jsonl` (do thiếu trong bộ dữ liệu thô hoặc bị cách ly vì `DUPLICATE_ID_CONFLICT`). **Tuyệt đối không** tạo giả nút bài báo. Được xuất ra `reference_targets_unresolved.jsonl` (ưu tiên hơn `citation_edges_external.jsonl` vì tên cũ khẳng định quá mức nguồn gốc bên ngoài).
+- **Mục tham chiếu bị cách ly:** `INVALID_REFERENCE_ID`, `SELF_REFERENCE`, `DUPLICATE_REFERENCE`, `INVALID_REFERENCES_TYPE` -> `quarantine/reference_entries.jsonl`.
+
+### Schema cạnh và cách ly Canonical
+- **Cạnh nội bộ có hướng (`citation_edges_internal.jsonl`):** `{"citing_paper_id": "string", "cited_paper_id": "string"}`
+- **Tham chiếu chưa phân giải (`reference_targets_unresolved.jsonl`):** `{"paper_id": "string", "reference_id": "string"}` (hoặc `{"citing_paper_id": "string", "cited_paper_id": "string"}` khi chiều được phê duyệt)
+- **Cách ly bài báo (`quarantine/records.jsonl`):** `{"reason": "string", "source_file": "string", "line_number": "integer", "paper_id": "string|null", "raw_record": "string"}`
+- **Cách ly tham chiếu (`quarantine/reference_entries.jsonl`):** `{"reason": "string", "paper_id": "string", "source_file": "string", "line_number": "integer", "reference_index": "integer|null", "raw_reference": "any"}`
+
+---
+
+## 9. Tuần tự hóa, Chất lượng, Manifest và Phiên bản
+
+- **Định dạng:** Văn bản thuần UTF-8 JSONL (không BOM), kết thúc dòng `\n`, 1 đối tượng JSON mỗi dòng vật lý, chia khối được trên Spark/Hadoop.
+- **Tính xác định:** Các tệp đầu vào sắp xếp theo tên tệp; xử lý tuần tự từng dòng; `metadata_quality_flags` được sắp xếp; đầu vào + parser + phiên bản hợp đồng giống hệt nhau tạo ra đầu ra dữ liệu giống hệt từng byte.
+- **Tóm tắt chất lượng (`reports/data_quality/quality_summary.json`):** Phải gồm đối khớp dòng, đối khớp tham chiếu, số đếm chất lượng theo trường, số đếm tổng hợp `metadata_quality_flags`, min/max của `year`, min/max/số lượng bằng 0 của `n_citation`, và `invariants_check`.
+- **Manifest (`manifest.json`):** Phải gồm `dataset_name`, `dataset_version`, `parser_version`, `data_contract_version`, `reference_direction_status`, `reference_direction_convention`, `input_files` (kích thước, SHA-256, số dòng), `output_files` (số bản ghi, kích thước byte, SHA-256), `processing_timestamp`, `processing_status`, và `known_warnings`.
+- **Quản lý phiên bản:** Semantic versioning (`MAJOR.MINOR.PATCH`). Thay đổi phá vỡ tương thích về schema/chiều cạnh phải tăng `MAJOR` và ghi vào thư mục phiên bản đầu ra mới (ví dụ: `v2/`).

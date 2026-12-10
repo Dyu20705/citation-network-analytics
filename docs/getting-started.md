@@ -1,46 +1,46 @@
-# Getting Started
+# Hướng dẫn bắt đầu
 
-[← Documentation Hub](README.md) · [← Project README](../README.md)
+[← Trung tâm tài liệu](README.md) · [← README gốc](../README.md)
 
-This guide takes a contributor from a fresh clone to local tests and, when the required infrastructure and dataset are available, to data processing and graph materialization.
+Hướng dẫn này đưa người đóng góp đi từ bản clone mới đến chạy kiểm thử cục bộ, và khi có sẵn hạ tầng cùng bộ dữ liệu cần thiết, tiến tới xử lý dữ liệu và hiện thực hóa đồ thị.
 
-> **Scope:** the setup script installs Python dependencies only. It does not install Hadoop, HDFS, a Spark distribution, cluster services or Airflow. Treat local unit tests, local Spark integration tests and a full HDFS graph run as different execution levels.
+> **Phạm vi:** script thiết lập chỉ cài đặt các dependency Python. Script không cài đặt Hadoop, HDFS, bản phân phối Spark, dịch vụ cụm hay Airflow. Hãy xem kiểm thử đơn vị cục bộ, kiểm thử tích hợp Spark cục bộ và lượt chạy đồ thị đầy đủ trên HDFS là các cấp độ thực thi khác nhau.
 
-## 1. Choose Your Setup Level
+## 1. Chọn cấp độ thiết lập
 
-| Level | What you can do | Requirements |
+| Cấp độ | Những việc có thể thực hiện | Yêu cầu |
 |---|---|---|
-| Python development | Inspect modules, run data-processing unit tests and graph run-manager / preview tests | Python 3.11+, Git |
-| Local Spark tests | Run Spark schema, validation, statistics and integration tests on synthetic fixtures | Python setup, JDK 17, repository PySpark requirements |
-| Full data processing | Process AMiner V10 raw JSONL into canonical outputs | Raw dataset, Python 3.11+, adequate disk space |
-| Graph materialization | Validate canonical inputs and publish a graph run to local/HDFS storage | Canonical handoff, compatible Spark/Hadoop runtime, filesystem access and sufficient resources |
+| Phát triển Python | Đọc hiểu các module, chạy unit test xử lý dữ liệu và kiểm thử run-manager / preview đồ thị | Python 3.11+, Git |
+| Kiểm thử Spark cục bộ | Chạy kiểm thử schema Spark, kiểm định, thống kê và kiểm thử tích hợp trên dữ liệu fixture tổng hợp | Môi trường Python, JDK 17, bộ gói PySpark của repository |
+| Xử lý dữ liệu đầy đủ | Xử lý JSONL thô của AMiner V10 thành đầu ra chuẩn (canonical) | Bộ dữ liệu thô, Python 3.11+, đủ dung lượng đĩa |
+| Hiện thực hóa đồ thị | Kiểm định dữ liệu đầu vào chuẩn và công bố lượt chạy đồ thị lên lưu trữ cục bộ/HDFS | Gói bàn giao chuẩn (canonical handoff), runtime Spark/Hadoop tương thích, quyền truy cập filesystem và đủ tài nguyên |
 
-## 2. Prerequisites
+## 2. Yêu cầu tiên quyết
 
-### Required for development
+### Bắt buộc cho phát triển
 
 - Git.
-- Python 3.11 or later.
+- Python 3.11 trở lên.
 - pip.
-- Disk space for the repository, virtual environment and test artifacts.
+- Dung lượng đĩa cho repository, môi trường ảo và các artifact kiểm thử.
 
-### Required for local Spark tests
+### Bắt buộc cho kiểm thử Spark cục bộ
 
-- A JDK available in PATH.
-- JDK 17 is the CI baseline.
-- The PySpark package installed from requirements-spark.txt.
+- JDK khả dụng trong PATH.
+- JDK 17 là cấu hình chuẩn (baseline) trên CI.
+- Gói PySpark được cài từ requirements-spark.txt.
 
-### Required for full graph execution
+### Bắt buộc cho chạy đồ thị đầy đủ
 
-- A canonical processed handoff with manifest.
-- A Spark runtime compatible with the Python, Java and Hadoop environment.
-- Hadoop configuration for the target filesystem.
-- Read permission for source files and write permission for the graph output root.
-- Enough local/shared disk, HDFS capacity, memory and processing capacity for the input size.
+- Một gói bàn giao dữ liệu đã xử lý chuẩn kèm manifest.
+- Runtime Spark tương thích với môi trường Python, Java và Hadoop.
+- Cấu hình Hadoop cho filesystem đích.
+- Quyền đọc đối với tệp nguồn và quyền ghi đối với thư mục gốc đầu ra đồ thị.
+- Đủ dung lượng đĩa cục bộ/dùng chung, dung lượng HDFS, bộ nhớ và năng lực xử lý tương ứng với kích thước đầu vào.
 
-The checked-in CI workflow uses Python 3.11 and Java 17 for its PySpark job. The historical full graph run report describes a separate WSL environment using Spark 4.3.0. Do not assume these are the same runtime profile. See [Spark Execution Report](../reports/graph/spark_execution_report.md).
+Workflow CI được theo dõi trong Git sử dụng Python 3.11 và Java 17 cho job PySpark. Báo cáo lượt chạy đồ thị đầy đủ lịch sử mô tả một môi trường WSL riêng biệt dùng Spark 4.3.0. Không giả định đây là cùng một cấu hình runtime. Xem [Báo cáo thực thi Spark](../reports/graph/spark_execution_report.md).
 
-## 3. Clone the Repository
+## 3. Clone Repository
 
 SSH:
 
@@ -56,19 +56,19 @@ git clone https://github.com/Dyu20705/citation-network-analytics.git
 cd citation-network-analytics
 ~~~
 
-This repository is private. The GitHub account used to clone it must have repository access.
+Repository này ở chế độ riêng tư (private). Tài khoản GitHub dùng để clone bắt buộc phải có quyền truy cập repository.
 
-## 4. Set Up the Python Environment
+## 4. Thiết lập môi trường Python
 
-### Recommended: repository setup script
+### Khuyến nghị: script thiết lập của repository
 
 ~~~bash
 python scripts/setup_env.py
 ~~~
 
-The script creates .venv when needed, installs requirements-test.txt and runs the lightweight test suite.
+Script sẽ tự tạo .venv khi cần, cài đặt requirements-test.txt và chạy bộ kiểm thử gọn nhẹ.
 
-Activate the environment.
+Kích hoạt môi trường ảo.
 
 **Linux / macOS / WSL**
 
@@ -82,14 +82,14 @@ source .venv/bin/activate
 .\.venv\Scripts\Activate.ps1
 ~~~
 
-If PowerShell blocks activation, allow scripts for the current process only:
+Nếu PowerShell chặn việc kích hoạt, chỉ cho phép chạy script trong phạm vi tiến trình hiện tại:
 
 ~~~powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\.venv\Scripts\Activate.ps1
 ~~~
 
-### Manual setup
+### Thiết lập thủ công
 
 **Linux / macOS / WSL**
 
@@ -109,7 +109,7 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements-test.txt
 ~~~
 
-### Setup script options
+### Các tùy chọn của script thiết lập
 
 ~~~bash
 python scripts/setup_env.py --check
@@ -117,28 +117,28 @@ python scripts/setup_env.py --skip-tests
 python scripts/setup_env.py --no-venv
 ~~~
 
-| Option | Behavior |
+| Tùy chọn | Hành vi |
 |---|---|
-| --check | Print Python, Java and package diagnostics without installing |
-| --skip-tests | Install selected dependencies without running pytest |
-| --no-venv | Install into the current Python interpreter instead of .venv |
-| --with-spark | Install requirements-spark.txt, which includes lightweight tests and PySpark |
+| --check | In thông tin chẩn đoán Python, Java và các gói mà không cài đặt |
+| --skip-tests | Cài đặt nhóm dependency đã chọn mà không chạy pytest |
+| --no-venv | Cài đặt vào trình thông dịch Python hiện tại thay vì .venv |
+| --with-spark | Cài đặt requirements-spark.txt, bao gồm kiểm thử gọn nhẹ và PySpark |
 
-## 5. Enable Local Spark Tests
+## 5. Kích hoạt kiểm thử Spark cục bộ
 
-Install the repository's PySpark dependency group:
+Cài đặt nhóm dependency PySpark của repository:
 
 ~~~bash
 python scripts/setup_env.py --with-spark
 ~~~
 
-Or install it manually after activating .venv:
+Hoặc cài thủ công sau khi đã kích hoạt .venv:
 
 ~~~bash
 python -m pip install -r requirements-spark.txt
 ~~~
 
-Verify the environment:
+Kiểm tra lại môi trường:
 
 ~~~bash
 java -version
@@ -146,11 +146,11 @@ python -c "import pyspark; print(pyspark.__version__)"
 python scripts/setup_env.py --check
 ~~~
 
-The requirements file constrains the PySpark package used by local tests. Do not independently upgrade PySpark, Spark and Java without checking runtime compatibility. This step does not install Hadoop binaries or configure HDFS.
+Tệp requirements ràng buộc phiên bản gói PySpark dùng cho kiểm thử cục bộ. Không tự ý nâng cấp riêng lẻ PySpark, Spark và Java mà chưa kiểm tra tương thích runtime. Bước này không cài đặt binary Hadoop hay cấu hình HDFS.
 
-## 6. Verify the Repository
+## 6. Kiểm chứng Repository
 
-Run lightweight tests:
+Chạy bộ kiểm thử gọn nhẹ:
 
 ~~~bash
 python -m pytest -v \
@@ -159,7 +159,7 @@ python -m pytest -v \
   tests/graph/test_preview.py
 ~~~
 
-Run Spark-related tests after installing Java and PySpark:
+Chạy các kiểm thử liên quan đến Spark sau khi đã cài Java và PySpark:
 
 ~~~bash
 python -m pytest -v \
@@ -168,48 +168,48 @@ python -m pytest -v \
   tests/graph/test_pipeline_integration.py
 ~~~
 
-Run all tests when all required dependencies are installed:
+Chạy toàn bộ bộ kiểm thử khi mọi dependency cần thiết đã được cài đặt:
 
 ~~~bash
 python -m pytest -v
 ~~~
 
-Tests use synthetic fixtures and do not require the full AMiner dataset. Passing them does not certify full-scale throughput or production cluster behavior.
+Các bài kiểm thử dùng fixture tổng hợp và không yêu cầu toàn bộ bộ dữ liệu AMiner. Vượt qua kiểm thử không đồng nghĩa với việc chứng nhận thông lượng toàn quy mô hay hành vi trên cụm production.
 
-## 7. Obtain and Verify AMiner V10
+## 7. Tải về và xác minh AMiner V10
 
-The dataset itself is not committed to Git. The repository tracks its provenance and raw archive checksum in:
+Bản thân bộ dữ liệu không được commit lên Git. Repository theo dõi nguồn gốc và checksum của gói lưu trữ thô tại:
 
-- [Dataset Provenance](data/provenance.md)
-- [Raw archive manifest](../data/manifests/aminer_dblp_v10_manifest.json)
-- [SHA-256 file](../data/manifests/aminer_dblp_v10.sha256)
+- [Nguồn gốc dữ liệu](data/provenance.md)
+- [Manifest gói lưu trữ thô](../data/manifests/aminer_dblp_v10_manifest.json)
+- [Tệp SHA-256](../data/manifests/aminer_dblp_v10.sha256)
 
-Recorded source URL:
+URL nguồn đã ghi nhận:
 
 https://lfs.aminer.cn/lab-datasets/citation/dblp.v10.zip
 
-Check AMiner's usage terms before downloading or redistributing the archive or derived data.
+Kiểm tra điều khoản sử dụng của AMiner trước khi tải về hoặc phân phối lại gói lưu trữ hay dữ liệu phái sinh.
 
-Create a local raw-data directory:
+Tạo thư mục lưu dữ liệu thô cục bộ:
 
 ~~~bash
 mkdir -p data/raw
 ~~~
 
-After downloading the archive to data/raw/dblp.v10.zip, verify its checksum:
+Sau khi tải gói lưu trữ về data/raw/dblp.v10.zip, xác minh checksum:
 
 ~~~bash
 sha256sum data/raw/dblp.v10.zip
 cat data/manifests/aminer_dblp_v10.sha256
 ~~~
 
-On Windows PowerShell:
+Trên Windows PowerShell:
 
 ~~~powershell
 Get-FileHash data/raw/dblp.v10.zip -Algorithm SHA256
 ~~~
 
-Inspect and extract:
+Kiểm tra nội dung và giải nén:
 
 ~~~bash
 unzip -l data/raw/dblp.v10.zip
@@ -218,15 +218,15 @@ unzip -q data/raw/dblp.v10.zip -d data/raw/dblp.v10
 find data/raw -type f -name 'dblp-ref-*.json' -print
 ~~~
 
-The extraction layout can vary. Use the directory that actually contains dblp-ref-*.json as the input directory. Do not assume that every machine uses the same extracted path.
+Cấu trúc thư mục sau giải nén có thể khác nhau. Hãy dùng đúng thư mục thực sự chứa các tệp dblp-ref-*.json làm thư mục đầu vào. Không giả định mọi máy đều có cùng đường dẫn sau giải nén.
 
-## 8. Run the Data-Processing Pipeline
+## 8. Chạy Pipeline xử lý dữ liệu
 
-Implementation entry point: [scripts/prepare_graph_data.py](../scripts/prepare_graph_data.py).
+Điểm vào triển khai: [scripts/prepare_graph_data.py](../scripts/prepare_graph_data.py).
 
-The example below assumes the raw JSONL files are under data/raw/dblp.v10/dblp-ref/. Replace the input path if your archive extracts to a different layout.
+Ví dụ dưới đây giả định các tệp JSONL thô nằm trong data/raw/dblp.v10/dblp-ref/. Hãy thay đường dẫn đầu vào nếu gói lưu trữ của bạn giải nén theo bố cục khác.
 
-Choose a **new, versioned output directory**. Never reuse an existing canonical directory for an exploratory run.
+Chọn một **thư mục đầu ra mới, có đánh phiên bản**. Tuyệt đối không dùng lại thư mục chuẩn (canonical) sẵn có cho lượt chạy thử nghiệm.
 
 ~~~bash
 python scripts/prepare_graph_data.py \
@@ -236,49 +236,49 @@ python scripts/prepare_graph_data.py \
   --data-contract-version 1.0.0
 ~~~
 
-The output path is an example. Choose a unique name that does not already contain data.
+Đường dẫn đầu ra trên chỉ là ví dụ. Hãy chọn một tên duy nhất chưa chứa dữ liệu.
 
-### Main CLI options
+### Các tùy chọn CLI chính
 
-| Option | Purpose |
+| Tùy chọn | Mục đích |
 |---|---|
-| --input-dir | Directory containing dblp-ref-*.json files |
-| --input-files | Explicit input file list; takes precedence over --input-dir |
-| --output-dir | Required target directory |
-| --overwrite | Explicitly allows replacing a non-empty output directory; avoid for canonical data |
-| --progress-interval | Log progress every N physical lines; default 100,000 |
-| --temp-dir | Directory for the temporary SQLite index |
-| --contract-direction paper_to_ref | Use approved direction citing_paper_id → cited_paper_id |
-| --data-contract-version 1.0.0 | Record the approved contract version |
+| --input-dir | Thư mục chứa các tệp dblp-ref-*.json |
+| --input-files | Danh sách tệp đầu vào tường minh; có độ ưu tiên cao hơn --input-dir |
+| --output-dir | Thư mục đích bắt buộc |
+| --overwrite | Cho phép ghi đè tường minh lên thư mục đầu ra không rỗng; tránh dùng với dữ liệu chuẩn |
+| --progress-interval | Ghi log tiến độ sau mỗi N dòng vật lý; mặc định 100,000 |
+| --temp-dir | Thư mục chứa chỉ mục SQLite tạm thời |
+| --contract-direction paper_to_ref | Dùng chiều trích dẫn đã phê duyệt citing_paper_id → cited_paper_id |
+| --data-contract-version 1.0.0 | Ghi nhận phiên bản contract đã phê duyệt |
 
-### Verify the output
+### Xác minh đầu ra
 
-Inspect at least:
+Kiểm tra tối thiểu các tệp sau:
 
-- manifest.json: processing status, contract version, direction, input/output identity, checksums and counts.
-- reports/data_quality/quality_summary.json: data-quality counters and invariant results.
-- reports/reference_direction_evidence.json: supporting evidence for citation direction.
-- quarantine/: malformed/conflicting paper records and invalid reference entries.
-- README_HANDOFF.md: human-readable handoff notes (when directed canonical output is produced).
+- manifest.json: trạng thái xử lý, phiên bản contract, chiều trích dẫn, định danh đầu vào/đầu ra, checksum và các bộ đếm.
+- reports/data_quality/quality_summary.json: các chỉ số chất lượng dữ liệu và kết quả kiểm tra bất biến.
+- reports/reference_direction_evidence.json: bằng chứng xác thực chiều trích dẫn.
+- quarantine/: các bản ghi bài báo sai định dạng/xung đột và các mục tham chiếu không hợp lệ.
+- README_HANDOFF.md: ghi chú bàn giao dễ đọc cho người dùng (khi đầu ra chuẩn có hướng được sinh ra).
 
-For canonical downstream use, require processing_status SUCCESS, data_contract_version 1.0.0, reference_direction_status RESOLVED and invariants_check.all_passed true. Follow the authoritative [Data Contract v1.0.0](data/data-contract-v1.md) and [Processing Usage](data/processing_usage.md).
+Để sử dụng chuẩn ở các tầng hạ lưu, bắt buộc phải có processing_status là SUCCESS, data_contract_version là 1.0.0, reference_direction_status là RESOLVED và invariants_check.all_passed là true. Tuân thủ tài liệu chính thức [Data Contract v1.0.0](data/data-contract-v1.md) và [Hướng dẫn xử lý dữ liệu](data/processing_usage.md).
 
-## 9. Run the Graph Pipeline
+## 9. Chạy Pipeline đồ thị
 
-Implementation entry point: python -m scripts.graph.pipeline.
+Điểm vào triển khai: python -m scripts.graph.pipeline.
 
-Graph construction must consume an approved canonical handoff through its manifest. The repository reports that the canonical v1.0.0 handoff was created at the runtime location data/processed/aminer_dblp_v10/v2/. That dataset directory is not stored in Git; obtain it from the team's approved storage and verify its manifest and checksums before running.
+Quá trình dựng đồ thị bắt buộc phải tiêu thụ gói bàn giao chuẩn đã phê duyệt thông qua manifest của nó. Repository ghi nhận rằng gói bàn giao chuẩn v1.0.0 được tạo tại vị trí runtime data/processed/aminer_dblp_v10/v2/. Thư mục dữ liệu này không được lưu trong Git; hãy lấy từ kho lưu trữ đã phê duyệt của nhóm và xác minh manifest cùng checksum trước khi chạy.
 
-Before execution:
+Trước khi thực thi:
 
-1. Confirm the manifest declares the approved Data Contract v1.0.0.
-2. Confirm processing_status is SUCCESS and reference_direction_status is RESOLVED.
-3. Confirm the declared node, edge and unresolved-reference files exist and match their manifest.
-4. Configure the Spark/Hadoop environment and HDFS permissions.
-5. Choose an output root that does not overlap the source input root.
-6. Generate a new run ID for this execution.
+1. Xác nhận manifest khai báo Data Contract v1.0.0 đã phê duyệt.
+2. Xác nhận processing_status là SUCCESS và reference_direction_status là RESOLVED.
+3. Xác nhận các tệp nút, cạnh và tham chiếu chưa phân giải được khai báo đều tồn tại và khớp với manifest.
+4. Cấu hình môi trường Spark/Hadoop và quyền trên HDFS.
+5. Chọn thư mục gốc đầu ra không chồng lấn với thư mục gốc đầu vào.
+6. Tạo một run ID mới cho lượt thực thi này.
 
-Example based on the [Graph Pipeline Runbook](graph/graph_pipeline_runbook.md):
+Ví dụ dựa trên [Graph Pipeline Runbook](graph/graph_pipeline_runbook.md):
 
 ~~~bash
 set -o pipefail
@@ -295,9 +295,9 @@ python3 -m scripts.graph.pipeline \
   --target-part-mib 128
 ~~~
 
-This command assumes HDFS is already configured and reachable. It does not start HDFS or provision Spark services.
+Lệnh này giả định HDFS đã được cấu hình sẵn và có thể truy cập. Lệnh không tự khởi động HDFS hay cấp phát các dịch vụ Spark.
 
-### Inspect the published run
+### Kiểm tra lượt chạy đã công bố
 
 ~~~bash
 RUN="$GRAPH/runs/run_id=$RUN_ID"
@@ -309,15 +309,15 @@ hdfs dfs -cat "$RUN/reports/graph_stats.json"
 hdfs dfs -cat "$RUN/manifest/graph_manifest.json"
 ~~~
 
-A failed or blocked attempt is retained under the failed run area with diagnostics. A diagnostic manifest under failed does not mean the graph was published successfully. Use a new run ID for every retry.
+Một lượt chạy thất bại hoặc bị chặn sẽ được lưu giữ trong khu vực failed kèm theo tệp chẩn đoán. Một manifest chẩn đoán nằm trong failed không có nghĩa là đồ thị đã được công bố thành công. Luôn dùng một run ID mới cho mỗi lần chạy lại.
 
-See the [Graph Construction Guide](graph/graph_construction_guide.md), [Graph Storage Layout](graph/graph_storage_layout.md) and [Graph Pipeline Runbook](graph/graph_pipeline_runbook.md) for environment-specific procedures.
+Xem [Hướng dẫn dựng đồ thị](graph/graph_construction_guide.md), [Graph Storage Layout](graph/graph_storage_layout.md) và [Graph Pipeline Runbook](graph/graph_pipeline_runbook.md) để biết quy trình theo từng môi trường cụ thể.
 
-## 10. Common Setup Problems
+## 10. Các sự cố thiết lập thường gặp
 
-For detailed diagnosis, commands and recovery guidance, use the [Troubleshooting Guide](troubleshooting.md).
+Để xem chẩn đoán chi tiết, câu lệnh kiểm tra và hướng dẫn khôi phục, sử dụng [Hướng dẫn xử lý sự cố](troubleshooting.md).
 
-Common first checks:
+Các lệnh kiểm tra nhanh ban đầu:
 
 ~~~bash
 python --version
@@ -328,11 +328,11 @@ hdfs getconf -confKey fs.defaultFS
 hdfs dfs -ls /
 ~~~
 
-## 11. What to Read Next
+## 11. Nên đọc gì tiếp theo
 
-- [Documentation Hub](README.md): choose a reading path by role or question.
-- [Data Contract v1.0.0](data/data-contract-v1.md): canonical field semantics and citation direction.
-- [Graph Data Contract](graph/graph_data_contract.md): node/edge schema and graph invariants.
-- [Graph Storage Layout](graph/graph_storage_layout.md): staging, successful and failed run structure.
-- [Graph Pipeline Runbook](graph/graph_pipeline_runbook.md): run, inspect, compare and recover graph runs.
-- [Contributing Guide](../CONTRIBUTING.md): branch, commit, test and pull-request requirements.
+- [Trung tâm tài liệu](README.md): chọn lộ trình đọc theo vai trò hoặc câu hỏi.
+- [Data Contract v1.0.0](data/data-contract-v1.md): ngữ nghĩa trường dữ liệu chuẩn và chiều trích dẫn.
+- [Graph Data Contract](graph/graph_data_contract.md): schema nút/cạnh và các bất biến đồ thị.
+- [Graph Storage Layout](graph/graph_storage_layout.md): cấu trúc staging, lượt chạy thành công và lượt chạy thất bại.
+- [Graph Pipeline Runbook](graph/graph_pipeline_runbook.md): chạy, kiểm tra, đối chiếu và khôi phục các lượt chạy đồ thị.
+- [Hướng dẫn đóng góp](../CONTRIBUTING.md): yêu cầu về nhánh, commit, kiểm thử và pull request.

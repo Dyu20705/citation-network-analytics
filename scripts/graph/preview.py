@@ -1,4 +1,4 @@
-"""Draw a small directed SVG from one published CG-02 run."""
+"""Vẽ ảnh xem trước SVG mẫu nhỏ của đồ thị có hướng từ một lượt chạy CG-02 đã công bố."""
 
 import argparse
 import json
@@ -33,7 +33,7 @@ def local_path(location):
 
 
 def part_records(directory):
-    """Yield rows in part-file order without loading a dataset into memory."""
+    """Duyệt từng bản ghi theo thứ tự tệp `part-*.json` theo chế độ streaming, không nạp cả tập dữ liệu vào RAM."""
     if not directory.startswith("hdfs://"):
         for part in sorted(local_path(directory).glob("part-*.json")):
             with part.open(encoding="utf-8") as stream:
@@ -50,8 +50,8 @@ def part_records(directory):
             part = uri._replace(path=part).geturl()
         with subprocess.Popen(
             hdfs_command("-cat", part), stdout=subprocess.PIPE,
-            # Sampling closes the pipe early. A nonzero exit before the limit
-            # is still reported, but the intentional broken pipe stays quiet.
+            # Lấy mẫu sẽ đóng pipe sớm khi đủ giới hạn; ẩn thông báo broken pipe từ `hdfs dfs -cat`
+            # nhưng vẫn báo lỗi nếu tiến trình kết thúc khác 0 trước khi đạt ngưỡng.
             stderr=subprocess.DEVNULL, text=True, encoding="utf-8",
         ) as process:
             try:
@@ -146,7 +146,9 @@ def draw_preview(edges, isolated_nodes, edge_count):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Draw a small directed SVG from one published CG-02 run."
+    )
     parser.add_argument("--run-dir", required=True, help="Published run directory (local path or hdfs:// URI)")
     parser.add_argument("--output", type=Path, required=True, help="New local SVG file")
     parser.add_argument("--limit", type=int, choices=range(1, 13), default=8)

@@ -1,4 +1,4 @@
-"""Spark pipeline for validating and publishing directed citation graphs."""
+"""Pipeline PySpark kiểm định cấu trúc và công bố đồ thị trích dẫn có hướng."""
 
 import argparse
 import json
@@ -13,7 +13,6 @@ from scripts.graph.run_manager import (
     FAILED,
     PASS_WITH_WARNINGS,
     SUCCESS,
-    HadoopFileSystem,
     LocalFileSystem,
     RunConflictError,
     RunManager,
@@ -250,7 +249,7 @@ def output_partition_count(byte_size, record_count, target_part_mib):
 
 
 def _write_graph_data(dataframe, output_path, partitions):
-    """Write schema-preserving JSONL without collecting graph rows."""
+    """Ghi JSONL bảo toàn đầy đủ schema và trường null mà không collect dữ liệu đồ thị về driver."""
     current = dataframe.rdd.getNumPartitions()
     if partitions < current:
         dataframe = dataframe.coalesce(partitions)
@@ -355,7 +354,7 @@ def _write_exception_diagnostics(
     unresolved_references_input_path,
     validation,
 ):
-    """Fill missing diagnostic reports before retaining an exceptional run."""
+    """Bổ sung các báo cáo chẩn đoán còn thiếu trước khi chuyển lượt chạy gặp ngoại lệ sang `failed/`."""
     filesystem = manager.filesystem
     failure_reason = f"{type(exception).__name__}: {exception}"
     report_specs = (
@@ -658,8 +657,8 @@ def run_pipeline(args, spark=None):
         )
 
         print("Checking graph structure with Spark...", file=sys.stderr, flush=True)
-        # Cache only the ID projection and edges on executor disks so repeated
-        # validation actions do not reparse the multi-gigabyte source files.
+        # Chỉ lưu đệm (persist) cột paper_id và bảng cạnh trên đĩa executor để các thao tác
+        # kiểm định lặp lại không phải phân tích lại nhiều tệp JSONL nguồn dung lượng lớn.
         node_ids = nodes.select("paper_id").persist(StorageLevel.DISK_ONLY)
         edges = edges.persist(StorageLevel.DISK_ONLY)
         try:

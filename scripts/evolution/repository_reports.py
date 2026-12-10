@@ -1,4 +1,4 @@
-"""Read committed graph/analytics reports without loading or recomputing the graph."""
+"""Đọc trực tiếp các báo cáo đồ thị/phân tích đã commit trong Git mà không cần nạp hay tính lại toàn bộ đồ thị."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def _number(value, integer=False):
 
 
 def parse_rankings(markdown):
-    """Preserve each reported list and its original order, including nulls."""
+    """Phân tích các bảng xếp hạng Top-K trong báo cáo Markdown, giữ nguyên thứ hạng gốc và giá trị null."""
     result = {}
     for metric in RANK_METRICS:
         match = re.search(rf"^## Top (\d+) by `{metric}`\s*$([\s\S]*?)(?=^## |\Z)", markdown, re.MULTILINE)
@@ -64,7 +64,7 @@ def parse_rankings(markdown):
 
 
 def histogram_bins(histogram):
-    """Combine exact counts into [0], [1], [2..3], [4..7], ... buckets."""
+    """Gom tần suất bậc chính xác vào các khoảng lũy thừa 2: `[0]`, `[1]`, `[2..3]`, `[4..7]`, ..."""
     counts = {}
     maximum = max((row["degree"] for row in histogram), default=0)
     for row in histogram:
@@ -99,8 +99,8 @@ class RepositoryReportStore:
         documents = {}
         self.sources = []
         for relative in REPORT_PATHS:
-            # Read blobs from one pinned commit: untracked archives, fixture
-            # outputs and working-tree edits cannot become report input.
+            # Đọc blob từ đúng một commit cố định: các tệp lưu trữ untracked, fixture hoặc chỉnh sửa
+            # chưa commit trong working tree không thể vô tình trở thành đầu vào báo cáo.
             raw = subprocess.run(["git", "cat-file", "blob", f"{self.revision}:{relative}"],
                                  cwd=self.root, check=True, capture_output=True).stdout
             if len(raw) > 4 * 1024 * 1024:

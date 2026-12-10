@@ -1,4 +1,4 @@
-"""Spark-free tests of readiness, scoped filtering and HTTP behavior."""
+"""Kiểm thử không phụ thuộc Spark cho kiểm tra sẵn sàng, lọc theo phạm vi và HTTP API của dashboard."""
 
 import hashlib
 import json

@@ -1,9 +1,8 @@
-"""Repository-only dashboard: use committed observations and preserve their scope."""
+"""Kiểm thử chế độ dashboard đọc báo cáo từ Git: chỉ dùng bằng chứng đã commit và giữ nguyên phạm vi thống kê."""
 
 import json
 import subprocess
 import threading
-from pathlib import Path
 from urllib.request import urlopen
 
 import pytest

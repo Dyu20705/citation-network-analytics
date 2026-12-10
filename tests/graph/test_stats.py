@@ -16,7 +16,7 @@ if pyspark is not None:
 @unittest.skipUnless(pyspark is not None, "PySpark is required for graph stats tests")
 class GraphStatsTest(unittest.TestCase):
     def test_density_for_valid_directed_graph(self):
-        # 3 nodes, 2 directed edges: 2 / (3 * 2)
+        # 3 nút, 2 cạnh có hướng: mật độ = 2 / (3 * 2) = 1/3.
         self.assertAlmostEqual(
             calculate_density(3, 2),
             1 / 3,

@@ -1,4 +1,4 @@
-"""P1 Community Detection via Spark DataFrame Label Propagation (non-blocking)."""
+"""Phát hiện cộng đồng (P1, không chặn pipeline) bằng thuật toán Label Propagation trên Spark DataFrame."""
 
 from __future__ import annotations
 
@@ -14,11 +14,11 @@ def compute_label_propagation(
     *,
     max_iter: int = 5,
 ) -> tuple[DataFrame, dict[str, Any]]:
-    """Run undirected Label Propagation using pure Spark DataFrame operations.
+    """Chạy Label Propagation trên phiên bản đồ thị vô hướng thuần Spark DataFrame.
 
-    Each node starts with ``community_id = paper_id``. At each iteration, nodes
-    adopt the most frequent neighbor community (tie-breaking by smallest
-    ``community_id``). Isolated nodes retain their own ``paper_id``.
+    Mỗi nút khởi tạo ``community_id = paper_id``. Ở mỗi vòng, nút nhận nhãn cộng đồng
+    xuất hiện nhiều nhất trong các nút lân cận (phá hòa theo thứ tự từ điển nhỏ nhất
+    của ``community_id``). Nút cô lập giữ nguyên ``paper_id`` của chính nó.
     """
     node_ids = (
         nodes_df.select(F.col("paper_id").cast("string").alias("paper_id"))

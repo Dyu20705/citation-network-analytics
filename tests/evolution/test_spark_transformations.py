@@ -1,4 +1,4 @@
-"""Spark fixtures for evolution transformations (no production data or HDFS)."""
+"""Kiểm thử trên fixture Spark cho các phép biến đổi evolution (không dùng dữ liệu production hay HDFS)."""
 
 import pytest
 from pyspark.sql import SparkSession, types as T

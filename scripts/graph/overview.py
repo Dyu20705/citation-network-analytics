@@ -1,4 +1,4 @@
-"""Draw all citation edges of a published run, grouped by publication period."""
+"""Tổng hợp và vẽ biểu đồ luồng SVG toàn bộ cạnh trích dẫn theo giai đoạn năm xuất bản từ lượt chạy đã công bố."""
 
 import argparse
 import subprocess
@@ -29,7 +29,7 @@ def period_for(year):
 
 
 def summarize_graph(spark, manifest):
-    """Collect only period totals and period pairs, never individual edges."""
+    """Chỉ thu về driver tổng bài báo theo giai đoạn và ma trận luồng giữa các giai đoạn, không bao giờ collect từng cạnh."""
     outputs = manifest["outputs"]
     counts = manifest["counts"]
     nodes = (
@@ -155,7 +155,9 @@ def draw_overview(papers, flows):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Draw all citation edges of a published run, grouped by publication period."
+    )
     parser.add_argument("--run-dir", required=True, help="Published run directory (local or hdfs://)")
     parser.add_argument("--output", required=True, type=Path, help="New local SVG file")
     args = parser.parse_args()

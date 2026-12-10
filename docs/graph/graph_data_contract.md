@@ -1,128 +1,128 @@
-# Citation Graph Data Contract
+# Hợp đồng Dữ liệu Đồ thị Trích dẫn (Citation Graph Data Contract)
 
-**Owner:** Đức Hiếu (`DHieu2105`) — Graph Construction  
-**Status:** `APPROVED` — Aligned with [Data Contract v1.0.0](../data/data-contract-v1.md) (Project Lead `Dyu20705` — `2026-11-28`); ready for CG execution using `data/processed/aminer_dblp_v10/v2/`  
-**Graph contract version:** 1.0.0  
-**Dataset:** AMiner DBLP-Citation-network V10
+**Người phụ trách:** Đức Hiếu (`DHieu2105`) — Graph Construction  
+**Trạng thái:** `APPROVED` — Đồng bộ với [Data Contract v1.0.0](../data/data-contract-v1.md) (Project Lead `Dyu20705` — `2026-11-28`); sẵn sàng thực thi CG bằng `data/processed/aminer_dblp_v10/v2/`  
+**Phiên bản hợp đồng đồ thị:** 1.0.0  
+**Bộ dữ liệu:** AMiner DBLP-Citation-network V10
 
-## 1. Purpose and scope
+## 1. Mục đích và phạm vi
 
-This contract defines the smallest stable directed-graph representation shared by Spark Graph Construction, Hadoop MapReduce, and Ranking & Evaluation. The graph is represented as a node dataset and a directed edge-list dataset. The edge list is the primary graph representation.
+Hợp đồng này quy định biểu diễn đồ thị có hướng tối giản và ổn định dùng chung cho Spark Graph Construction, Hadoop MapReduce và Ranking & Evaluation. Đồ thị được biểu diễn bằng một tập dữ liệu nút và một tập dữ liệu danh sách cạnh có hướng. Danh sách cạnh là biểu diễn chính của đồ thị.
 
-The approved [DE-04 Data Contract v1.0.0](../data/data-contract-v1.md) (`APPROVED — Project Lead Dyu20705 — 2026-11-28`) defines the canonical schema, citation direction, and serialization. DE-07's canonical handoff at `data/processed/aminer_dblp_v10/v2/manifest.json` is verified and ready for Graph Construction preflight. The [construction guide](graph_construction_guide.md) shows how to use the processed `v2` handoff.
+Tài liệu [DE-04 Data Contract v1.0.0](../data/data-contract-v1.md) đã được phê duyệt (`APPROVED — Project Lead Dyu20705 — 2026-11-28`) quy định schema canonical, chiều trích dẫn và định dạng tuần tự hóa. Gói bàn giao canonical DE-07 tại `data/processed/aminer_dblp_v10/v2/manifest.json` đã được xác minh và sẵn sàng cho bước kiểm tra tiền điều kiện (preflight) của Graph Construction. Xem [hướng dẫn xây dựng đồ thị](graph_construction_guide.md) về cách sử dụng gói bàn giao đã xử lý `v2`.
 
-## 2. Graph semantics
+## 2. Ngữ nghĩa đồ thị
 
-The simple directed graph is `G = (V, E)`.
+Đồ thị đơn có hướng được ký hiệu là `G = (V, E)`.
 
-- (V) is the set of unique, valid `paper_id` values in the canonical `papers_clean.jsonl` input.
-- (E) is the set of unique internal citation pairs whose two endpoints both belong to (V).
-- An edge `u -> v` means **paper u cites paper v**.
-- The serialized edge fields are `citing_paper_id` and `cited_paper_id`.
-- A paper referenced by another paper is not created as a node unless it exists in the canonical node input.
-- Unresolved/external reference targets are retained only in upstream audit data and are excluded from (E).
+- `(V)` là tập hợp các giá trị `paper_id` hợp lệ, duy nhất trong đầu vào canonical `papers_clean.jsonl`.
+- `(E)` là tập hợp các cặp trích dẫn nội bộ duy nhất mà cả hai đầu mút đều thuộc `(V)`.
+- Một cạnh `u -> v` mang nghĩa **bài báo u trích dẫn bài báo v**.
+- Các trường cạnh được tuần tự hóa là `citing_paper_id` và `cited_paper_id`.
+- Một bài báo được bài báo khác tham chiếu sẽ không được tạo thành nút nếu nó không tồn tại trong tập đầu vào nút canonical.
+- Các đích tham chiếu chưa phân giải/bên ngoài chỉ được lưu giữ trong dữ liệu kiểm toán upstream và bị loại khỏi `(E)`.
 
-**Approved direction:** `citing_paper_id -> cited_paper_id`; the source paper cites the destination paper. The matching manifest value is `reference_direction_status=RESOLVED` and publication requires a verified DE-07 handoff. Do not reverse this mapping.
+**Chiều trích dẫn đã phê duyệt:** `citing_paper_id -> cited_paper_id`; bài báo nguồn trích dẫn bài báo đích. Giá trị tương ứng trong manifest là `reference_direction_status=RESOLVED` và việc công bố yêu cầu một gói bàn giao DE-07 đã xác minh. Tuyệt đối không đảo ngược ánh xạ này.
 
-## 3. Input datasets
+## 3. Các tập dữ liệu đầu vào
 
-The expected DE-07 handoff consists of:
+Gói bàn giao DE-07 kỳ vọng bao gồm:
 
-| Logical input | Expected artifact | Use |
+| Đầu vào logic | Tạo tác kỳ vọng | Mục đích sử dụng |
 |---|---|---|
-| Canonical nodes | `papers_clean.jsonl` | Defines (V) and node metadata |
-| Internal directed edges | `citation_edges_internal.jsonl` | Defines candidate (E), after validation |
-| Unresolved targets | `reference_targets_unresolved.jsonl` | Audit only; never used to create graph nodes or internal edges |
-| Handoff manifest | `manifest.json` | Provenance, contract version, status, file sizes, counts and SHA-256 |
-| Quality report | `reports/data_quality/quality_summary.json` | Upstream reconciliation and quality status |
-| Direction evidence | `reports/reference_direction_evidence.json` | Supporting evidence only; does not replace a verified DE-07 handoff |
+| Nút canonical | `papers_clean.jsonl` | Định nghĩa `(V)` và metadata của nút |
+| Cạnh nội bộ có hướng | `citation_edges_internal.jsonl` | Định nghĩa tập ứng viên `(E)` trước khi kiểm định |
+| Đích chưa phân giải | `reference_targets_unresolved.jsonl` | Chỉ kiểm toán; không bao giờ dùng để tạo nút đồ thị hoặc cạnh nội bộ |
+| Manifest bàn giao | `manifest.json` | Nguồn gốc, phiên bản hợp đồng, trạng thái, dung lượng tệp, số lượng bản ghi và SHA-256 |
+| Báo cáo chất lượng | `reports/data_quality/quality_summary.json` | Đối khớp và trạng thái chất lượng từ upstream |
+| Bằng chứng chiều trích dẫn | `reports/reference_direction_evidence.json` | Chỉ là bằng chứng bổ trợ; không thay thế gói bàn giao DE-07 đã xác minh |
 
-Resolve all input paths from the `output_files` entries in the DE-07 manifest. The unresolved-target entry must use the canonical filename `reference_targets_unresolved.jsonl`; if it is absent or its declared file is unavailable, block the graph run. Do not infer paths or accept legacy names as aliases. `citation_edges_external.jsonl` and `reference_pairs_external_unresolved.jsonl` are legacy producer outputs, not substitutes without an approved migration rule.
+Phân giải toàn bộ đường dẫn đầu vào từ các mục `output_files` trong manifest DE-07. Mục đích chưa phân giải bắt buộc phải dùng tên tệp canonical `reference_targets_unresolved.jsonl`; nếu mục này vắng mặt hoặc tệp khai báo không khả dụng, phải chặn lượt chạy đồ thị (`BLOCKED`). Không suy diễn đường dẫn và không chấp nhận các tên cũ làm bí danh. `citation_edges_external.jsonl` và `reference_pairs_external_unresolved.jsonl` là đầu ra của phiên bản sinh dữ liệu cũ (legacy), không phải tệp thay thế hợp lệ nếu không có quy tắc chuyển đổi được phê duyệt.
 
-## 4. Logical schemas
+## 4. Schema logic
 
-### 4.1 Node record
+### 4.1 Bản ghi nút
 
-One JSON object per paper, keyed by `paper_id`.
+Mỗi bài báo là một đối tượng JSON, khóa chính là `paper_id`.
 
-| Field | Logical type | Nullability | Rule |
+| Trường | Kiểu logic | Khả năng Null | Quy tắc |
 |---|---|---|---|
-| `paper_id` | string | NOT NULL | Unique canonical identifier; preserve verbatim |
-| `title` | string | NULL | Preserve upstream value |
-| `authors` | array<string> | NULL | Nullable because upstream reports missing-author records |
-| `venue` | string | NULL | Preserve empty string separately from null |
-| `year` | integer | NULL | Preserve upstream value |
-| `n_citation_source` | integer | NULL | Source metadata only; not graph in-degree |
-| `abstract` | string | NULL | Preserve upstream value |
-| `metadata_quality_flags` | array<string> | NOT NULL | Empty array when no flags; preserve upstream flags |
-| `extra_fields_json` | string | NULL | Required key; value may be null |
+| `paper_id` | string | NOT NULL | Định danh canonical duy nhất; giữ nguyên nguyên văn |
+| `title` | string | NULL | Giữ nguyên giá trị từ upstream |
+| `authors` | array<string> | NULL | Có thể null do upstream ghi nhận các bản ghi thiếu tác giả |
+| `venue` | string | NULL | Giữ nguyên chuỗi rỗng tách biệt với `null` |
+| `year` | integer | NULL | Giữ nguyên giá trị từ upstream |
+| `n_citation_source` | integer | NULL | Chỉ là metadata nguồn; không phải bậc vào đồ thị |
+| `abstract` | string | NULL | Giữ nguyên giá trị từ upstream |
+| `metadata_quality_flags` | array<string> | NOT NULL | Mảng rỗng khi không có cờ; giữ nguyên các cờ từ upstream |
+| `extra_fields_json` | string | NULL | Khóa bắt buộc hiện diện; giá trị có thể là `null` |
 
-`authors` may be null; when non-null it is an array of strings. Every node record must include all schema keys, including `extra_fields_json`, even when its value is null. This table is a graph integration summary, not a replacement for the authoritative Data Contract.
+`authors` có thể là `null`; khi khác `null` phải là mảng chuỗi. Mọi bản ghi nút phải chứa đầy đủ tất cả các khóa schema, bao gồm `extra_fields_json`, ngay cả khi giá trị là `null`. Bảng này là tóm tắt tích hợp ở tầng đồ thị, không thay thế cho Data Contract chính thức.
 
-### 4.2 Directed edge record
+### 4.2 Bản ghi cạnh có hướng
 
-| Field | Logical type | Nullability | Rule |
+| Trường | Kiểu logic | Khả năng Null | Quy tắc |
 |---|---|---|---|
-| `citing_paper_id` | string | NOT NULL | Source/ citing node |
-| `cited_paper_id` | string | NOT NULL | Destination/ cited node |
+| `citing_paper_id` | string | NOT NULL | Nút nguồn / bài báo trích dẫn |
+| `cited_paper_id` | string | NOT NULL | Nút đích / bài báo được trích dẫn |
 
-Example:
+Ví dụ:
 
 ```json
 {"citing_paper_id":"paper-A","cited_paper_id":"paper-B"}
 ```
 
-This means paper-A cites paper-B. Do not reverse the fields in a downstream job.
+Bản ghi này nghĩa là paper-A trích dẫn paper-B. Không bao giờ đảo ngược hai trường này ở bất kỳ tác vụ downstream nào.
 
-## 5. Graph invariants
+## 5. Các bất biến của đồ thị (Graph Invariants)
 
-The published graph must satisfy all of the following:
+Đồ thị được công bố phải thỏa mãn tất cả các điều kiện sau:
 
-1. Every node has a non-null, non-empty `paper_id`.
-2. Node IDs are unique.
-3. Every edge has non-null, non-empty source and target IDs.
-4. No self-loop exists (`citing_paper_id != cited_paper_id`).
-5. No duplicate directed edge exists.
-6. Both endpoints of every edge exist in (V).
-7. Each audit row has a canonical source `paper_id` and a `reference_id` absent from `V`. Audit rows stay outside both published datasets.
-8. Counts reconcile with the input manifest and validation reports.
+1. Mọi nút đều có `paper_id` khác `null` và không rỗng.
+2. Các ID nút là duy nhất.
+3. Mọi cạnh đều có ID nguồn và ID đích khác `null` và không rỗng.
+4. Không tồn tại tự khuyên (`citing_paper_id != cited_paper_id`).
+5. Không tồn tại cạnh có hướng trùng lặp.
+6. Cả hai đầu mút của mọi cạnh đều tồn tại trong `(V)`.
+7. Mỗi dòng kiểm toán (audit row) có `paper_id` nguồn thuộc tập nút canonical và `reference_id` không nằm trong `V`. Các dòng kiểm toán nằm hoàn toàn ngoài cả hai tập dữ liệu được công bố.
+8. Các số đếm đối khớp hoàn toàn với manifest đầu vào và các báo cáo kiểm định.
 
-If an invariant fails—including duplicate directed edges, self-loops, or dangling endpoints—the run is FAILED/BLOCKED. Do not silently drop, deduplicate, repair, or reverse invalid input edges in the graph stage. Report the offending count and notify upstream owners.
+Nếu bất kỳ bất biến nào thất bại — bao gồm cạnh có hướng trùng lặp, tự khuyên hoặc đầu mút treo (dangling endpoints) — lượt chạy sẽ nhận trạng thái `FAILED`/`BLOCKED`. Không âm thầm loại bỏ, khử trùng, sửa chữa hoặc đảo chiều các cạnh đầu vào không hợp lệ ở giai đoạn xây dựng đồ thị. Ghi nhận số lượng vi phạm và thông báo cho nhóm phụ trách upstream.
 
-## 6. Serialization and compatibility
+## 6. Tuần tự hóa và tính tương thích
 
-- Canonical interchange format: UTF-8 JSON Lines (JSONL), one valid JSON object per physical line.
-- No UTF-8 BOM; lines use LF (`\n`) only, with no CRLF.
-- Preserve string IDs exactly; do not cast IDs to numbers.
-- Use explicit Spark schemas; never use schema inference on the full dataset.
-- Do not gzip a single monolithic input stream; HDFS/Spark/Hadoop must be able to split the data.
-- Keep node metadata separate from edge records. Never repeat title/authors/abstract on every edge.
-- Spark checks IDs and edges using distributed operations. The primary edge list and separate nodes support downstream jobs without an adjacency list, adjacency matrix, or graph database.
-- Apply the [part sizing policy](graph_storage_layout.md#4-file-format-and-partitioning) independently to nodes and edges.
+- Định dạng trao đổi canonical: UTF-8 JSON Lines (JSONL), mỗi dòng vật lý là một đối tượng JSON hợp lệ.
+- Không có UTF-8 BOM; các dòng chỉ dùng LF (`\n`), không dùng CRLF.
+- Bảo toàn chính xác ID dạng chuỗi; không ép kiểu ID sang số.
+- Sử dụng Spark schema tường minh; tuyệt đối không dùng suy diễn schema (`inferSchema`) trên toàn bộ tập dữ liệu.
+- Không nén gzip một luồng đầu vào đơn khối; HDFS/Spark/Hadoop phải có thể chia khối dữ liệu.
+- Lưu tách biệt metadata của nút khỏi bản ghi cạnh. Không bao giờ lặp lại title/authors/abstract trên từng cạnh.
+- Spark kiểm tra ID và cạnh bằng các phép toán phân tán. Danh sách cạnh chính cùng tập nút tách biệt đủ đáp ứng các tác vụ downstream mà không cần danh sách kề, ma trận kề hay cơ sở dữ liệu đồ thị.
+- Áp dụng [chính sách kích thước part](graph_storage_layout.md#4-file-format-and-partitioning) độc lập cho nút và cạnh.
 
-The concrete output serialization and field ordering must be aligned with Tuân Ngô (`vantuann205` — MapReduce) and Hoàng Phong (`punnohoang` — Ranking, Prediction & Evolution) before the implementation is marked complete.
+Định dạng tuần tự hóa đầu ra cụ thể và thứ tự trường phải được thống nhất với Tuân Ngô (`vantuann205` — MapReduce) và Hoàng Phong (`punnohoang` — Ranking, Prediction & Evolution) trước khi đánh dấu hoàn thành phần triển khai.
 
-## 7. Versioning
+## 7. Quản lý phiên bản
 
-- `graph_contract_version` versions this graph interface independently of the upstream `data_contract_version`.
-- Breaking changes to node/edge field names, types, direction, or semantics require a new MAJOR version and a new output version directory.
-- Every graph run has a unique `run_id`; never overwrite an existing published run.
-- A `graph_manifest.json` under `runs/` describes a successfully published graph. A `BLOCKED` or `FAILED` attempt may retain a diagnostic `graph_manifest.json` under `failed/`; that diagnostic is not evidence that a valid graph was published.
-- `graph_manifest.json` records the source manifest identity and contract version. `input_validation.json` records the SHA-256, byte size, and line count observed for each graph input.
+- `graph_contract_version` quản lý phiên bản giao diện đồ thị này độc lập với `data_contract_version` ở upstream.
+- Các thay đổi phá vỡ tương thích đối với tên trường nút/cạnh, kiểu dữ liệu, chiều hoặc ngữ nghĩa yêu cầu phiên bản MAJOR mới và một thư mục phiên bản đầu ra mới.
+- Mỗi lượt chạy đồ thị có một `run_id` duy nhất; tuyệt đối không ghi đè lên một lượt chạy đã công bố.
+- Tệp `graph_manifest.json` trong thư mục `runs/` mô tả một đồ thị đã công bố thành công. Một lượt chạy `BLOCKED` hoặc `FAILED` có thể giữ lại tệp `graph_manifest.json` chẩn đoán trong `failed/`; tệp chẩn đoán đó không phải bằng chứng rằng một đồ thị hợp lệ đã được công bố.
+- `graph_manifest.json` ghi nhận danh tính manifest nguồn và phiên bản hợp đồng. `input_validation.json` ghi nhận SHA-256, dung lượng byte và số dòng quan sát được cho từng đầu vào đồ thị.
 
-## 8. Ownership and handoff evidence
+## 8. Quyền sở hữu và bằng chứng bàn giao
 
-| Item | Owner / reviewer | Status / evidence |
+| Hạng mục | Người phụ trách / rà soát | Trạng thái / bằng chứng |
 |---|---|---|
-| Approved schema and direction decisions | Project Lead (`Dyu20705`) | `APPROVED` (`2026-11-28`) in [data-contract-v1.md](../data/data-contract-v1.md) |
-| DE-07 canonical handoff | Ngọc Bảo (`VuNgNgocBao04`) / DE-07 | `COMPLETED` (`2026-11-28`) at `data/processed/aminer_dblp_v10/v2/manifest.json` |
-| Graph contract and HDFS layout | Đức Hiếu (`DHieu2105`) | This document and [graph_storage_layout.md](graph_storage_layout.md) |
-| MapReduce & Ranking/Prediction/Evolution alignment | Project Lead (`Dyu20705`), Tuân Ngô (`vantuann205`), Hoàng Phong (`punnohoang`) | Offline alignment confirmed by Project Lead (`2026-11-28`); ready for CG execution |
+| Các quyết định schema và chiều trích dẫn đã phê duyệt | Project Lead (`Dyu20705`) | `APPROVED` (`2026-11-28`) tại [data-contract-v1.md](../data/data-contract-v1.md) |
+| Gói bàn giao canonical DE-07 | Ngọc Bảo (`VuNgNgocBao04`) / DE-07 | `COMPLETED` (`2026-11-28`) tại `data/processed/aminer_dblp_v10/v2/manifest.json` |
+| Hợp đồng đồ thị và bố cục lưu trữ HDFS | Đức Hiếu (`DHieu2105`) | Tài liệu này và [graph_storage_layout.md](graph_storage_layout.md) |
+| Đồng bộ MapReduce & Ranking/Prediction/Evolution | Project Lead (`Dyu20705`), Tuân Ngô (`vantuann205`), Hoàng Phong (`punnohoang`) | Project Lead xác nhận đã thống nhất offline (`2026-11-28`); sẵn sàng thực thi CG |
 
-## 9. Handoff and review gates
+## 9. Cổng bàn giao và rà soát
 
-1. [Data Contract v1.0.0](../data/data-contract-v1.md) is approved and present in the repository.
-2. `v1/` is reconciled as exploratory/non-canonical and preserved untouched; `data/processed/aminer_dblp_v10/v2/` is the approved canonical `v1.0.0` DE-07 handoff.
-3. `v2/papers_clean.jsonl` includes `extra_fields_json`, `v2/manifest.json` declares `reference_targets_unresolved.jsonl`, `data_contract_version="1.0.0"`, `reference_direction_status="RESOLVED"`, and `invariants_check.all_passed=true`.
-4. Graph Construction (Đức Hiếu — `DHieu2105`) completed CG-02 against `v2/manifest.json` (3,079,007 nodes and 25,166,994 valid internal edges, 27 node parts / 23 edge parts).
-5. **Project Lead (`Dyu20705`) approved CG-02 (`2026-11-29`)** and authorized proceeding to the next stage: **MapReduce (`vantuann205`)** and **Ranking, Prediction & Evolution (`punnohoang`)** consuming the pinned `runs/run_id=...` graph manifest. Pipeline preflight and the [decision and review record](graph_storage_layout.md#7-decision-and-review-record) track downstream acceptance separately from successful validation.
+1. [Data Contract v1.0.0](../data/data-contract-v1.md) đã được phê duyệt và có mặt trong repository.
+2. `v1/` được phân loại là lượt chạy thăm dò/phi canonical và giữ nguyên không chỉnh sửa; `data/processed/aminer_dblp_v10/v2/` là gói bàn giao DE-07 canonical `v1.0.0` đã được phê duyệt.
+3. `v2/papers_clean.jsonl` bao gồm `extra_fields_json`, `v2/manifest.json` khai báo `reference_targets_unresolved.jsonl`, `data_contract_version="1.0.0"`, `reference_direction_status="RESOLVED"`, và `invariants_check.all_passed=true`.
+4. Graph Construction (Đức Hiếu — `DHieu2105`) đã hoàn thành CG-02 trên `v2/manifest.json` (3,079,007 nút và 25,166,994 cạnh nội bộ hợp lệ, 27 part nút / 23 part cạnh).
+5. **Project Lead (`Dyu20705`) đã phê duyệt CG-02 (`2026-11-29`)** và cho phép chuyển sang giai đoạn tiếp theo: **MapReduce (`vantuann205`)** và **Ranking, Prediction & Evolution (`punnohoang`)** tiêu thụ manifest đồ thị đã chốt tại `runs/run_id=...`. Bước preflight của pipeline và [hồ sơ quyết định và rà soát](graph_storage_layout.md#7-decision-and-review-record) theo dõi việc nghiệm thu downstream tách biệt với kết quả kiểm định thành công.

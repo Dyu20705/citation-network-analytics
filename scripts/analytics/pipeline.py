@@ -1,4 +1,4 @@
-"""Spark Graph Analytics CLI pipeline (Issue #31: GA-01)."""
+"""Pipeline CLI phân tích đồ thị trên Spark (Issue #31: GA-01)."""
 
 from __future__ import annotations
 
@@ -105,7 +105,7 @@ def _write_fs_bytes_atomic(target_path: str, staging_file: str, data: bytes, fs:
 
 
 def resolve_inputs(args: argparse.Namespace, spark: SparkSession | None = None) -> dict[str, Any]:
-    """Resolve nodes/edges paths and fail-closed validate upstream status from graph_manifest.json."""
+    """Phân giải đường dẫn nút/cạnh và kiểm tra fail-closed trạng thái xác thực từ `graph_manifest.json`."""
     if args.manifest:
         if _is_remote_uri(args.manifest):
             fs = filesystem_for_path(args.manifest, spark)
@@ -141,7 +141,7 @@ def resolve_inputs(args: argparse.Namespace, spark: SparkSession | None = None) 
         if not manifest_path.exists():
             raise FileNotFoundError(f"Manifest not found: {manifest_path}")
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        # graph_manifest.json may sit in <handoff>/manifest/graph_manifest.json
+        # graph_manifest.json có thể nằm trong thư mục con `<handoff>/manifest/graph_manifest.json`.
         base_dir = manifest_path.parent.parent if manifest_path.parent.name == "manifest" else manifest_path.parent
         val_report_path = base_dir / "reports" / "graph_validation.json"
         validation_status = manifest.get("validation_status")
@@ -207,7 +207,7 @@ def _resolve_output_locations(
     resolved_inputs: dict[str, Any],
     run_id: str,
 ) -> tuple[str, Path]:
-    """Keep synthetic outputs and reports outside all production locations."""
+    """Cô lập toàn bộ đầu ra và báo cáo của lượt chạy tổng hợp (synthetic) khỏi thư mục production."""
     if resolved_inputs["is_synthetic"]:
         synthetic_root = getattr(args, "synthetic_output_root", ".tmp_spark/analytics")
         if _is_remote_uri(synthetic_root):
@@ -265,7 +265,7 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
         node_count = nodes_df.select("paper_id").distinct().count()
         edge_count = edges_df.count()
 
-        # P0.1: Degree metrics & distributions
+        # P0.1: Tính chỉ số bậc và phân phối bậc.
         t_deg = time.monotonic()
         degree_df = compute_degree_metrics(nodes_df, edges_df).persist(StorageLevel.MEMORY_AND_DISK)
         degree_dist = compute_degree_distribution(
@@ -277,7 +277,7 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
             raise RuntimeError(f"Degree invariants failed: {degree_dist['invariants']}")
         deg_elapsed = round(time.monotonic() - t_deg, 3)
 
-        # P0.2: Iterative Spark DataFrame PageRank
+        # P0.2: Chạy PageRank lặp trên Spark DataFrame.
         t_pr = time.monotonic()
         pr_df, pr_meta = compute_pagerank(
             nodes_df,
@@ -301,7 +301,7 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
 
         job_status = "SUCCESS_WITH_WARNINGS" if warnings else "SUCCESS"
 
-        # Assemble canonical paper_metrics
+        # Tổng hợp bảng chuẩn paper_metrics trước khi ghi xuống vùng staging.
         paper_metrics_df = (
             degree_df.join(pr_df, on="paper_id", how="inner")
             .join(
@@ -323,7 +323,7 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
             )
         ).persist(StorageLevel.MEMORY_AND_DISK)
 
-        # Write to staging first and verify count BEFORE publishing
+        # Ghi ra vùng staging và đối chiếu số dòng TRƯỚC khi công bố.
         output_fs.make_directories(output_fs.parent(staging_metrics))
         staging_metrics_uri = _to_spark_uri(staging_metrics, spark)
         if args.output_format == "parquet":
@@ -337,8 +337,8 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
             raise RuntimeError(
                 f"Written paper_metrics count ({written_count}) != node_count ({node_count})"
             )
-        # The write materializes this cache; degree metrics are no longer
-        # needed independently after the assembled dataset has been persisted.
+        # Phép ghi ở trên đã hiện thực hóa bảng tổng hợp; giải phóng bộ nhớ đệm bậc và PageRank
+        # riêng lẻ để nhường RAM cho bước so sánh và phát hiện cộng đồng.
         if degree_df is not None:
             degree_df.unpersist()
             degree_df = None
@@ -346,13 +346,13 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
             pr_df.unpersist()
             pr_df = None
 
-        # P0.3: Comparison report (must succeed before publishing)
+        # P0.3: Báo cáo so sánh xếp hạng (bắt buộc thành công trước khi công bố).
         t_cmp = time.monotonic()
         comparison = compare_influence_metrics(paper_metrics_df, nodes_df, top_k=args.top_k)
         cmp_md = render_comparison_markdown(comparison, run_id=run_id)
         cmp_elapsed = round(time.monotonic() - t_cmp, 3)
 
-        # P1: Optional Label Propagation (non-blocking, staged before publish)
+        # P1: Phát hiện cộng đồng Label Propagation tùy chọn (không chặn pipeline nếu lỗi).
         p1_status: dict[str, Any] = {"executed": False, "status": "SKIPPED", "reason": "Not requested (--run-p1-lpa not set)"}
         staging_comm: str | None = None
         if args.run_p1_lpa:
@@ -382,7 +382,7 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
                     "error": str(exc),
                 }
 
-        # Write reports before making the run visible to downstream consumers.
+        # Ghi hoàn tất các báo cáo trước khi công bố lượt chạy cho tầng hạ lưu.
         (reports_dir / "ranking_comparison.md").write_text(cmp_md, encoding="utf-8")
         (reports_dir / "influence_analysis.md").write_text(cmp_md, encoding="utf-8")
         (reports_dir / "degree_distribution.json").write_text(
@@ -440,13 +440,12 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
         (reports_dir / "analytics_execution_report.md").write_text(exec_md, encoding="utf-8")
         (reports_dir / "execution_report.md").write_text(exec_md, encoding="utf-8")
 
-        # Expose the complete run (metrics and optional communities) with one
-        # directory rename. A failed publication cannot expose a partial run.
+        # Công bố nguyên tử toàn bộ lượt chạy (metrics và communities tùy chọn) bằng một lần đổi tên thư mục,
+        # bảo đảm lỗi giữa chừng không bao giờ để lộ kết quả dở dang.
         _publish_immutable_dir(staging_root, run_root, output_fs)
 
-        # latest.json is the final commit point for downstream consumers.
-        # Its staged file must live outside staging_root because the run
-        # directory has already been renamed.
+        # latest.json là điểm chốt cuối cùng cho tầng hạ lưu. Tệp tạm phải đặt ngoài staging_root
+        # vì thư mục lượt chạy đã được đổi tên sang vị trí chính thức ở bước trên.
         if not resolved["is_synthetic"]:
             latest_payload = {
                 "run_id": run_id,

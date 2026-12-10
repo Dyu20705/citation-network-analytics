@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify HDFS NameNode/DataNode health, project namespaces, and read/write permissions.
+# Kiểm chứng trạng thái NameNode/DataNode HDFS, cấu trúc thư mục dự án và quyền đọc/ghi của người dùng hiện tại.
 set -euo pipefail
 
 if [ -r /opt/cna/config/cna-env.sh ]; then

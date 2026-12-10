@@ -1,4 +1,4 @@
-"""Record parsing, paper metadata normalization, and canonical hashing."""
+"""Phân tích bản ghi, chuẩn hóa siêu dữ liệu bài báo và băm định danh chuẩn (canonical hash) theo Data Contract v1.0.0."""
 
 from __future__ import annotations
 
@@ -27,14 +27,14 @@ MAX_REASONABLE_YEAR = 2030
 
 @dataclass(frozen=True)
 class RawIdCheck:
-    """Result of validating the raw record's `id` field."""
+    """Kết quả kiểm tra hợp lệ cho trường `id` thô của bài báo."""
 
     paper_id: str | None
     error_reason: str | None
 
 
 def canonical_record_hash(raw_obj: dict[str, Any]) -> str:
-    """Compute deterministic SHA-256 hash of a raw JSON object after canonical serialization."""
+    """Tính mã băm SHA-256 tất định sau khi tuần tự hóa JSON theo thứ tự khóa cố định."""
     canonical_json = json.dumps(
         raw_obj,
         sort_keys=True,
@@ -45,7 +45,7 @@ def canonical_record_hash(raw_obj: dict[str, Any]) -> str:
 
 
 def validate_paper_id(raw_obj: dict[str, Any]) -> RawIdCheck:
-    """Validate `id` field without coercing invalid types."""
+    """Kiểm tra trường `id` mà không ép kiểu ngầm các giá trị sai kiểu."""
     if "id" not in raw_obj:
         return RawIdCheck(paper_id=None, error_reason="MISSING_PAPER_ID")
     raw_id = raw_obj["id"]
@@ -59,12 +59,12 @@ def validate_paper_id(raw_obj: dict[str, Any]) -> RawIdCheck:
 
 
 def is_valid_int(value: Any) -> bool:
-    """Return True if value is an int and not a bool."""
+    """Trả về True nếu là số nguyên chuẩn; loại trừ `bool` vì trong Python `bool` kế thừa từ `int`."""
     return isinstance(value, int) and not isinstance(value, bool)
 
 
 def extract_valid_year(raw_obj: dict[str, Any]) -> int | None:
-    """Extract `year` if it is a valid integer (excluding bool), else None."""
+    """Trích xuất trường `year` nếu là số nguyên hợp lệ, ngược lại trả về None."""
     if "year" not in raw_obj:
         return None
     val = raw_obj["year"]
@@ -81,7 +81,7 @@ def _normalize_optional_string(
     field_stats: dict[str, dict[str, int]],
     extra_fields: dict[str, Any],
 ) -> str | None:
-    """Normalize a string|null field without altering valid string values."""
+    """Chuẩn hóa trường `string | null` nhưng giữ nguyên giá trị chuỗi hợp lệ (không cắt/biến đổi nội dung)."""
     if key not in raw_obj:
         flags.append(f"MISSING_{upper_name}")
         field_stats[key]["missing"] += 1
@@ -110,7 +110,7 @@ def _normalize_abstract(
     field_stats: dict[str, dict[str, int]],
     extra_fields: dict[str, Any],
 ) -> str | None:
-    """Handle `abstract`, `abtract`, or both based on raw evidence."""
+    """Xử lý trường `abstract` cùng biến thể lỗi chính tả `abtract` có trong dữ liệu gốc AMiner V10."""
     has_abstract = "abstract" in raw_obj
     has_abtract = "abtract" in raw_obj
 
@@ -143,7 +143,6 @@ def _normalize_abstract(
         field_stats["abstract"]["valid"] += 1
         return val
 
-    # Both `abstract` and `abtract` are present.
     flags.append("BOTH_ABSTRACT_AND_ABTRACT_PRESENT")
     val_abs = raw_obj["abstract"]
     val_abt = raw_obj["abtract"]
@@ -153,7 +152,7 @@ def _normalize_abstract(
             raw_obj, "abstract", "ABSTRACT", flags, field_stats, extra_fields
         )
 
-    # Preserve `abtract` in extra_fields so nothing is silently lost.
+    # Bảo toàn giá trị `abtract` trong extra_fields theo Data Contract v1.0.0 để tránh mất dữ liệu thô khi hai trường khác nhau.
     extra_fields["abtract"] = val_abt
     if isinstance(val_abs, str) and val_abs != "":
         if isinstance(val_abt, str) and val_abt != "":
@@ -174,7 +173,7 @@ def normalize_paper_record(
     paper_id: str,
     field_stats: dict[str, dict[str, int]],
 ) -> dict[str, Any]:
-    """Normalize a validated raw JSON dict into the canonical paper schema."""
+    """Chuẩn hóa đối tượng JSON thô đã hợp lệ về schema bài báo chuẩn (PaperRecord)."""
     flags: list[str] = []
     extra_fields: dict[str, Any] = {}
 
@@ -192,7 +191,6 @@ def normalize_paper_record(
     )
     abstract = _normalize_abstract(raw_obj, flags, field_stats, extra_fields)
 
-    # Authors
     authors: list[str] | None = None
     if "authors" not in raw_obj:
         flags.append("MISSING_AUTHORS")
@@ -218,7 +216,6 @@ def normalize_paper_record(
                 flags.append("EMPTY_AUTHOR_ELEMENT")
             authors = raw_authors
 
-    # Year
     year: int | None = None
     if "year" not in raw_obj:
         flags.append("MISSING_YEAR")
@@ -240,7 +237,6 @@ def normalize_paper_record(
             else:
                 field_stats["year"]["valid"] += 1
 
-    # n_citation -> n_citation_source
     n_citation_source: int | None = None
     if "n_citation" not in raw_obj:
         flags.append("MISSING_N_CITATION")
@@ -262,7 +258,6 @@ def normalize_paper_record(
             n_citation_source = raw_ncit
             field_stats["n_citation"]["valid"] += 1
 
-    # References field-level quality flag
     if "references" not in raw_obj:
         flags.append("MISSING_REFERENCES")
         field_stats["references"]["missing"] += 1

@@ -15,7 +15,7 @@ Báo cáo tổng hợp bằng chứng thực thi từ shared **AWS EC2 developme
 | Dung lượng đĩa | `40G / 77G` (`53%`, còn trống `37G`, dưới ngưỡng `80%`) |
 | Sức khỏe tổng thể (`cna-healthcheck`) | `OVERALL STATUS: HEALTHY` (9/9 systemd services `active`) |
 
-**Version note:** the host snapshot reports Hadoop `3.5.0`, while the copied Stage C execution report records Hadoop `3.3.4`. The available artifacts do not establish whether these refer to different client/runtime and cluster distributions. Both reported values are preserved; this snapshot does not claim that Hadoop-version compatibility has been independently verified.
+**Ghi chú phiên bản:** bản chụp từ host báo cáo Hadoop `3.5.0`, trong khi báo cáo thực thi Stage C được sao chép lại ghi nhận Hadoop `3.3.4`. Các artifact hiện có chưa đủ căn cứ để khẳng định liệu đây có phải là các bản phân phối client/runtime và cluster khác nhau hay không. Cả hai giá trị được báo cáo đều được giữ nguyên; bản snapshot này không khẳng định tính tương thích giữa các phiên bản Hadoop đã được kiểm chứng độc lập.
 
 ## 2. Đối soát liên giai đoạn (Full AMiner DBLP-Citation V10)
 

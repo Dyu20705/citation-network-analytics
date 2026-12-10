@@ -1,120 +1,120 @@
-# Five-Member End-to-End Pipeline Runbook on Shared EC2
+# Sổ tay Pipeline End-to-End cho 5 Thành viên trên EC2 Dùng chung
 
-> **Scope:** Run the currently implemented Citation Network Analytics stages on the shared single-node EC2 development environment. This is a sample-scale development workflow, not a production or highly available deployment.
+> **Phạm vi:** Vận hành các giai đoạn hiện đã triển khai của Citation Network Analytics trên môi trường phát triển EC2 đơn nút dùng chung. Đây là luồng phát triển ở quy mô tập mẫu (sample-scale), không phải triển khai production hay cụm sẵn sàng cao (HA).
 
-**Related guides:** [Shared EC2 environment](shared-ec2-development-environment.md) · [EC2 operations](ec2-operations-runbook.md) · [Capacity report](resource-capacity-report.md) · [Data processing usage](../data/processing_usage.md) · [Graph pipeline](../graph/graph_pipeline_runbook.md) · [Graph analytics](../graph/graph_analytics_schema.md) · [Evolution and dashboard](../evolution/dashboard_guide.md)
+**Tài liệu liên quan:** [Môi trường EC2 dùng chung](shared-ec2-development-environment.md) · [Vận hành EC2](ec2-operations-runbook.md) · [Báo cáo năng lực tài nguyên](resource-capacity-report.md) · [Hướng dẫn xử lý dữ liệu](../data/processing_usage.md) · [Pipeline đồ thị](../graph/graph_pipeline_runbook.md) · [Phân tích đồ thị](../graph/graph_analytics_schema.md) · [Tiến hóa và dashboard](../evolution/dashboard_guide.md)
 
-## 1. Readiness and limitations
+## 1. Mức độ sẵn sàng và các giới hạn
 
-PR #48 verifies the shared platform and developer Linux accounts, but the following gates remain:
+PR #48 đã kiểm chứng nền tảng dùng chung và các tài khoản Linux của thành viên phát triển, nhưng các cổng chặn sau vẫn còn tồn tại:
 
-| Gate | Current evidence | Operational consequence |
+| Cổng kiểm soát | Bằng chứng hiện tại | Hệ quả vận hành |
 |---|---|---|
-| Human IAM/SSM onboarding | **Blocked:** the 2026-12-03 audit found zero MFA devices enrolled for all five IAM users | Each developer must enroll their own MFA device and verify an interactive SSM Run As session |
-| Platform services | **Verified:** nine required systemd services recovered after reboot; the host healthcheck passed | HDFS, YARN, Spark History Server, PostgreSQL and Airflow are installed and managed by systemd |
-| Five Linux accounts | **Verified:** account, workspace, HDFS, Spark and Airflow checks passed | Linux identities exist; this does not prove that human IAM login or concurrent human SSM sessions work |
-| Full AMiner V10 on current EBS | **Blocked:** 30 GiB root volume, approximately 21 GiB free; full extraction/processing was not run | Do not upload, extract or process the full archive on this volume |
-| Application-level Airflow DAG | **Not implemented in the repository** | The current platform smoke DAG is not the research pipeline. Run the application stages sequentially using the CLIs below until a reviewed project DAG is implemented |
+| Onboarding IAM/SSM của từng thành viên | **Bị chặn:** đợt kiểm toán ngày 2026-12-03 ghi nhận cả năm tài khoản IAM đều chưa đăng ký thiết bị MFA nào | Mỗi thành viên phải tự đăng ký thiết bị MFA và xác minh phiên SSM Run As tương tác |
+| Các dịch vụ nền tảng | **Đã xác minh:** cả chín dịch vụ `systemd` bắt buộc tự phục hồi sau reboot; host healthcheck đạt | HDFS, YARN, Spark History Server, PostgreSQL và Airflow đã được cài đặt và quản lý bởi `systemd` |
+| Năm tài khoản Linux | **Đã xác minh:** các kiểm tra tài khoản, workspace, HDFS, Spark và Airflow đều đạt | Danh tính Linux đã tồn tại; điều này không đồng nghĩa đã kiểm chứng đăng nhập IAM của người dùng thật hay các phiên SSM đồng thời |
+| Chạy toàn bộ AMiner V10 trên EBS hiện tại | **Bị chặn:** ổ đĩa gốc 30 GiB, còn trống khoảng 21 GiB; chưa thực hiện giải nén/xử lý toàn bộ bộ dữ liệu | Không tải lên, giải nén hoặc xử lý toàn bộ tệp lưu trữ trên ổ đĩa này |
+| Airflow DAG ở mức ứng dụng | **Chưa triển khai trong repository** | Smoke DAG hiện tại của nền tảng không phải pipeline nghiên cứu. Chạy tuần tự từng giai đoạn ứng dụng qua các CLI bên dưới cho tới khi có DAG dự án đã được review |
 
-The capacity report estimates that the archive, extracted JSONL, canonical outputs, HDFS copies and Spark working data exceed the current root-volume budget. The HDFS DataNode stores data on this EC2 host, so copying a local handoff to HDFS also consumes the same EBS capacity. The report recommends keeping the combined local/HDFS development sample workload below roughly 1–2 GiB. Start with a small, measured sample (for example, 10k–100k papers); do not assume that this record count guarantees a particular byte size.
+Báo cáo năng lực tài nguyên ước tính rằng tệp nén gốc, dữ liệu JSONL đã giải nén, đầu ra chuẩn hóa, bản sao HDFS và dữ liệu làm việc của Spark vượt quá ngân sách của ổ đĩa gốc hiện tại. HDFS DataNode lưu dữ liệu ngay trên chính host EC2 này, vì vậy sao chép thư mục bàn giao cục bộ lên HDFS cũng tiêu thụ cùng dung lượng EBS đó. Báo cáo khuyến nghị giữ tổng tải mẫu phát triển (cục bộ + HDFS) dưới khoảng 1–2 GiB. Hãy bắt đầu với một mẫu nhỏ có đo đạc rõ ràng (ví dụ 10k–100k bài báo); không giả định rằng số bản ghi này tự động đảm bảo một dung lượng byte cụ thể.
 
-**Current objective:** complete a reproducible sample run through every implemented application stage and capture its manifests and validation evidence. A full-dataset cloud run requires a separate, explicitly approved storage plan and a fresh capacity assessment.
+**Mục tiêu hiện tại:** hoàn thành một lượt chạy mẫu có khả năng tái lập xuyên suốt mọi giai đoạn ứng dụng đã triển khai, đồng thời lưu lại đầy đủ manifest và bằng chứng kiểm định. Một lượt chạy cloud trên toàn bộ bộ dữ liệu đòi hỏi phương án lưu trữ riêng được phê duyệt rõ ràng cùng đánh giá năng lực mới.
 
-## 2. Pipeline architecture and storage locations
+## 2. Kiến trúc pipeline và vị trí lưu trữ
 
-The implemented application flow is:
+Luồng ứng dụng đã triển khai như sau:
 
 ~~~text
 AMiner raw JSONL
     |
     v
-Bảo: Python streaming processor + SQLite reference index
+Bảo: Bộ xử lý streaming Python + chỉ mục tham chiếu SQLite
     |
     v
-Canonical local handoff + manifest.json
+Thư mục bàn giao chuẩn hóa cục bộ + manifest.json
     |
-    | Copy the complete handoff directory, preserving filenames and manifest
+    | Sao chép toàn bộ thư mục bàn giao, giữ nguyên tên tệp và manifest
     v
 HDFS /cna/processed/<handoff-id>/
     |
     v
-Hiếu: PySpark graph validation + materialization on YARN
+Hiếu: Kiểm định & hiện thực hóa đồ thị PySpark trên YARN
     |
     v
 HDFS /cna/graph/v1/runs/run_id=<graph-run-id>/
     |   manifest/graph_manifest.json
     v
-Tuân: Degree + PageRank + influence comparison on YARN
+Tuân: Tính bậc nút (Degree) + PageRank + so sánh mức độ ảnh hưởng trên YARN
     |
     v
-HDFS /cna/analytics/ (including latest.json)
+HDFS /cna/analytics/ (bao gồm latest.json)
     |
     v
-Phong: Yearly evolution + term/topic trends on YARN
+Phong: Tiến hóa theo năm + xu hướng thuật ngữ/chủ đề trên YARN
     |
     v
-HDFS /cna/evolution/ (including latest.json)
+HDFS /cna/evolution/ (bao gồm latest.json)
     |
     v
-Dashboard readiness check + private UI on port 8090
+Kiểm tra sẵn sàng dashboard + giao diện nội bộ trên cổng 8090
 ~~~
 
-Use these paths for this EC2 environment:
+Sử dụng các đường dẫn sau trên môi trường EC2 này:
 
-| Purpose | Path |
+| Mục đích | Đường dẫn |
 |---|---|
-| Shared raw sample input | /opt/cna/shared/data/raw/<dataset-id>/ |
-| Local canonical handoff | /opt/cna/shared/data/processed/<handoff-id>/ |
-| HDFS canonical handoff | /cna/processed/<handoff-id>/ |
-| Published graph runs | /cna/graph/v1/runs/run_id=<graph-run-id>/ |
-| Graph analytics output | /cna/analytics/ |
-| Evolution output | /cna/evolution/ |
-| Shared local execution reports | /opt/cna/shared/reports/<stage>/<run-id>/ |
+| Đầu vào mẫu thô dùng chung | /opt/cna/shared/data/raw/<dataset-id>/ |
+| Thư mục bàn giao chuẩn hóa cục bộ | /opt/cna/shared/data/processed/<handoff-id>/ |
+| Thư mục bàn giao chuẩn hóa trên HDFS | /cna/processed/<handoff-id>/ |
+| Các lượt chạy đồ thị đã công bố | /cna/graph/v1/runs/run_id=<graph-run-id>/ |
+| Đầu ra phân tích đồ thị | /cna/analytics/ |
+| Đầu ra tiến hóa | /cna/evolution/ |
+| Báo cáo thực thi cục bộ dùng chung | /opt/cna/shared/reports/<stage>/<run-id>/ |
 
-The graph storage design document contains /project/citation-network/v10/... as an earlier illustrative root. For this EC2 environment, pass /cna/graph/v1 explicitly with --output-root; do not rely on the graph CLI's older default.
+Tài liệu thiết kế lưu trữ đồ thị trước đây có nêu `/project/citation-network/v10/...` như một đường dẫn gốc minh họa ban đầu. Trên môi trường EC2 này, hãy truyền tường minh `/cna/graph/v1` qua `--output-root`; không phụ thuộc vào giá trị mặc định cũ của graph CLI.
 
-### Manifest handoff chain
+### Chuỗi bàn giao manifest
 
-Each stage consumes a different manifest. Passing the wrong manifest is a pipeline error.
+Mỗi giai đoạn tiêu thụ một tệp manifest khác nhau. Truyền sai manifest là lỗi pipeline.
 
-| Producer | Consumer input | Required relationship |
+| Bên tạo (Producer) | Đầu vào bên nhận (Consumer) | Quan hệ bắt buộc |
 |---|---|---|
-| Bảo / data processor | manifest.json | Data Contract 1.0.0, processing SUCCESS, resolved direction citing_paper_id -> cited_paper_id |
-| Hiếu / graph pipeline | manifest/graph_manifest.json | Graph validation SUCCESS or PASS_WITH_WARNINGS; pins the data handoff and graph run |
-| Tuân / analytics | latest.json | source_run_id must equal the graph manifest run_id; declares paper_metrics_path, output_format and PageRank convergence |
-| Phong / evolution | latest.json plus evolution_manifest.json | Evolution manifest pins the same graph run and analytics run |
+| Bảo / bộ xử lý dữ liệu | manifest.json | Data Contract 1.0.0, trạng thái xử lý `SUCCESS`, chiều trích dẫn đã phân giải `citing_paper_id -> cited_paper_id` |
+| Hiếu / pipeline đồ thị | manifest/graph_manifest.json | Kiểm định đồ thị `SUCCESS` hoặc `PASS_WITH_WARNINGS`; ghim chặt gói bàn giao dữ liệu và lượt chạy đồ thị |
+| Tuân / phân tích đồ thị | latest.json | `source_run_id` phải khớp với `run_id` của graph manifest; khai báo `paper_metrics_path`, `output_format` và trạng thái hội tụ PageRank |
+| Phong / tiến hóa | latest.json cùng với evolution_manifest.json | Evolution manifest ghim cùng lượt chạy đồ thị và lượt chạy phân tích |
 
-The archive checksum manifest under data/manifests/ is not the processed DE handoff. The graph stage consumes the processor-generated manifest.json.
+Manifest checksum của tệp lưu trữ gốc nằm trong `data/manifests/` không phải gói bàn giao DE đã xử lý. Giai đoạn đồ thị tiêu thụ tệp `manifest.json` do bộ xử lý dữ liệu sinh ra.
 
-## 3. Team responsibilities and handoff ownership
+## 3. Trách nhiệm nhóm và quyền bàn giao
 
-| Member | Responsibility in this cloud workflow | Required handoff |
+| Thành viên | Trách nhiệm trong luồng cloud này | Đầu ra bàn giao bắt buộc |
 |---|---|---|
-| **Duy** | Project lead, EC2/Airflow operations, run coordination, reviewed deployment and end-to-end acceptance | One reviewed Git revision, run IDs and manifest paths, controlled DAG deployment and final run record |
-| **Bảo** | Raw-data provenance/inventory, quality review, canonical processing and DE handoff | Immutable canonical handoff on HDFS, manifest.json, quality summary, counts and checksums |
-| **Hiếu** | Graph construction, source preflight, graph validation and HDFS graph publication | Pinned graph_manifest.json, validation report and graph statistics |
-| **Tuân** | P0 graph metrics: in-degree, out-degree, total degree, isolated nodes, PageRank and ranking comparison | Analytics latest.json, paper_metrics path, degree/ranking reports and convergence status |
-| **Phong** | Publication-year evolution, term/topic trends, yearly-normalized ranking and dashboard | Evolution latest.json, evolution_manifest.json, coverage and dashboard-check evidence |
+| **Duy** | Project Lead, vận hành EC2/Airflow, điều phối lượt chạy, triển khai có review và nghiệm thu end-to-end | Một phiên bản Git đã review, các run ID và đường dẫn manifest, triển khai DAG có kiểm soát và biên bản chạy cuối cùng |
+| **Bảo** | Nguồn gốc/kiểm kê dữ liệu thô, rà soát chất lượng, xử lý chuẩn hóa và bàn giao DE | Gói bàn giao chuẩn hóa bất biến trên HDFS, `manifest.json`, tóm tắt chất lượng, số đếm và checksum |
+| **Hiếu** | Xây dựng đồ thị, kiểm tra tiền điều kiện nguồn, kiểm định đồ thị và công bố đồ thị lên HDFS | `graph_manifest.json` đã ghim, báo cáo kiểm định và thống kê đồ thị |
+| **Tuân** | Các chỉ số đồ thị P0: in-degree, out-degree, tổng bậc, nút cô lập, PageRank và so sánh xếp hạng | `latest.json` của analytics, đường dẫn `paper_metrics`, báo cáo phân bố bậc/xếp hạng và trạng thái hội tụ |
+| **Phong** | Tiến hóa theo năm xuất bản, xu hướng thuật ngữ/chủ đề, xếp hạng chuẩn hóa theo năm và dashboard | `latest.json` của evolution, `evolution_manifest.json`, độ phủ dữ liệu và bằng chứng kiểm tra dashboard |
 
-**Handoff rule:** the producer publishes an immutable run and gives the next owner its exact manifest path, run ID and validation evidence. The consumer verifies the handoff before starting. “The job finished” without a manifest and run ID is not a valid handoff. Do not use a mutable latest pointer as the only record of a demo; capture its contents and referenced run ID.
+**Quy tắc bàn giao:** bên tạo công bố một lượt chạy bất biến và cung cấp cho người phụ trách bước kế tiếp chính xác đường dẫn manifest, run ID cùng bằng chứng kiểm định. Bên nhận phải xác minh gói bàn giao trước khi bắt đầu. Thông báo “job đã chạy xong” mà không kèm manifest và run ID không phải là bàn giao hợp lệ. Không dùng con trỏ `latest` có thể thay đổi làm bản ghi duy nhất cho buổi demo; hãy lưu lại nội dung JSON của nó và run ID mà nó trỏ tới.
 
-An older graph-storage note describes a MapReduce ownership plan for Tuân. For this shared-EC2 workflow, use the role mapping above: Tuân owns graph metrics/PageRank, while Phong owns evolution/dashboard. This operational assignment does not change any approved data or graph semantics.
+Một ghi chú lưu trữ đồ thị cũ có mô tả kế hoạch phân công MapReduce cho Tuân. Đối với luồng làm việc trên EC2 dùng chung này, hãy tuân theo phân công vai trò ở trên: Tuân phụ trách chỉ số đồ thị/PageRank, còn Phong phụ trách tiến hóa/dashboard. Phân công vận hành này không làm thay đổi bất kỳ ngữ nghĩa dữ liệu hay đồ thị đã được phê duyệt nào.
 
-## 4. One-time developer onboarding
+## 4. Onboarding một lần cho thành viên phát triển
 
-Complete [Shared EC2 Development Environment](shared-ec2-development-environment.md) first.
+Hoàn tất [Môi trường Phát triển EC2 Dùng chung](shared-ec2-development-environment.md) trước tiên.
 
-1. Each developer enrolls their own MFA device. The PR #48 audit found 0/5 enrolled; this remains a human action.
-2. Each developer authenticates the AWS CLI with MFA on their workstation and verifies the caller identity.
-3. Start an interactive Run As SSM session from the developer workstation:
+1. Mỗi thành viên tự đăng ký thiết bị MFA của mình. Đợt kiểm toán PR #48 ghi nhận 0/5 tài khoản đã đăng ký; đây vẫn là thao tác thủ công của từng người.
+2. Mỗi thành viên xác thực AWS CLI có MFA trên máy trạm của mình và kiểm chứng danh tính caller.
+3. Mở phiên SSM Run As tương tác từ máy trạm:
 
 ~~~bash
 aws ssm start-session \
   --region ap-southeast-1 \
-  --target i-0af4810ea7adb57f8
+  --target <EC2_INSTANCE_ID>
 ~~~
 
-4. In the EC2 shell, verify the account and shared platform:
+4. Trong shell EC2, kiểm chứng tài khoản và nền tảng dùng chung:
 
 ~~~bash
 whoami
@@ -123,28 +123,28 @@ umask
 /opt/cna/scripts/cna-healthcheck
 ~~~
 
-5. Clone the private repository into the developer's own workspace using personal GitHub credentials. Do not place SSH keys, PATs or passwords under /opt/cna/shared.
+5. Clone repository riêng tư vào workspace cá nhân bằng thông tin xác thực GitHub của riêng bạn. Không đặt khóa SSH, PAT hoặc mật khẩu dưới `/opt/cna/shared`.
 
-For a reproducible team run, all five members must use the same reviewed Git commit. From the selected checkout, record:
+Để có một lượt chạy nhóm tái lập được, cả năm thành viên phải dùng cùng một Git commit đã được review. Từ thư mục checkout đã chọn, ghi nhận lại:
 
 ~~~bash
 git rev-parse HEAD
 git status --short
 ~~~
 
-The worktree must be clean. Do not run different stages from different unreviewed revisions. The login profile supplies the shared Python 3.11 environment, Java, Hadoop and Spark settings. Do not create another virtual environment, install another Spark distribution or manually start Hadoop/Airflow services.
+Working tree phải sạch. Không chạy các giai đoạn khác nhau từ các phiên bản chưa được review khác nhau. Profile đăng nhập đã cung cấp sẵn môi trường Python 3.11 dùng chung, Java, Hadoop và Spark. Không tạo thêm virtual environment mới, không cài thêm bản phân phối Spark khác và không tự tay khởi chạy các dịch vụ Hadoop/Airflow.
 
-## 5. Run the application pipeline sequentially
+## 5. Chạy tuần tự pipeline ứng dụng
 
-Run these stages from the repository root in a developer workspace on the agreed reviewed revision. Before every Spark stage, inspect active YARN applications. The EC2 instance has 2 vCPU and is deliberately configured for at most one active Spark application. Do not run graph, analytics and evolution jobs concurrently.
+Chạy các giai đoạn dưới đây từ thư mục gốc repository trong workspace của thành viên trên phiên bản đã review thống nhất. Trước mỗi giai đoạn Spark, hãy kiểm tra các ứng dụng YARN đang hoạt động. Máy ảo EC2 có 2 vCPU và được cấu hình chủ đích chỉ cho phép tối đa một ứng dụng Spark hoạt động tại một thời điểm. Không chạy đồng thời các job đồ thị, phân tích và tiến hóa.
 
-### Stage A — Bảo: prepare canonical data
+### Giai đoạn A — Bảo: chuẩn bị dữ liệu chuẩn hóa
 
-The current processor reads local input files and publishes a local output directory; it does not write directly to HDFS. Copy the complete handoff directory to HDFS after reviewing it.
+Bộ xử lý hiện tại đọc tệp đầu vào cục bộ và xuất ra thư mục đầu ra cục bộ; nó chưa ghi trực tiếp lên HDFS. Sau khi rà soát xong, sao chép toàn bộ thư mục bàn giao lên HDFS.
 
-This PR does not provision a dedicated S3 bucket or a separate bulk-upload service. Confirm that the agreed sample files have already been staged under the shared raw-data path before running the processor.
+PR này không cấp phát một S3 bucket riêng hay dịch vụ tải lên hàng loạt độc lập. Hãy xác nhận rằng các tệp mẫu đã thống nhất đã được đặt sẵn dưới đường dẫn dữ liệu thô dùng chung trước khi chạy bộ xử lý.
 
-**Kafka note:** Kafka is not part of the current EC2 platform baseline. The direct file/micro-batch-to-HDFS replay remains the P0 path. Bảo's optional Kafka-backed producer/consumer and HDFS sink are tracked separately in [ING-02 #49](https://github.com/Dyu20705/citation-network-analytics/issues/49). Do not install or run a broker on the shared host until the resource budget and Duy's approval gate in #49 are satisfied. Kafka is not a prerequisite for the pipeline runbook below.
+**Ghi chú về Kafka:** Kafka không nằm trong nền tảng EC2 tiêu chuẩn hiện tại. Luồng đẩy trực tiếp từ tệp/micro-batch lên HDFS vẫn là đường dẫn P0. Bộ producer/consumer và HDFS sink tùy chọn dùng Kafka của Bảo được theo dõi riêng tại [ING-02 #49](https://github.com/Dyu20705/citation-network-analytics/issues/49). Không cài đặt hay chạy broker trên host dùng chung cho tới khi đáp ứng ngân sách tài nguyên và cổng phê duyệt của Duy trong #49. Kafka không phải điều kiện tiên quyết của sổ tay pipeline này.
 
 ~~~bash
 RAW_DIR="/opt/cna/shared/data/raw/aminer-v10-sample"
@@ -163,9 +163,9 @@ python scripts/prepare_graph_data.py \
   --progress-interval 10000
 ~~~
 
-Use a new HANDOFF_ID and output directory for every attempt. Do not use --overwrite for a canonical handoff.
+Dùng một `HANDOFF_ID` và thư mục đầu ra mới cho mỗi lần chạy thử. Không sử dụng `--overwrite` cho gói bàn giao chuẩn hóa.
 
-Inspect the manifest and quality report:
+Kiểm tra manifest và báo cáo chất lượng:
 
 ~~~bash
 python -m json.tool "$LOCAL_HANDOFF/manifest.json" | less
@@ -174,16 +174,16 @@ python -m json.tool \
 ls -lh "$LOCAL_HANDOFF"
 ~~~
 
-Bảo must confirm:
+Bảo phải xác nhận:
 
-- processing_status is SUCCESS.
-- data_contract_version is 1.0.0.
-- reference_direction_status is RESOLVED.
-- reference_direction_convention is citing_paper_id -> cited_paper_id.
-- The manifest declares papers_clean.jsonl, citation_edges_internal.jsonl and reference_targets_unresolved.jsonl, with record counts, byte sizes and SHA-256 values.
-- The quality summary and quarantine counts have been reviewed. Do not silently discard malformed records or convert unresolved references into internal graph edges.
+- `processing_status` là `SUCCESS`.
+- `data_contract_version` là `1.0.0`.
+- `reference_direction_status` là `RESOLVED`.
+- `reference_direction_convention` là `citing_paper_id -> cited_paper_id`.
+- Manifest khai báo đầy đủ `papers_clean.jsonl`, `citation_edges_internal.jsonl` và `reference_targets_unresolved.jsonl`, kèm số lượng bản ghi, kích thước byte và giá trị SHA-256.
+- Đã rà soát báo cáo tóm tắt chất lượng và số lượng bản ghi cách ly (`quarantine`). Không âm thầm loại bỏ bản ghi lỗi hoặc biến tham chiếu chưa phân giải thành cạnh đồ thị nội bộ.
 
-Publish the complete output directory without renaming files or editing its manifest:
+Công bố toàn bộ thư mục đầu ra mà không đổi tên tệp hay chỉnh sửa manifest:
 
 ~~~bash
 HANDOFF_PARENT="/cna/processed"
@@ -199,19 +199,19 @@ hdfs dfs -ls "$HANDOFF_PARENT/$HANDOFF_ID"
 hdfs dfs -cat "$HANDOFF_PARENT/$HANDOFF_ID/manifest.json"
 ~~~
 
-The graph validator resolves canonical filenames relative to the HDFS manifest directory and verifies content checksums, byte sizes and record counts. Preserve the whole directory structure so those relative paths remain valid.
+Trình kiểm định đồ thị phân giải tên tệp chuẩn hóa theo đường dẫn tương đối so với thư mục chứa manifest trên HDFS và đối chiếu checksum nội dung, kích thước byte cùng số lượng bản ghi. Phải giữ nguyên toàn bộ cấu trúc thư mục để các đường dẫn tương đối đó còn hợp lệ.
 
-**Bảo → Hiếu handoff:** provide this exact manifest path:
+**Bàn giao Bảo → Hiếu:** cung cấp chính xác đường dẫn manifest sau:
 
 ~~~text
 hdfs://localhost:9000/cna/processed/<handoff-id>/manifest.json
 ~~~
 
-Also provide HANDOFF_ID, Data Contract version, paper/edge counts, quality summary and known warnings.
+Đồng thời cung cấp `HANDOFF_ID`, phiên bản Data Contract, số lượng bài báo/cạnh, báo cáo tóm tắt chất lượng và các cảnh báo đã biết.
 
-### Stage B — Hiếu: validate and publish the citation graph
+### Giai đoạn B — Hiếu: kiểm định và công bố đồ thị trích dẫn
 
-Resolve the source manifest from Bảo's HDFS handoff. The output root below matches the namespace provisioned on EC2.
+Lấy source manifest từ gói bàn giao HDFS của Bảo. Đường dẫn gốc đầu ra bên dưới khớp với không gian tên đã cấp phát trên EC2.
 
 ~~~bash
 HDFS_URI="$(hdfs getconf -confKey fs.defaultFS)"
@@ -232,7 +232,7 @@ python -m scripts.graph.pipeline \
   2>&1 | tee "/opt/cna/shared/reports/graph/$GRAPH_RUN_ID.log"
 ~~~
 
-After exit code 0, inspect the published graph run:
+Sau khi nhận mã thoát `0`, kiểm tra lượt chạy đồ thị đã công bố:
 
 ~~~bash
 GRAPH_MANIFEST="$GRAPH_ROOT/runs/run_id=$GRAPH_RUN_ID/manifest/graph_manifest.json"
@@ -243,18 +243,18 @@ hdfs dfs -cat "$GRAPH_ROOT/runs/run_id=$GRAPH_RUN_ID/reports/graph_validation.js
 hdfs dfs -cat "$GRAPH_ROOT/runs/run_id=$GRAPH_RUN_ID/reports/graph_stats.json"
 ~~~
 
-Hiếu must confirm:
+Hiếu phải xác nhận:
 
-- Graph validation is SUCCESS or PASS_WITH_WARNINGS.
-- Data Contract 1.0.0 and citation direction citing_paper_id -> cited_paper_id are preserved.
-- Graph node/edge counts reconcile with the source handoff and validation report.
-- The published graph manifest path and GRAPH_RUN_ID are recorded and handed to Tuân.
+- Trạng thái kiểm định đồ thị là `SUCCESS` hoặc `PASS_WITH_WARNINGS`.
+- Data Contract `1.0.0` và chiều trích dẫn `citing_paper_id -> cited_paper_id` được bảo toàn.
+- Số nút/cạnh của đồ thị khớp với gói bàn giao nguồn và báo cáo kiểm định.
+- Đã ghi nhận đường dẫn graph manifest đã công bố cùng `GRAPH_RUN_ID` và bàn giao cho Tuân.
 
-A graph process exit code of 1 indicates an execution error, 2 indicates failed validation, and 3 indicates a blocker or run-ID conflict. Inspect the corresponding failed/run_id=.../failure.json and reports. Do not reuse a failed run ID or overwrite a successful run.
+Mã thoát tiến trình đồ thị là `1` biểu thị lỗi thực thi, `2` biểu thị kiểm định thất bại và `3` biểu thị điều kiện chặn hoặc xung đột run ID. Kiểm tra `failed/run_id=.../failure.json` và các báo cáo tương ứng. Không tái sử dụng run ID thất bại hoặc ghi đè lượt chạy thành công.
 
-### Stage C — Tuân: compute graph metrics and PageRank
+### Giai đoạn C — Tuân: tính chỉ số đồ thị và PageRank
 
-Run P0 first: degree metrics, isolated-node detection, PageRank and comparison of source citation count, in-degree and PageRank. Label Propagation is optional P1 and must not block P0.
+Chạy P0 trước tiên: các chỉ số bậc nút, phát hiện nút cô lập, PageRank và so sánh số trích dẫn nguồn (`n_citation_source`), in-degree và PageRank. Label Propagation là P1 tùy chọn và không được phép chặn P0.
 
 ~~~bash
 HDFS_URI="$(hdfs getconf -confKey fs.defaultFS)"
@@ -276,9 +276,9 @@ python -m scripts.analytics.pipeline \
   --shuffle-partitions 4
 ~~~
 
-The 1 GiB driver and four shuffle partitions are conservative **pilot settings**, not a benchmarked full-dataset configuration. Validate them on the agreed sample before considering a larger workload. Do not add --run-p1-lpa until P0 completes and resource headroom is confirmed.
+Cấu hình driver 1 GiB và 4 phân vùng shuffle là **thông số thí điểm** thận trọng, không phải cấu hình đã benchmark cho toàn bộ bộ dữ liệu. Hãy kiểm chứng chúng trên tập mẫu đã thống nhất trước khi cân nhắc tải lớn hơn. Không thêm `--run-p1-lpa` cho tới khi P0 hoàn tất và đã xác nhận đủ dư địa tài nguyên.
 
-Inspect the analytics pointer and reports:
+Kiểm tra con trỏ analytics và các báo cáo:
 
 ~~~bash
 ANALYTICS_LATEST="$ANALYTICS_ROOT/latest.json"
@@ -289,19 +289,19 @@ less "$ANALYTICS_REPORTS/ranking_comparison.md"
 less "$ANALYTICS_REPORTS/analytics_execution_report.md"
 ~~~
 
-Tuân must confirm:
+Tuân phải xác nhận:
 
-- paper_metrics has one row per graph node; its row count equals the graph manifest node count.
-- Degree invariants pass: sum(in_degree) and sum(out_degree) each reconcile to the valid directed edge count.
-- n_citation_source is kept distinct from computed in-degree.
-- PageRank convergence status is explicitly recorded. NOT_CONVERGED is a warning, not convergence-confirmed evidence; do not describe those scores as fully converged.
-- The analytics pointer's source_run_id equals GRAPH_RUN_ID.
+- `paper_metrics` có đúng một dòng cho mỗi nút đồ thị; số dòng bằng đúng số nút trong graph manifest.
+- Các bất biến bậc nút đạt: `sum(in_degree)` và `sum(out_degree)` đều khớp với số cạnh có hướng hợp lệ.
+- `n_citation_source` được giữ tách biệt với `in-degree` tự tính toán.
+- Trạng thái hội tụ PageRank được ghi nhận rõ ràng. `NOT_CONVERGED` là một cảnh báo, không phải bằng chứng đã hội tụ; không được mô tả các điểm số đó là đã hội tụ hoàn toàn.
+- Trường `source_run_id` của con trỏ analytics bằng đúng `GRAPH_RUN_ID`.
 
-**Tuân → Phong handoff:** provide the exact graph manifest path, analytics latest pointer path, analytics run ID, paper_metrics path/format, convergence status and reports. The latest pointer is mutable; capture its current JSON contents and run ID for the demo.
+**Bàn giao Tuân → Phong:** cung cấp chính xác đường dẫn graph manifest, đường dẫn con trỏ `latest` của analytics, analytics run ID, đường dẫn/định dạng `paper_metrics`, trạng thái hội tụ và các báo cáo. Con trỏ `latest` có thể thay đổi; hãy lưu lại nội dung JSON hiện tại và run ID của nó cho buổi demo.
 
-### Stage D — Phong: produce evolution outputs and dashboard
+### Giai đoạn D — Phong: tạo đầu ra tiến hóa và dashboard
 
-Evolution requires both the pinned graph manifest and Tuân's analytics pointer. The implementation checks that the analytics pointer references the same graph run.
+Giai đoạn tiến hóa yêu cầu cả graph manifest đã ghim lẫn con trỏ analytics của Tuân. Mã nguồn triển khai sẽ kiểm tra xem con trỏ analytics có tham chiếu tới cùng một lượt chạy đồ thị hay không.
 
 ~~~bash
 HDFS_URI="$(hdfs getconf -confKey fs.defaultFS)"
@@ -335,9 +335,9 @@ cat "$EVOLUTION_REPORTS/data_coverage.md"
 cat "$EVOLUTION_REPORTS/execution_report.md"
 ~~~
 
-Expected outputs include yearly metrics, term/topic yearly trends, term summaries, top papers and a bounded dashboard bundle. Phong must record the evolution manifest path, graph/analytics run IDs, selected thresholds and data coverage. Interpret yearly-normalized ranking fields using the [Evolution schema](../evolution/evolution_schema.md); do not claim predictive accuracy from descriptive trend groups.
+Các đầu ra kỳ vọng gồm chỉ số theo năm, xu hướng thuật ngữ/chủ đề theo năm, bảng tóm tắt thuật ngữ, các bài báo nổi bật và gói dữ liệu dashboard có giới hạn kích thước. Phong phải ghi nhận đường dẫn evolution manifest, các run ID của đồ thị/phân tích, các ngưỡng đã chọn và độ phủ dữ liệu. Diễn giải các trường xếp hạng chuẩn hóa theo năm theo đúng [Schema tiến hóa](../evolution/evolution_schema.md); không khẳng định khả năng dự báo từ các nhóm xu hướng mang tính mô tả.
 
-Check the exact evolution run:
+Kiểm tra chính xác lượt chạy tiến hóa:
 
 ~~~bash
 python -m scripts.evolution.dashboard \
@@ -345,7 +345,7 @@ python -m scripts.evolution.dashboard \
   --manifest "$EVOLUTION_MANIFEST"
 ~~~
 
-Run the dashboard on port **8090**. Airflow already uses port 8080 on this host.
+Chạy dashboard trên cổng **8090**. Airflow đã sử dụng cổng 8080 trên máy chủ này.
 
 ~~~bash
 python -m scripts.evolution.dashboard \
@@ -353,104 +353,104 @@ python -m scripts.evolution.dashboard \
   --port 8090
 ~~~
 
-From the developer workstation, open a second terminal and forward the private EC2 port through SSM:
+Từ máy trạm của thành viên phát triển, mở một terminal thứ hai và chuyển tiếp cổng nội bộ trên EC2 thông qua SSM:
 
 ~~~bash
 aws ssm start-session \
   --region ap-southeast-1 \
-  --target i-0af4810ea7adb57f8 \
+  --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["8090"],"localPortNumber":["8090"]}'
 ~~~
 
-Open http://127.0.0.1:8090 on the workstation. Keep the dashboard process and SSM tunnel running during the demo. Use --manifest to pin the selected evolution run; do not rely only on a mutable latest.json pointer when presenting reproducible results.
+Mở `http://127.0.0.1:8090` trên máy trạm. Giữ tiến trình dashboard và đường hầm SSM hoạt động xuyên suốt buổi demo. Dùng `--manifest` để ghim chặt lượt chạy tiến hóa đã chọn; không chỉ dựa vào con trỏ `latest.json` có thể thay đổi khi trình bày kết quả tái lập.
 
-The dashboard invoked without --manifest or --latest reads committed repository reports. That is a different data mode and does not demonstrate the live HDFS evolution run.
+Nếu khởi chạy dashboard mà không truyền `--manifest` hay `--latest`, chương trình sẽ đọc các báo cáo đã commit sẵn trong repository. Đó là một chế độ dữ liệu khác và không minh họa lượt chạy tiến hóa trực tiếp trên HDFS.
 
-## 6. Airflow: current capability versus target orchestration
+## 6. Airflow: năng lực hiện tại so với điều phối mục tiêu
 
-**Current capability:** PR #48 reports a successful cna_platform_smoke_test DAG that checks a platform path (Python → HDFS → Spark-on-YARN → HDFS verification). The repository README states that no project application DAG is committed. Therefore, Section 5 is the current application runbook. Do not claim that Airflow already orchestrates the complete scholarly pipeline.
+**Năng lực hiện tại:** PR #48 báo cáo DAG `cna_platform_smoke_test` chạy thành công nhằm kiểm tra luồng nền tảng (Python → HDFS → Spark-on-YARN → kiểm chứng HDFS). README của repository nêu rõ hiện chưa có DAG ứng dụng dự án nào được commit. Do đó, Mục 5 là sổ tay chạy ứng dụng hiện hành. Không được tuyên bố rằng Airflow đã điều phối toàn bộ pipeline nghiên cứu khoa học.
 
-**Target project DAG owned by Duy:** after the sequential sample run is reproducible, implement and review a project DAG with these dependencies:
+**DAG dự án mục tiêu do Duy phụ trách:** sau khi lượt chạy mẫu tuần tự có thể tái lập ổn định, triển khai và review một DAG dự án với các quan hệ phụ thuộc sau:
 
 ~~~text
 preflight
    |
    v
-prepare_canonical_data (Bảo's tested CLI/wrapper)
+prepare_canonical_data (CLI/wrapper đã kiểm thử của Bảo)
    |
    v
 verify_and_publish_data_handoff
    |
    v
-build_and_validate_graph (Hiếu's tested CLI)
+build_and_validate_graph (CLI đã kiểm thử của Hiếu)
    |
    v
-compute_graph_metrics (Tuân's tested CLI)
+compute_graph_metrics (CLI đã kiểm thử của Tuân)
    |
    v
-build_evolution_outputs (Phong's tested CLI)
+build_evolution_outputs (CLI đã kiểm thử của Phong)
    |
    v
 dashboard_readiness_check
 ~~~
 
-DAG design constraints:
+Các ràng buộc thiết kế DAG:
 
-- Orchestration passes paths, run IDs and small status metadata; it must not duplicate transformation logic inside DAG Python.
-- Pass the exact upstream manifest path to each downstream stage. Use XCom for small handoff metadata only, never dataset contents.
-- Use the existing one-slot spark_pool and keep DAG/run concurrency aligned with the single-node resource policy.
-- A failed or blocked stage stops downstream tasks. Preserve failed-run diagnostics and never overwrite immutable published runs.
-- Keep secrets out of DAG source, XCom, logs and Git. Use the existing service-managed credential configuration.
-- Deploy DAG files only through a reviewed PR and the controlled release procedure in [EC2 operations](ec2-operations-runbook.md).
+- Tầng điều phối chỉ truyền đường dẫn, run ID và metadata trạng thái gọn nhẹ; tuyệt đối không nhân bản logic biến đổi dữ liệu vào mã Python của DAG.
+- Truyền chính xác đường dẫn manifest từ bước thượng nguồn cho từng bước hạ nguồn. Chỉ dùng XCom cho metadata bàn giao kích thước nhỏ, không bao giờ truyền nội dung bộ dữ liệu.
+- Sử dụng `spark_pool` 1 slot hiện có và giữ mức chạy đồng thời của DAG/run phù hợp với chính sách tài nguyên đơn nút.
+- Một giai đoạn thất bại hoặc bị chặn phải dừng các tác vụ hạ nguồn. Bảo toàn dữ liệu chẩn đoán của lượt chạy lỗi và không bao giờ ghi đè lượt chạy đã công bố bất biến.
+- Giữ secret nằm ngoài mã nguồn DAG, XCom, log và Git. Tận dụng cấu hình thông tin xác thực do dịch vụ quản lý sẵn có.
+- Chỉ triển khai tệp DAG thông qua PR đã được review và quy trình phát hành có kiểm soát tại [Vận hành EC2](ec2-operations-runbook.md).
 
-Do not deploy the full project DAG until the manual sample workflow passes end-to-end. This separates application defects from orchestration defects and gives each task a known CLI interface.
+Không triển khai toàn bộ DAG dự án trước khi luồng chạy mẫu thủ công hoàn tất end-to-end. Cách làm này tách bạch lỗi ứng dụng với lỗi điều phối và đảm bảo mỗi tác vụ đều có giao diện CLI rõ ràng.
 
-**Optional forecasting:** AI/ML forecasting of future concept signals is a separate P2 experiment in [AI-01 #50](https://github.com/Dyu20705/citation-network-analytics/issues/50). It starts only after Tuân's GA-01 and Phong's TE-01 detection/ranking/evaluation pass; it must not block the core dashboard or presentation.
+**Dự báo tùy chọn:** Mô hình AI/ML dự báo tín hiệu khái niệm tương lai là một thử nghiệm P2 tách biệt tại [AI-01 #50](https://github.com/Dyu20705/citation-network-analytics/issues/50). Hạng mục này chỉ bắt đầu sau khi phần phát hiện/xếp hạng/đánh giá của GA-01 (Tuân) và TE-01 (Phong) đạt yêu cầu; tuyệt đối không được làm chặn dashboard cốt lõi hoặc buổi trình bày.
 
-## 7. End-to-end acceptance checklist
+## 7. Danh sách kiểm tra nghiệm thu end-to-end
 
-Accept a run only when every applicable row has evidence:
+Chỉ nghiệm thu một lượt chạy khi mọi dòng áp dụng đều có đủ bằng chứng:
 
-| Stage | Required evidence | Owner |
+| Giai đoạn | Bằng chứng bắt buộc | Người phụ trách |
 |---|---|---|
-| Access | Each person can start an SSM Run As session; whoami maps to the intended Linux user | Each member / Duy |
-| Platform | cna-healthcheck exits 0; root disk remains below the 80% warning threshold | Duy |
-| Data | Processor manifest, quality summary, checksums, record counts and resolved citation direction reviewed | Bảo |
-| HDFS data handoff | Complete canonical output folder exists under /cna/processed/<handoff-id> without filename changes | Bảo |
-| Graph | Published graph manifest is SUCCESS or PASS_WITH_WARNINGS; node/edge counts and validation reports reconcile | Hiếu |
-| Analytics | One metrics row per graph node; degree invariants pass; convergence state and source graph run are recorded | Tuân |
-| Evolution | Evolution manifest is publishable and pins the same graph/analytics run IDs; coverage and thresholds are recorded | Phong |
-| Dashboard | dashboard --check exits 0 against the exact evolution manifest; the dashboard is serving the selected live HDFS run on port 8090 | Phong |
-| Orchestration | A reviewed DAG runs the same stages and preserves handoff lineage; otherwise record the execution as manual | Duy |
+| Truy cập | Từng thành viên có thể mở phiên SSM Run As; `whoami` ánh xạ đúng sang tài khoản Linux tương ứng | Từng thành viên / Duy |
+| Nền tảng | `cna-healthcheck` trả mã thoát `0`; dung lượng đĩa gốc duy trì dưới ngưỡng cảnh báo `80%` | Duy |
+| Dữ liệu | Đã rà soát manifest của bộ xử lý, tóm tắt chất lượng, checksum, số bản ghi và chiều trích dẫn đã phân giải | Bảo |
+| Bàn giao dữ liệu HDFS | Toàn bộ thư mục đầu ra chuẩn hóa tồn tại tại `/cna/processed/<handoff-id>` và không bị đổi tên tệp | Bảo |
+| Đồ thị | Graph manifest đã công bố có trạng thái `SUCCESS` hoặc `PASS_WITH_WARNINGS`; số nút/cạnh và báo cáo kiểm định đối khớp | Hiếu |
+| Phân tích đồ thị | Đúng một dòng metrics cho mỗi nút đồ thị; các bất biến bậc đạt; đã ghi nhận trạng thái hội tụ và lượt chạy đồ thị nguồn | Tuân |
+| Tiến hóa | Evolution manifest đủ điều kiện công bố và ghim đúng các run ID của đồ thị/phân tích; đã ghi nhận độ phủ và các ngưỡng | Phong |
+| Dashboard | `dashboard --check` trả mã thoát `0` với chính xác evolution manifest đó; dashboard phục vụ đúng lượt chạy HDFS trực tiếp đã chọn trên cổng 8090 | Phong |
+| Điều phối | Một DAG đã review chạy cùng các giai đoạn và bảo toàn truy vết bàn giao; nếu chưa có thì ghi rõ lượt chạy là thực thi thủ công | Duy |
 
-For every demo run, record the reviewed Git SHA, HANDOFF_ID, GRAPH_RUN_ID, analytics run ID, evolution run ID, manifest paths, counts, warnings, execution reports and healthcheck evidence. Final report, slides, demo script, annotated Git tag and the BigData_NhomXX submission folder are tracked in [REL-01 #51](https://github.com/Dyu20705/citation-network-analytics/issues/51).
+Với mỗi lượt chạy demo, phải ghi lại Git SHA đã review, `HANDOFF_ID`, `GRAPH_RUN_ID`, analytics run ID, evolution run ID, các đường dẫn manifest, số đếm, cảnh báo, báo cáo thực thi và bằng chứng healthcheck. Báo cáo cuối kỳ, slide, kịch bản demo, annotated Git tag và thư mục nộp bài `BigData_NhomXX` được theo dõi tại [REL-01 #51](https://github.com/Dyu20705/citation-network-analytics/issues/51).
 
-## 8. Failure handling and operating rules
+## 8. Xử lý sự cố và quy tắc vận hành
 
-| Symptom | First check | Response |
+| Triệu chứng | Kiểm tra đầu tiên | Cách xử lý |
 |---|---|---|
-| SSM access denied | IAM MFA enrollment and authenticated AWS CLI identity | Complete the developer's own MFA enrollment; do not share IAM credentials |
-| Root disk approaches 80% | df -h /, du -sh /opt/cna/shared/*, HDFS report | Stop new data jobs; clean only disposable staging/logs under the retention policy; never delete a published run without owner approval |
-| HDFS permission denied | Current Linux identity and target path | Write under /cna/... or /user/<username>; do not attempt to write to HDFS root |
-| Graph run is BLOCKED/FAILED | failed/run_id=.../failure.json and input-validation report | Fix the source handoff or runtime issue; allocate a new run ID |
-| Spark remains ACCEPTED | yarn application -list -appStates ACCEPTED,RUNNING | Another Spark application owns the single active slot; wait for it to finish |
-| PageRank is NOT_CONVERGED | Analytics execution report and recorded iteration/tolerance values | Treat scores as unconfirmed; evaluate more iterations/tolerance on a controlled sample before final reporting |
-| Evolution rejects inputs | Graph manifest, analytics latest pointer and source_run_id | Confirm that the pointer references the same graph run; do not substitute historical reports or the archive manifest |
-| Dashboard shows committed reports rather than live data | Dashboard invocation arguments | Start it with the exact evolution --manifest or --latest path |
+| Bị từ chối truy cập SSM | Trạng thái đăng ký IAM MFA và danh tính AWS CLI đang xác thực | Hoàn tất đăng ký MFA của chính thành viên đó; không dùng chung thông tin xác thực IAM |
+| Ổ đĩa gốc tiệm cận 80% | `df -h /`, `du -sh /opt/cna/shared/*`, báo cáo HDFS | Dừng các job dữ liệu mới; chỉ dọn dữ liệu staging/log tạm theo chính sách lưu giữ; tuyệt đối không xóa lượt chạy đã công bố khi chưa có chấp thuận của chủ sở hữu |
+| Bị từ chối quyền trên HDFS | Danh tính Linux hiện tại và đường dẫn đích | Ghi vào `/cna/...` hoặc `/user/<username>`; không cố ghi vào thư mục gốc HDFS |
+| Lượt chạy đồ thị bị `BLOCKED`/`FAILED` | `failed/run_id=.../failure.json` và báo cáo kiểm định đầu vào | Khắc phục gói bàn giao nguồn hoặc lỗi runtime; cấp một run ID mới |
+| Spark đứng ở trạng thái `ACCEPTED` | `yarn application -list -appStates ACCEPTED,RUNNING` | Một ứng dụng Spark khác đang chiếm slot duy nhất; chờ ứng dụng đó hoàn tất |
+| PageRank trả `NOT_CONVERGED` | Báo cáo thực thi analytics và số vòng lặp/ngưỡng sai số đã ghi nhận | Xem điểm số là chưa xác nhận hội tụ; đánh giá thêm số vòng lặp/ngưỡng sai số trên mẫu có kiểm soát trước khi báo cáo cuối cùng |
+| Evolution từ chối đầu vào | Graph manifest, con trỏ `latest` của analytics và `source_run_id` | Xác nhận con trỏ tham chiếu tới cùng lượt chạy đồ thị; không thay thế bằng báo cáo cũ hay manifest của tệp lưu trữ gốc |
+| Dashboard hiển thị báo cáo đã commit thay vì dữ liệu trực tiếp | Tham số khởi chạy dashboard | Khởi chạy kèm chính xác đường dẫn evolution qua `--manifest` hoặc `--latest` |
 
-Operational invariants:
+Các bất biến vận hành:
 
-- Never run hdfs namenode -format on the initialized HDFS namespace.
-- Never use --overwrite against canonical data or reuse a published run ID.
-- Do not delete _staging, failed or published data indiscriminately; inspect the owning run first.
-- Do not run multiple Spark workloads in parallel. Stop EC2 only after confirming there are no active YARN applications or Airflow DAG runs.
-- Do not commit raw data, processed data, credentials, local logs or generated runtime artifacts to Git.
+- Không bao giờ chạy `hdfs namenode -format` trên namespace HDFS đã khởi tạo.
+- Không bao giờ dùng `--overwrite` trên dữ liệu chuẩn hóa hoặc tái sử dụng một run ID đã công bố.
+- Không xóa bừa bãi `_staging`, `failed` hay dữ liệu đã công bố; phải kiểm tra lượt chạy sở hữu trước.
+- Không chạy song song nhiều tải Spark. Chỉ dừng EC2 sau khi xác nhận không có ứng dụng YARN hay lượt chạy Airflow DAG nào đang hoạt động.
+- Không commit dữ liệu thô, dữ liệu đã xử lý, thông tin xác thực, log cục bộ hay artifact sinh ra lúc chạy vào Git.
 
-## 9. Full-dataset readiness gate
+## 9. Cổng kiểm soát sẵn sàng cho toàn bộ bộ dữ liệu
 
-The current 30 GiB root EBS volume is not approved for a full AMiner V10 workload. The capacity report records approximately 21 GiB free after platform installation and estimates that raw extraction, canonical processing, HDFS materialization and Spark spill exceed the available budget.
+Ổ đĩa EBS gốc 30 GiB hiện tại chưa được phê duyệt cho tải công việc toàn bộ AMiner V10. Báo cáo năng lực tài nguyên ghi nhận còn khoảng 21 GiB trống sau khi cài đặt nền tảng và ước tính rằng việc giải nén dữ liệu thô, xử lý chuẩn hóa, hiện thực hóa trên HDFS và Spark spill vượt quá ngân sách khả dụng.
 
-Before a full-data run, Duy must obtain explicit approval for a storage plan (for example, a dedicated attached EBS data volume or a designed S3 staging path), then update the capacity report and verify the mount, permissions, HDFS storage placement, free-space reserve, backup/recovery and cleanup policy. Do not assume that S3, a separate data volume or the matching IAM role already exists.
+Trước khi chạy toàn bộ dữ liệu, Duy phải xin phê duyệt rõ ràng cho một phương án lưu trữ (ví dụ gắn thêm một ổ đĩa dữ liệu EBS chuyên dụng hoặc thiết kế đường dẫn staging qua S3), sau đó cập nhật báo cáo năng lực và xác minh điểm mount, phân quyền, vị trí lưu trữ HDFS, dung lượng dự phòng trống, sao lưu/khôi phục và chính sách dọn dẹp. Không giả định rằng S3, ổ đĩa dữ liệu riêng hay IAM role tương ứng đã tồn tại sẵn.
 
-Until this gate is approved, use controlled sample data and describe results as sample-scale cloud validation, not a full AMiner V10 cloud execution.
+Cho tới khi cổng này được phê duyệt, hãy sử dụng tập dữ liệu mẫu có kiểm soát và mô tả kết quả là kiểm chứng cloud ở quy mô mẫu, không phải thực thi toàn bộ AMiner V10 trên cloud.

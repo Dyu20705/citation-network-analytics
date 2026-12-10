@@ -1,35 +1,35 @@
-# CNA EC2 Operations Runbook
+# Sổ tay Vận hành EC2 cho CNA
 
-> **Scope:** Operational procedures for maintaining the single-node shared EC2 development environment (`i-0af4810ea7adb57f8`, `ap-southeast-1`). This is a shared development host, not a production or highly available cluster.
+> **Phạm vi:** Quy trình vận hành nhằm duy trì môi trường phát triển EC2 dùng chung đơn nút (`<EC2_INSTANCE_ID>`, `ap-southeast-1`). Đây là máy chủ phát triển dùng chung, không phải cụm production hay cụm sẵn sàng cao (HA).
 
-## 1. Operational Scripts
+## 1. Các script vận hành
 
-The repository tracks operational verification scripts under `ops/ec2/`:
+Repository theo dõi các script kiểm chứng vận hành trong thư mục `ops/ec2/`:
 
-| Script | Purpose | Expected Exit Code |
+| Script | Mục đích | Mã thoát kỳ vọng |
 |---|---|---|
-| `ops/ec2/preflight.sh` | Live OS, CPU, RAM, disk, port, and software version inventory | `0` |
-| `ops/ec2/healthcheck.sh` | Full platform healthcheck (installed on host as `/opt/cna/scripts/cna-healthcheck`) | `0` if healthy, `1` if any check fails |
-| `ops/ec2/verify-hdfs.sh` | Verify NameNode/DataNode, safe mode OFF, `/cna/*` dirs, write/read/cleanup, UI | `0` |
-| `ops/ec2/verify-yarn.sh` | Verify RM/NM active, 1 RUNNING node, queue status, UI | `0` |
-| `ops/ec2/verify-spark.sh [client\|cluster]` | Verify Spark-on-YARN smoke job + History Server | `0` |
-| `ops/ec2/verify-airflow.sh` | Verify PostgreSQL, Airflow systemd units, `/api/v2/monitor/health`, loopback bind | `0` |
+| `ops/ec2/preflight.sh` | Kiểm kê trực tiếp OS, CPU, RAM, đĩa, cổng mạng và phiên bản phần mềm | `0` |
+| `ops/ec2/healthcheck.sh` | Kiểm tra sức khỏe toàn bộ nền tảng (được cài trên host tại `/opt/cna/scripts/cna-healthcheck`) | `0` nếu khỏe mạnh, `1` nếu có bất kỳ kiểm tra nào thất bại |
+| `ops/ec2/verify-hdfs.sh` | Kiểm chứng NameNode/DataNode, chế độ safe mode OFF, các thư mục `/cna/*`, ghi/đọc/dọn dẹp và Web UI | `0` |
+| `ops/ec2/verify-yarn.sh` | Kiểm chứng RM/NM đang hoạt động, 1 nút `RUNNING`, trạng thái hàng đợi và Web UI | `0` |
+| `ops/ec2/verify-spark.sh [client\|cluster]` | Kiểm chứng smoke job Spark-on-YARN + History Server | `0` |
+| `ops/ec2/verify-airflow.sh` | Kiểm chứng PostgreSQL, các unit `systemd` của Airflow, `/api/v2/monitor/health` và cấu hình bind loopback | `0` |
 
-## 2. Service Startup Order & systemd Management
+## 2. Thứ tự khởi động dịch vụ & Quản lý qua systemd
 
-All platform services are managed natively by `systemd` and enabled at boot. Developers should **never** manually run `start-dfs.sh`, `start-yarn.sh`, `airflow standalone`, or `spark-class`.
+Toàn bộ dịch vụ nền tảng được quản lý nguyên bản bằng `systemd` và được bật tự khởi động cùng hệ thống. Thành viên phát triển **tuyệt đối không** tự tay chạy `start-dfs.sh`, `start-yarn.sh`, `airflow standalone` hoặc `spark-class`.
 
-Boot / recovery order:
+Thứ tự khởi động / khôi phục:
 1. `postgresql.service`
 2. `cna-hdfs-namenode.service` -> `cna-hdfs-datanode.service`
 3. `cna-yarn-resourcemanager.service` -> `cna-yarn-nodemanager.service`
 4. `cna-spark-history.service`
 5. `cna-airflow-apiserver.service` -> `cna-airflow-scheduler.service` & `cna-airflow-dag-processor.service`
 
-Common admin commands (run as `root` / `ubuntu` admin only):
+Các lệnh quản trị thường dùng (chỉ chạy với quyền quản trị `root` / `ubuntu`):
 
 ```bash
-# Check status of all platform services
+# Kiểm tra trạng thái toàn bộ dịch vụ nền tảng
 systemctl status \
   postgresql \
   cna-hdfs-namenode cna-hdfs-datanode \
@@ -38,21 +38,21 @@ systemctl status \
   cna-airflow-apiserver cna-airflow-scheduler cna-airflow-dag-processor \
   --no-pager
 
-# Inspect service logs
+# Xem log của từng dịch vụ
 journalctl -u cna-airflow-apiserver -n 100 --no-pager
 journalctl -u cna-yarn-resourcemanager -n 100 --no-pager
 journalctl -u cna-hdfs-namenode -n 100 --no-pager
 ```
 
-## 3. Daily Health & Resource Monitoring
+## 3. Giám sát sức khỏe & Tài nguyên hằng ngày
 
-Run from any developer account:
+Chạy từ bất kỳ tài khoản lập trình viên nào:
 
 ```bash
 /opt/cna/scripts/cna-healthcheck
 ```
 
-Quick diagnostic commands:
+Các lệnh chẩn đoán nhanh:
 
 ```bash
 free -h && vmstat 1 3
@@ -62,49 +62,49 @@ ss -tulnp | grep -E ':(5432|8042|8080|8088|9000|9870|18080)\b'
 curl -s http://127.0.0.1:8080/api/v2/monitor/health
 ```
 
-## 4. Log Rotation & Disk Hygiene
+## 4. Xoay vòng log & Vệ sinh dung lượng đĩa
 
-Because the root EBS volume is `30 GiB` (`29 GiB` usable), automated retention is enforced:
+Do ổ đĩa EBS gốc có dung lượng `30 GiB` (`29 GiB` khả dụng), chính sách lưu giữ tự động được áp dụng nghiêm ngặt:
 
-- **journald:** `/etc/systemd/journald.conf.d/cna-journal.conf` caps journal size at `SystemMaxUse=256M`, `SystemKeepFree=4G`, `MaxRetentionSec=14day`.
-- **Hadoop & Spark logs:** `/etc/logrotate.d/cna-platform` rotates `/opt/cna/logs/hadoop/*`, `/opt/cna/logs/spark/*`, and `/opt/cna/logs/*.log` daily (7 rotations, compressed, 50 MiB max size).
-- **YARN log aggregation:** `yarn.log-aggregation.retain-seconds=259200` (3 days) and `yarn.nodemanager.disk-health-checker.max-disk-utilization-per-disk-percentage=85.0`.
-- **Spark History Server:** Cleaner enabled (`interval=1d`, `maxAge=7d`, `retainedApplications=25`).
-- **Airflow task logs:** `cna-airflow-log-cleanup.timer` runs daily to prune files under `/opt/cna/airflow/logs` older than 14 days.
-- **Healthcheck threshold:** `/opt/cna/scripts/cna-healthcheck` fails when `/` reaches `>= 80%` used.
+- **journald:** `/etc/systemd/journald.conf.d/cna-journal.conf` giới hạn kích thước journal ở mức `SystemMaxUse=256M`, `SystemKeepFree=4G`, `MaxRetentionSec=14day`.
+- **Log Hadoop & Spark:** `/etc/logrotate.d/cna-platform` xoay vòng `/opt/cna/logs/hadoop/*`, `/opt/cna/logs/spark/*` và `/opt/cna/logs/*.log` hằng ngày (7 bản xoay vòng, có nén, kích thước tối đa 50 MiB).
+- **Tổng hợp log YARN:** `yarn.log-aggregation.retain-seconds=259200` (3 ngày) và `yarn.nodemanager.disk-health-checker.max-disk-utilization-per-disk-percentage=85.0`.
+- **Spark History Server:** Đã bật trình dọn dẹp (`interval=1d`, `maxAge=7d`, `retainedApplications=25`).
+- **Log tác vụ Airflow:** `cna-airflow-log-cleanup.timer` chạy hằng ngày để xóa các tệp trong `/opt/cna/airflow/logs` cũ hơn 14 ngày.
+- **Ngưỡng cảnh báo healthcheck:** `/opt/cna/scripts/cna-healthcheck` trả về lỗi khi phân vùng `/` đạt mức sử dụng `>= 80%`.
 
-## 5. Controlled Deployment of Reviewed Code & DAGs
+## 5. Triển khai có kiểm soát mã nguồn & DAG đã được review
 
-After a PR is reviewed and merged to `main`:
-1. Admin fetches the reviewed commit SHA.
-2. Admin deploys DAG files into `/opt/cna/releases/dags` with ownership `root:cna-dev` and mode `0644`.
-3. Admin updates `/opt/cna/releases/app/citation-network-analytics` with ownership `root:cna-dev` and mode `a+rX,go-w`.
-4. Verify DAG parsing via `journalctl -u cna-airflow-dag-processor -n 50 --no-pager` and confirm zero import errors.
-5. Never deploy unreviewed PR forks or modify Data Contract v1.0.0 without Project Lead approval.
+Sau khi một PR được review và merge vào `main`:
+1. Quản trị viên fetch commit SHA đã được review.
+2. Quản trị viên triển khai các tệp DAG vào `/opt/cna/releases/dags` với quyền sở hữu `root:cna-dev` và mode `0644`.
+3. Quản trị viên cập nhật `/opt/cna/releases/app/citation-network-analytics` với quyền sở hữu `root:cna-dev` và mode `a+rX,go-w`.
+4. Kiểm chứng quá trình phân tích cú pháp DAG bằng `journalctl -u cna-airflow-dag-processor -n 50 --no-pager` và xác nhận không có lỗi import.
+5. Không bao giờ triển khai các nhánh PR fork chưa được review hoặc thay đổi Data Contract v1.0.0 khi chưa có phê duyệt của Project Lead.
 
-## 6. Airflow Credential Management
+## 6. Quản lý thông tin xác thực Airflow
 
-- Generated per-user passwords are stored in `/opt/cna/config/secrets/airflow_users.json` (`airflow:airflow`, `0600`).
-- Airflow runtime secrets (PostgreSQL password, Fernet key, JWT secret, API secret) are stored in `/opt/cna/config/secrets/airflow.env` (`root:airflow`, `0640`).
-- **Never** copy, commit, or print these files in shared directories, terminal transcripts, or PRs.
-- To distribute initial Airflow credentials securely, the project owner delivers each individual password out-of-band to its respective developer.
+- Mật khẩu sinh riêng cho từng người dùng được lưu tại `/opt/cna/config/secrets/airflow_users.json` (`airflow:airflow`, `0600`).
+- Các secret khi vận hành Airflow (mật khẩu PostgreSQL, khóa Fernet, JWT secret, API secret) được lưu tại `/opt/cna/config/secrets/airflow.env` (`root:airflow`, `0640`).
+- **Tuyệt đối không** sao chép, commit hoặc in nội dung các tệp này vào thư mục dùng chung, bản ghi terminal hay PR.
+- Để bàn giao thông tin đăng nhập Airflow ban đầu một cách an toàn, chủ dự án gửi riêng từng mật khẩu qua kênh riêng tư (out-of-band) cho từng thành viên tương ứng.
 
-## 7. Stopping, Starting & Rebooting EC2
+## 7. Dừng, khởi động & Khởi động lại EC2
 
-1. Before stopping or rebooting EC2, verify no active YARN/Spark jobs or Airflow DAG runs are in progress:
+1. Trước khi dừng (stop) hoặc khởi động lại (reboot) EC2, xác nhận không có job YARN/Spark hay lượt chạy Airflow DAG nào đang thực thi:
    ```bash
    yarn application -list -appStates ACCEPTED,RUNNING
    ```
-2. Stop the instance when the team is not actively developing to minimize AWS compute charges.
-3. After starting or rebooting EC2, wait ~90 seconds for systemd services to initialize and run `/opt/cna/scripts/cna-healthcheck`.
-4. Never run `hdfs namenode -format` on an already formatted cluster — it will destroy existing HDFS namespace metadata.
+2. Dừng máy ảo khi cả nhóm không phát triển để giảm thiểu chi phí compute trên AWS.
+3. Sau khi khởi động hoặc reboot EC2, chờ khoảng ~90 giây để các dịch vụ `systemd` khởi tạo xong rồi chạy `/opt/cna/scripts/cna-healthcheck`.
+4. Không bao giờ chạy `hdfs namenode -format` trên cụm đã được format — thao tác này sẽ phá hủy toàn bộ metadata namespace hiện có của HDFS.
 
-## 8. Troubleshooting Quick Reference
+## 8. Bảng tra cứu xử lý sự cố nhanh
 
-| Symptom | Likely Cause | Action |
+| Triệu chứng | Nguyên nhân thường gặp | Hành động xử lý |
 |---|---|---|
-| Spark job stays `ACCEPTED` | Another Spark job is currently `RUNNING` (1-job concurrency policy) | Wait for active job to complete; inspect `yarn application -list` |
-| `Permission denied` writing to `/opt/cna/releases/dags` | Protected deployment directory | Expected behavior; open a PR for controlled deployment |
-| `Permission denied` on HDFS `/` | Non-superuser enforcement | Write under `/cna/staging`, `/cna/...`, or `/user/<username>` |
-| SSM `start-session` denied | Missing MFA or missing `SSMSessionRunAs` tag | Enroll MFA in IAM Console and sign in with MFA session |
-| Airflow UI unreachable on `127.0.0.1:8080` | Missing SSM port-forwarding tunnel or `cna-airflow-apiserver` down | Start SSM port-forwarding session; check `systemctl status cna-airflow-apiserver` |
+| Spark job dừng mãi ở trạng thái `ACCEPTED` | Đang có một Spark job khác ở trạng thái `RUNNING` (chính sách tối đa 1 job đồng thời) | Chờ job đang chạy hoàn tất; kiểm tra bằng `yarn application -list` |
+| Báo `Permission denied` khi ghi vào `/opt/cna/releases/dags` | Thư mục triển khai được bảo vệ | Hành vi đúng thiết kế; mở PR để triển khai có kiểm soát |
+| Báo `Permission denied` trên thư mục gốc HDFS `/` | Cơ chế chặn quyền không phải superuser | Ghi dữ liệu vào `/cna/staging`, `/cna/...` hoặc `/user/<username>` |
+| Bị từ chối SSM `start-session` | Chưa kích hoạt MFA hoặc thiếu thẻ tag `SSMSessionRunAs` | Đăng ký MFA trên IAM Console và đăng nhập phiên có MFA |
+| Không truy cập được Airflow UI tại `127.0.0.1:8080` | Chưa mở đường hầm SSM port-forwarding hoặc `cna-airflow-apiserver` đang dừng | Khởi tạo phiên SSM port-forwarding; kiểm tra `systemctl status cna-airflow-apiserver` |

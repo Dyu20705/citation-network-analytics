@@ -1,3 +1,5 @@
+"""Danh sách cột bắt buộc của các bảng nút, cạnh nội bộ và tham chiếu chưa phân giải theo Graph Contract v1.0.0."""
+
 NODE_REQUIRED_COLUMNS = (
     "paper_id",
     "title",

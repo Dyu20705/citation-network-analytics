@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI entry point for AMiner DBLP V10 streaming data processing for Graph Handoff."""
+"""Điểm vào CLI cho pipeline xử lý streaming dữ liệu AMiner DBLP V10 phục vụ Graph Handoff."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import logging
 import sys
 from pathlib import Path
 
-# Ensure scripts/ is on sys.path when invoked as `python scripts/prepare_graph_data.py`.
+# Đưa thư mục scripts/ vào sys.path để lệnh `python scripts/prepare_graph_data.py` import được gói aminer_v10.
 SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))

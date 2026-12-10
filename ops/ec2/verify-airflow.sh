@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify native Apache Airflow 3.4.0 services, PostgreSQL backend, and localhost health API.
+# Kiểm chứng các dịch vụ Apache Airflow 3.4.0 native, cơ sở dữ liệu PostgreSQL và API sức khỏe trên loopback.
 set -euo pipefail
 
 echo "=== Airflow & PostgreSQL Verification ==="

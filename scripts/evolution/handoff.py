@@ -1,15 +1,22 @@
-"""Small manifest/path utilities shared with the Spark-free dashboard."""
+"""Tiện ích đọc manifest và chuẩn hóa đường dẫn dùng chung giữa pipeline và dashboard không cần Spark."""
 
 import json
 import posixpath
+import re
 import subprocess
 from pathlib import Path
 from urllib.parse import unquote, urlparse, urlunparse
+from urllib.request import url2pathname
 
 from scripts.evolution import SCHEMA_VERSION
 
+_WINDOWS_DRIVE_RE = re.compile(r"^[A-Za-z]:[\\/]")
+
 
 def normalize_path(value: str) -> str:
+    """Chuẩn hóa đường dẫn cục bộ, `file://` URI hoặc `hdfs://` URI; xử lý an toàn ký tự ổ đĩa Windows."""
+    if _WINDOWS_DRIVE_RE.match(value):
+        return str(Path(value).resolve())
     parsed = urlparse(value)
     if parsed.scheme == "hdfs":
         return urlunparse(parsed._replace(path=posixpath.normpath(parsed.path)))
@@ -17,12 +24,14 @@ def normalize_path(value: str) -> str:
         raise ValueError(f"Unsupported filesystem scheme: {parsed.scheme}")
     if parsed.scheme == "file" and parsed.netloc not in ("", "localhost"):
         raise ValueError("Only local file URIs are supported")
-    return str(Path(unquote(parsed.path) if parsed.scheme else value).resolve())
+    raw_local = url2pathname(unquote(parsed.path)) if parsed.scheme else value
+    return str(Path(raw_local).resolve())
 
 
 def resolve_path(parent_file: str, value: str) -> str:
-    if urlparse(value).scheme or value.startswith("/"):
-        # Absolute HDFS paths retain the parent manifest's authority.
+    """Phân giải đường dẫn tương đối theo tệp manifest cha, bảo toàn authority của HDFS nếu có."""
+    if _WINDOWS_DRIVE_RE.match(value) or urlparse(value).scheme or value.startswith("/"):
+        # Đường dẫn HDFS tuyệt đối dạng `/...` kế thừa scheme và authority (host:port) từ manifest cha.
         if value.startswith("/") and parent_file.startswith("hdfs:"):
             return urlunparse(urlparse(parent_file)._replace(path=posixpath.normpath(value)))
         return normalize_path(value)

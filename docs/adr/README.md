@@ -1,7 +1,7 @@
-# Architecture Decision Records (ADRs)
+# Hồ sơ Quyết định Kiến trúc (ADRs)
 
-This directory tracks ratified architectural decisions for **Citation Network Analytics**.
+Thư mục này lưu giữ các quyết định kiến trúc đã được phê duyệt cho dự án **Citation Network Analytics**.
 
-| ID | Date | Status | Decision |
+| ID | Ngày | Trạng thái | Quyết định |
 |---|---|---|---|
-| [ADR-0001](0001-standardize-on-hdfs-yarn-spark-drop-java-mapreduce.md) | 2026-12-10 | `ACCEPTED` | Standardize the Hadoop compute layer on HDFS + YARN + Apache Spark and retire unused Java MapReduce placeholders (`pom.xml`, `src/`) |
+| [ADR-0001](0001-standardize-on-hdfs-yarn-spark-drop-java-mapreduce.md) | 2026-12-10 | `ACCEPTED` | Chuẩn hóa tầng tính toán Hadoop trên HDFS + YARN + Apache Spark và gỡ bỏ các khung giữ chỗ Java MapReduce không còn sử dụng (`pom.xml`, `src/`) |

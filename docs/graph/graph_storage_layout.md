@@ -1,22 +1,22 @@
-# Citation Graph HDFS Storage Layout
+# Bố cục Lưu trữ HDFS cho Đồ thị Trích dẫn (Citation Graph HDFS Storage Layout)
 
-**Owner:** Đức Hiếu (`DHieu2105`) — Graph Construction  
-**Status:** `APPROVED` — Project Lead (`Dyu20705`) — `2026-11-28` (Implemented layout, verified on `data/processed/aminer_dblp_v10/v2/`)  
-**Graph contract version:** 1.0.0  
-**Dataset:** AMiner DBLP-Citation-network V10
+**Người phụ trách:** Đức Hiếu (`DHieu2105`) — Graph Construction  
+**Trạng thái:** `APPROVED` — Project Lead (`Dyu20705`) — `2026-11-28` (Bố cục đã triển khai, xác minh trên `data/processed/aminer_dblp_v10/v2/`)  
+**Phiên bản hợp đồng đồ thị:** 1.0.0  
+**Bộ dữ liệu:** AMiner DBLP-Citation-network V10
 
-## 1. Design principles
+## 1. Nguyên tắc thiết kế
 
-1. Keep DE-07 canonical inputs immutable; do not copy or rename them unless the handoff contract requires it.
-2. Store graph nodes and edges separately. The edge list is the primary representation.
-3. Separate temporary staging, immutable published runs, and failed-run diagnostics.
-4. Use a unique composite run identifier and never overwrite a successful published run.
-5. Keep JSONL splittable and distributed; do not collect full datasets to the Spark driver.
-6. Store reports and manifest alongside the graph output so downstream jobs can validate provenance before reading it.
+1. Giữ nguyên tính bất biến của dữ liệu đầu vào canonical DE-07; không sao chép hay đổi tên trừ khi hợp đồng bàn giao yêu cầu.
+2. Lưu tách biệt nút đồ thị và cạnh đồ thị. Danh sách cạnh là biểu diễn chính.
+3. Tách biệt vùng tạm (`staging`), các lượt chạy công bố bất biến (`runs`) và chẩn đoán lượt chạy lỗi (`failed`).
+4. Sử dụng mã định danh lượt chạy tổ hợp duy nhất và tuyệt đối không ghi đè lên một lượt chạy đã công bố thành công.
+5. Duy trì định dạng JSONL có thể chia khối và xử lý phân tán; không gom toàn bộ tập dữ liệu về driver của Spark.
+6. Lưu báo cáo và manifest đi kèm ngay cạnh đầu ra đồ thị để các tác vụ downstream có thể kiểm định nguồn gốc trước khi đọc.
 
-## 2. Proposed HDFS layout
+## 2. Bố cục HDFS đề xuất
 
-Illustrative graph base path (subject to environment confirmation). The processed-input paths are **not** prescribed here; resolve each input from the DE-07 manifest:
+Đường dẫn gốc đồ thị minh họa (cần xác nhận theo môi trường triển khai). Đường dẫn dữ liệu đầu vào đã xử lý **không** bị cố định tại đây; hãy phân giải từng đầu vào từ manifest DE-07:
 
 ```text
 /project/citation-network/v10/
@@ -50,86 +50,88 @@ Illustrative graph base path (subject to environment confirmation). The processe
                 └── failure.json
 ```
 
-The graph output root is a proposed team path. The DE-07 manifest's `output_files` entries are authoritative for input paths. The unresolved-target entry must use `reference_targets_unresolved.jsonl`. A missing entry or file blocks preflight. Keep the source handoff immutable.
+Thư mục gốc đầu ra đồ thị là đường dẫn đề xuất của nhóm. Các mục `output_files` trong manifest DE-07 là nguồn có hiệu lực cao nhất cho đường dẫn đầu vào. Mục đích chưa phân giải bắt buộc dùng tên `reference_targets_unresolved.jsonl`. Nếu thiếu mục khai báo hoặc thiếu tệp, bước preflight phải chặn lượt chạy. Luôn giữ tính bất biến của gói bàn giao nguồn.
 
-Each run ID has the form `YYYYMMDDTHHMMSSZ-<full_git_sha>-<uuid4>`. The timestamp is UTC, the Git SHA is the current repository commit, and the final component is a UUID4. Allocate this ID before Spark session startup; if the repository SHA cannot be verified, do not start a run. A successful graph manifest must record a valid `code_revision` matching the SHA embedded in the run ID. Missing or invalid revision blocks publication.
+Mỗi mã lượt chạy (`run_id`) có định dạng `YYYYMMDDTHHMMSSZ-<full_git_sha>-<uuid4>`. Mốc thời gian theo UTC, Git SHA là mã commit hiện tại của repository, và thành phần cuối là UUID4. Phải cấp phát mã này trước khi khởi tạo phiên Spark; nếu không thể xác minh Git SHA của repository, không được khởi chạy. Một `graph_manifest.json` thành công bắt buộc ghi nhận `code_revision` hợp lệ khớp với SHA nhúng trong `run_id`. Thiếu hoặc sai `code_revision` sẽ chặn việc công bố.
 
-The pipeline creates a unique staging directory, rejects existing staging, successful, and failed destinations, and moves a run into `runs/` only after input preflight, graph validation, output writing, and graph-manifest creation succeed. A blocked or failed attempt is retained under `failed/` with diagnostics. The configured graph output root must not equal, contain, or be contained by the manifest-declared input root; overlapping paths block the run before graph outputs are written. Normalize local and HDFS paths before comparison rather than relying on string prefixes.
+Pipeline tạo một thư mục staging duy nhất, từ chối nếu đường dẫn đích trong staging, `runs/` hoặc `failed/` đã tồn tại, và chỉ chuyển lượt chạy sang `runs/` sau khi kiểm tra đầu vào preflight, kiểm định đồ thị, ghi đầu ra và tạo `graph_manifest.json` đều thành công. Mọi lượt chạy bị chặn (`BLOCKED`) hoặc thất bại (`FAILED`) được lưu giữ trong `failed/` kèm dữ liệu chẩn đoán. Thư mục gốc đầu ra đồ thị được cấu hình không được trùng, chứa hoặc nằm bên trong thư mục gốc đầu vào do manifest khai báo; các đường dẫn chồng lấn sẽ chặn lượt chạy trước khi ghi bất kỳ đầu ra đồ thị nào. Phải chuẩn hóa đường dẫn cục bộ và HDFS trước khi so sánh thay vì chỉ so khớp tiền tố chuỗi.
 
-## 3. Staging and publish protocol
+## 3. Giao thức Staging và Công bố (Publish)
 
-1. Before Spark startup, generate a unique `run_id` in `YYYYMMDDTHHMMSSZ-<full_git_sha>-<uuid4>` format. The timestamp is UTC; fail to start if the current repository SHA is missing or invalid.
-2. Resolve nodes, internal edges, and unresolved targets from the DE-07 manifest; verify manifest-declared checksums, byte sizes, and record counts.
-3. Normalize the graph output root and manifest-declared input root. If either root equals, contains, or is contained by the other, block before writing graph outputs.
-4. Write candidate outputs and reports under `graph/v1/_staging/run_id=...`.
-5. Require Data Contract `1.0.0`, `reference_direction_status=RESOLVED`, and `citing_paper_id -> cited_paper_id`.
-6. Validate JSONL encoding/schema and all graph invariants. Duplicate directed edges, self-loops, and dangling endpoints fail validation; do not silently remove or repair them. Unresolved targets are audit-only and never become nodes or internal edges.
-7. A `graph_manifest.json` for a successful published graph is written only when all required metadata is available, `code_revision` is a valid Git SHA matching the run ID, and validation is `SUCCESS` or `PASS_WITH_WARNINGS`.
-8. Atomically rename the staging directory to `graph/v1/runs/run_id=...` on the same filesystem; check the rename result and destination.
-9. For `BLOCKED` or `FAILED` attempts, the pipeline may write a diagnostic `graph_manifest.json` in staging before moving the attempt and its diagnostics to `graph/v1/failed/run_id=...`. A manifest in `failed/` is diagnostic only; it does not mean a valid graph was published. Do not publish the run.
-10. Never replace an existing `runs/run_id=...` directory. A rerun gets a new run ID.
+1. Trước khi khởi động Spark, sinh một `run_id` duy nhất theo định dạng `YYYYMMDDTHHMMSSZ-<full_git_sha>-<uuid4>`. Mốc thời gian theo UTC; từ chối khởi chạy nếu Git SHA hiện tại của repository bị thiếu hoặc không hợp lệ.
+2. Phân giải nút, cạnh nội bộ và đích chưa phân giải từ manifest DE-07; xác minh checksum, dung lượng byte và số lượng bản ghi do manifest khai báo.
+3. Chuẩn hóa thư mục gốc đầu ra đồ thị và thư mục gốc đầu vào do manifest khai báo. Nếu một trong hai trùng, chứa hoặc nằm trong thư mục kia, chặn ngay trước khi ghi đầu ra đồ thị.
+4. Ghi các đầu ra ứng viên và báo cáo vào `graph/v1/_staging/run_id=...`.
+5. Yêu cầu bắt buộc Data Contract `1.0.0`, `reference_direction_status=RESOLVED`, và `citing_paper_id -> cited_paper_id`.
+6. Kiểm định mã hóa/schema JSONL và toàn bộ các bất biến của đồ thị. Cạnh có hướng trùng lặp, tự khuyên và đầu mút treo sẽ làm kiểm định thất bại; tuyệt đối không âm thầm xóa hoặc sửa. Các đích chưa phân giải chỉ dùng cho kiểm toán và không bao giờ trở thành nút hoặc cạnh nội bộ.
+7. Tệp `graph_manifest.json` cho đồ thị công bố thành công chỉ được ghi khi đầy đủ metadata bắt buộc, `code_revision` là Git SHA hợp lệ khớp với `run_id`, và kết quả kiểm định là `SUCCESS` hoặc `PASS_WITH_WARNINGS`.
+8. Đổi tên nguyên tử (atomic rename) thư mục staging sang `graph/v1/runs/run_id=...` trên cùng hệ thống tệp; kiểm tra kết quả đổi tên và thư mục đích.
+9. Với các lượt chạy `BLOCKED` hoặc `FAILED`, pipeline có thể ghi một `graph_manifest.json` chẩn đoán trong staging trước khi chuyển lượt chạy cùng các tệp chẩn đoán vào `graph/v1/failed/run_id=...`. Một manifest nằm trong `failed/` chỉ phục vụ chẩn đoán; nó không đồng nghĩa một đồ thị hợp lệ đã được công bố. Không công bố lượt chạy.
+10. Không bao giờ thay thế một thư mục `runs/run_id=...` đã tồn tại. Mỗi lần chạy lại phải nhận một `run_id` mới.
 
-The repository's `data/manifests/aminer_dblp_v10_manifest.json` describes the downloaded archive, not the processed DE-07 handoff. Exploratory `v1/` is preserved untouched as non-canonical; the authoritative [Data Contract v1.0.0](../data/data-contract-v1.md) is approved (`2026-11-28`) and the canonical `v1.0.0` DE-07 handoff is published at `data/processed/aminer_dblp_v10/v2/manifest.json`, unblocking Graph Construction (`DHieu2105`).
+Tệp `data/manifests/aminer_dblp_v10_manifest.json` trong repository mô tả tệp nén đã tải về, không phải gói bàn giao DE-07 đã xử lý. Dữ liệu thăm dò `v1/` được giữ nguyên không chỉnh sửa ở trạng thái phi canonical; [Data Contract v1.0.0](../data/data-contract-v1.md) chính thức đã được phê duyệt (`2026-11-28`) và gói bàn giao canonical `v1.0.0` DE-07 đã được công bố tại `data/processed/aminer_dblp_v10/v2/manifest.json`, gỡ chặn cho Graph Construction (`DHieu2105`).
 
-HDFS directory rename is the publish boundary. Do not write a mutable `latest` directory as the sole reference; downstream consumers should pin the exact run ID from the manifest or orchestration configuration.
+Thao tác đổi tên thư mục HDFS là ranh giới công bố (publish boundary). Không dùng một thư mục `latest` có thể thay đổi làm tham chiếu duy nhất; các tác vụ downstream phải chốt chính xác `run_id` từ manifest hoặc cấu hình điều phối.
 
-## 4. File format and partitioning
+<a id="4-file-format-and-partitioning"></a>
+## 4. Định dạng tệp và phân vùng
 
-- Input and output format: JSONL, UTF-8, no BOM, LF only (no CRLF).
-- Every node contains the approved keys, including `extra_fields_json`; its value and `authors` may be null. Non-null `authors` is an array of strings.
-- Internal edges contain only `citing_paper_id` and `cited_paper_id`.
-- Target approximately 128 MiB of uncompressed JSONL per output part. Set `--target-part-mib` to the target cluster's preferred size when it differs.
-- For each dataset use `max(1, min(record_count, ceil(verified_input_bytes / target_bytes)))` Spark write partitions. This yields 27 node and 23 edge partitions for the current V2 inputs at the default setting. Part sizes vary with record size and Spark's partition boundaries.
-- Coalesce when reducing the input partition count, repartition when increasing it, and leave an equal count as-is. Keep node and edge part folders flat. The graph manifest records the chosen target and write partition counts under `outputs.partitioning`.
-- Do not enable a single gzip stream. Compression/Parquet may be introduced only after Tuân Ngô (`vantuann205`) and Hoàng Phong (`punnohoang`) confirm compatibility and the manifest records the format and codec.
+- Định dạng đầu vào và đầu ra: JSONL, UTF-8, không BOM, chỉ dùng LF (không CRLF).
+- Mọi nút đều chứa đủ các khóa đã phê duyệt, bao gồm `extra_fields_json`; giá trị của nó và `authors` có thể là `null`. Khi `authors` khác `null`, phải là mảng chuỗi.
+- Cạnh nội bộ chỉ chứa `citing_paper_id` và `cited_paper_id`.
+- Mục tiêu xấp xỉ 128 MiB JSONL chưa nén cho mỗi part đầu ra. Thiết lập `--target-part-mib` theo kích thước ưu tiên của cụm đích khi có khác biệt.
+- Với mỗi tập dữ liệu, dùng số phân vùng ghi Spark là `max(1, min(record_count, ceil(verified_input_bytes / target_bytes)))`. Công thức này tạo ra 27 phân vùng nút và 23 phân vùng cạnh cho đầu vào V2 hiện tại ở cấu hình mặc định. Kích thước từng part dao động theo kích thước bản ghi và ranh giới phân vùng của Spark.
+- Dùng `coalesce` khi giảm số phân vùng đầu vào, dùng `repartition` khi tăng số phân vùng và giữ nguyên khi số lượng bằng nhau. Giữ cấu trúc thư mục part của nút và cạnh ở dạng phẳng (flat). Manifest đồ thị ghi nhận kích thước mục tiêu đã chọn và số phân vùng ghi tại `outputs.partitioning`.
+- Không bật nén một luồng gzip đơn khối. Chỉ được đưa nén/Parquet vào sau khi Tuân Ngô (`vantuann205`) và Hoàng Phong (`punnohoang`) xác nhận tính tương thích và manifest có ghi nhận định dạng cùng codec.
 
-## 5. Reports
+## 5. Báo cáo
 
-| Artifact | Required content |
+| Tạo tác | Nội dung bắt buộc |
 |---|---|
-| `input_validation.json` | Manifest-resolved paths for nodes, internal edges, and unresolved targets; manifest identity; byte sizes, checksums, record counts, JSONL/schema checks; upstream status |
-| `graph_validation.json` | Node uniqueness, null/empty IDs, duplicate edges, self-loops, dangling source/target endpoints, unresolved-edge exclusion, status |
-| `spark_materialization_summary.json` | Application ID, execution mode and timing, source lineage, observed write row counts and part file inventory |
-| `graph_stats.json` | Node, candidate edge, valid edge and published edge counts, unresolved references, density and validation counters |
-| `graph_manifest.json` | Graph/data contract versions, run ID/time, code revision, Spark/Hadoop/Python versions, source manifest path/SHA-256, all manifest-resolved input paths including unresolved targets, output paths/formats, counts, validation status |
+| `input_validation.json` | Đường dẫn đã phân giải từ manifest cho nút, cạnh nội bộ và đích chưa phân giải; danh tính manifest; dung lượng byte, checksum, số lượng bản ghi, kết quả kiểm tra JSONL/schema; trạng thái upstream |
+| `graph_validation.json` | Tính duy nhất của nút, ID null/rỗng, cạnh trùng lặp, tự khuyên, đầu mút nguồn/đích treo, xác nhận loại trừ cạnh chưa phân giải, trạng thái |
+| `spark_materialization_summary.json` | Application ID, chế độ thực thi và thời gian chạy, nguồn gốc dữ liệu, số dòng ghi thực tế quan sát được và bảng kiểm kê tệp part |
+| `graph_stats.json` | Số nút, số cạnh ứng viên, số cạnh hợp lệ và số cạnh đã công bố, số tham chiếu chưa phân giải, mật độ và các bộ đếm kiểm định |
+| `graph_manifest.json` | Phiên bản hợp đồng đồ thị/dữ liệu, mã/thời điểm lượt chạy, `code_revision`, phiên bản Spark/Hadoop/Python, đường dẫn/SHA-256 của manifest nguồn, tất cả đường dẫn đầu vào đã phân giải từ manifest kể cả đích chưa phân giải, đường dẫn/định dạng đầu ra, các số đếm và trạng thái kiểm định |
 
-Density is `|E| / (|V| × (|V| − 1))` for a simple directed graph. Record `null` if there are fewer than two nodes or if the run fails validation. See [statistic definitions](graph_statistics_definitions.md).
+Mật độ (density) được tính theo công thức `|E| / (|V| × (|V| − 1))` đối với đồ thị đơn có hướng. Ghi `null` nếu có ít hơn hai nút hoặc nếu lượt chạy thất bại kiểm định. Xem [định nghĩa các chỉ số thống kê](graph_statistics_definitions.md).
 
-## 6. Downstream interface
+## 6. Giao diện cho Downstream
 
-- **Tuân Ngô (`vantuann205`) — Hadoop MapReduce:** read `nodes/part-*.json` and `edges/internal/part-*.json` from the manifest of a pinned run with `TextInputFormat`. Parse each text value as one JSON object. Keep citation IDs as strings in the mapper. Confirm whether JSONL `TextInputFormat` is sufficient or whether a separate explicitly versioned TSV/SequenceFile export is required. Do not silently change the canonical graph output format.
-- **Hoàng Phong (`punnohoang`) — Ranking, Prediction & Evolution:** use the same run's `nodes_path` and `edges_path`. Join computed scores to nodes on the string `paper_id`. Each source or target edge field joins to the same node key. Node metadata remains separate and joinable by `paper_id`.
-- **Project Lead/Airflow:** invokes the Spark job with explicit input/output/run parameters. Orchestration must not contain graph transformation logic.
+- **Tuân Ngô (`vantuann205`) — Hadoop MapReduce:** đọc `nodes/part-*.json` và `edges/internal/part-*.json` từ manifest của một lượt chạy đã chốt bằng `TextInputFormat`. Phân tích mỗi giá trị văn bản thành một đối tượng JSON. Giữ các ID trích dẫn ở dạng chuỗi trong mapper. Xác nhận xem JSONL `TextInputFormat` đã đủ dùng hay cần một đầu ra xuất riêng định dạng TSV/SequenceFile có đánh phiên bản tường minh. Không âm thầm thay đổi định dạng đầu ra đồ thị canonical.
+- **Hoàng Phong (`punnohoang`) — Ranking, Prediction & Evolution:** dùng `nodes_path` và `edges_path` từ cùng lượt chạy đó. Ghép (join) điểm đã tính vào nút theo khóa chuỗi `paper_id`. Cả trường nguồn và trường đích của cạnh đều ghép vào cùng khóa nút đó. Metadata của nút vẫn tách riêng và có thể ghép theo `paper_id`.
+- **Project Lead/Airflow:** gọi tác vụ Spark với tham số đầu vào/đầu ra/lượt chạy tường minh. Tầng điều phối không được chứa logic biến đổi đồ thị.
 
-## 7. Decision and review record
+<a id="7-decision-and-review-record"></a>
+## 7. Hồ sơ quyết định và rà soát
 
-| Choice | Decision | Reason |
+| Hạng mục lựa chọn | Quyết định | Lý do |
 |---|---|---|
-| Representation | `nodes/` plus `edges/internal/` | Edge scans stay narrow and ranking can join metadata on demand. |
-| Graph version and output root | `/project/citation-network/v10/graph/v1/` | Version the graph interface independently of the processed `v2` source drop. |
-| Run isolation | `_staging/`, `runs/`, and `failed/` with timestamp, commit SHA, and UUID4 | Publish by a single rename on HDFS and preserve provenance and prior runs. |
-| Output serialization | Inherit UTF-8 LF JSONL from DE-04, retain explicit nulls and plain part files | Spark and MapReduce read the same records with their normal text readers. |
-| Partition sizing | 128 MiB target by default, configurable per deployment | Bound the part count using verified input size without a single large output file. |
+| Biểu diễn đồ thị | `nodes/` cùng `edges/internal/` | Quét cạnh gọn nhẹ và tầng xếp hạng có thể ghép metadata khi cần. |
+| Phiên bản đồ thị và thư mục gốc đầu ra | `/project/citation-network/v10/graph/v1/` | Quản lý phiên bản giao diện đồ thị độc lập với gói dữ liệu đã xử lý `v2`. |
+| Cô lập lượt chạy | `_staging/`, `runs/`, và `failed/` kèm timestamp, commit SHA và UUID4 | Công bố bằng một lệnh đổi tên nguyên tử trên HDFS, bảo toàn truy xuất nguồn gốc và các lượt chạy trước. |
+| Tuần tự hóa đầu ra | Kế thừa UTF-8 LF JSONL từ DE-04, giữ `null` tường minh và tệp part văn bản thuần | Spark và MapReduce cùng đọc chung một định dạng bản ghi bằng bộ đọc văn bản chuẩn. |
+| Kích thước phân vùng | Mặc định mục tiêu 128 MiB, cấu hình được theo môi trường triển khai | Giới hạn số lượng part dựa trên dung lượng đầu vào đã xác minh mà không tạo một tệp đầu ra quá lớn. |
 
-| Reviewer | Confirmation to record in the PR | Status in this record |
+| Người rà soát | Xác nhận cần ghi nhận trong PR | Trạng thái trong hồ sơ này |
 |---|---|---|
-| Project Lead (`Dyu20705`) & DE-07 (`VuNgNgocBao04`) | Confirm `v2/` input handoff path and HDFS graph output layout (`/project/citation-network/v10/graph/v1/`) | `APPROVED` (Project Lead `Dyu20705` — `2026-11-29`) |
-| Tuân Ngô (`vantuann205` — MapReduce) | Confirm JSONL part files and directed string IDs work for MapReduce | `READY FOR HANDOFF` (Next step: MapReduce) |
-| Hoàng Phong (`punnohoang` — Ranking, Prediction & Evolution) | Confirm run manifest paths and the `paper_id` metadata join | `READY FOR HANDOFF` (Next step: Ranking & Evaluation) |
+| Project Lead (`Dyu20705`) & DE-07 (`VuNgNgocBao04`) | Xác nhận đường dẫn gói bàn giao đầu vào `v2/` và bố cục đầu ra đồ thị HDFS (`/project/citation-network/v10/graph/v1/`) | `APPROVED` (Project Lead `Dyu20705` — `2026-11-29`) |
+| Tuân Ngô (`vantuann205` — MapReduce) | Xác nhận các tệp part JSONL và ID chuỗi có hướng hoạt động tốt cho MapReduce | `READY FOR HANDOFF` (Bước tiếp theo: MapReduce) |
+| Hoàng Phong (`punnohoang` — Ranking, Prediction & Evolution) | Xác nhận đường dẫn manifest lượt chạy và phép ghép metadata theo `paper_id` | `READY FOR HANDOFF` (Bước tiếp theo: Ranking & Evaluation) |
 
-In the WSL smoke run, Hadoop `TextInputFormat` read all 8 JSONL edge records from HDFS. Spark joined both endpoints of all 8 records to the `paper_id` node key.
+Trong lượt chạy khói (smoke run) trên WSL, Hadoop `TextInputFormat` đã đọc thành công cả 8 bản ghi cạnh JSONL từ HDFS. Spark ghép thành công cả hai đầu mút của toàn bộ 8 bản ghi với khóa nút `paper_id`.
 
-The full V2 verification run also published successfully to a WSL HDFS test root. It recorded 3,079,007 nodes and 25,166,994 valid edges, with zero validation errors. The verified output had 27 node part files and 23 edge part files.
+Lượt chạy xác minh đầy đủ trên V2 cũng đã công bố thành công vào thư mục gốc kiểm thử HDFS trên WSL. Kết quả ghi nhận 3,079,007 nút và 25,166,994 cạnh hợp lệ, với không lỗi kiểm định nào. Đầu ra đã xác minh gồm 27 tệp part nút và 23 tệp part cạnh.
 
-**Project Lead Decision (`2026-11-29`):** Project Lead (`Dyu20705`) approved the CG-02 implementation, HDFS storage layout, and full V2 verification results. The project proceeds to the next stage: **Hadoop MapReduce (`vantuann205`)** and **Ranking, Prediction & Evolution (`punnohoang`)** consuming a pinned `runs/run_id=.../manifest/graph_manifest.json`.
+**Quyết định của Project Lead (`2026-11-29`):** Project Lead (`Dyu20705`) đã phê duyệt bản triển khai CG-02, bố cục lưu trữ HDFS và kết quả xác minh đầy đủ trên V2. Dự án chuyển sang giai đoạn tiếp theo: **Hadoop MapReduce (`vantuann205`)** và **Ranking, Prediction & Evolution (`punnohoang`)** tiêu thụ tệp `runs/run_id=.../manifest/graph_manifest.json` đã chốt.
 
-The V2 handoff package carries the same run ID and JSONL records with paths relative to the package root. The recipient can validate the downloaded parts and copy them to the filesystem used by their MapReduce job. [Portable handoff guide](graph_handoff_to_mapreduce.md)
+Gói bàn giao V2 mang cùng `run_id` và các bản ghi JSONL với đường dẫn tương đối theo thư mục gốc của gói. Bên nhận có thể kiểm định các tệp part đã tải xuống và sao chép chúng lên hệ thống tệp dùng cho tác vụ MapReduce của mình. Xem [Hướng dẫn bàn giao di động](graph_handoff_to_mapreduce.md).
 
-## 8. Inspect a published run
+## 8. Kiểm tra một lượt chạy đã công bố
 
 ```bash
 hdfs dfs -ls "$RUN"
 hdfs dfs -cat "$RUN/manifest/graph_manifest.json"
 ```
 
-Set `RUN` to the `published_path` from the successful run. See the [WSL runbook and screenshot steps](graph_construction_guide.md#6-chạy-v2-trên-wsl-và-xuất-ảnh-đồ-thị).
+Gán `RUN` bằng `published_path` của lượt chạy thành công. Xem [hướng dẫn chạy WSL và các bước chụp ảnh đồ thị](graph_construction_guide.md#6-chạy-v2-trên-wsl-và-xuất-ảnh-đồ-thị).
