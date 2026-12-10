@@ -35,6 +35,7 @@ class GraphAnalyticsTest(unittest.TestCase):
             .appName("citation-graph-analytics-test")
             .config("spark.ui.enabled", "false")
             .config("spark.sql.shuffle.partitions", "4")
+            .config("spark.hadoop.fs.defaultFS", "file:///")
             .getOrCreate()
         )
         cls.spark.sparkContext.setLogLevel("ERROR")
@@ -283,3 +284,36 @@ class GraphAnalyticsTest(unittest.TestCase):
             _to_spark_uri(resolved["edges_path"], self.spark),
             "hdfs://namenode:9000/project/citation-network/v10/graph/v1/edges/internal",
         )
+
+    def test_pagerank_empty_edges_and_empty_nodes_edge_cases(self) -> None:
+        from scripts.analytics.pipeline import parse_args
+
+        self.assertEqual(parse_args([]).max_iter, 100)
+
+        # Graph with nodes but zero edges: all nodes dangling, converges in 1 iter to 1/N
+        nodes_only = self.spark.createDataFrame(
+            [
+                ("X", "Paper X", None, None, 2020, 0, None, [], None),
+                ("Y", "Paper Y", None, None, 2021, 0, None, [], None),
+            ],
+            schema=NODE_SCHEMA,
+        )
+        no_edges = self.spark.createDataFrame([], schema=EDGE_SCHEMA)
+        pr_df, meta = compute_pagerank(nodes_only, no_edges, damping=0.85, max_iter=20, tol=1e-9)
+        self.assertTrue(meta["converged"])
+        self.assertEqual(meta["iterations_run"], 1)
+        self.assertEqual(meta["dangling_node_count"], 2)
+        self.assertAlmostEqual(meta["rank_sum"], 1.0, places=9)
+        ranks = {r["paper_id"]: r["pagerank"] for r in pr_df.collect()}
+        self.assertAlmostEqual(ranks["X"], 0.5, places=9)
+        self.assertAlmostEqual(ranks["Y"], 0.5, places=9)
+
+        # Empty graph: 0 nodes, 0 edges
+        no_nodes = self.spark.createDataFrame([], schema=NODE_SCHEMA)
+        empty_pr, empty_meta = compute_pagerank(no_nodes, no_edges)
+        self.assertTrue(empty_meta["converged"])
+        self.assertEqual(empty_meta["node_count"], 0)
+        self.assertEqual(empty_meta["rank_min"], 0.0)
+        self.assertEqual(empty_meta["rank_max"], 0.0)
+        self.assertEqual(empty_pr.count(), 0)
+
