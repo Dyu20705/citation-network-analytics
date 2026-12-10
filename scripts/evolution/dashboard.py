@@ -15,10 +15,17 @@ from scripts.evolution.handoff import (
     normalize_path, path_exists, read_bytes, read_json, require_version, resolve_path,
 )
 from scripts.evolution.repository_reports import RepositoryReportStore
+from scripts.graph.explorer_index import GraphExplorerStore, PaperNotFoundError
 
 SORT_METRICS = ("pagerank", "in_degree", "n_citation_source", "year_in_degree_pct")
 GROUPS = ("rising", "declining", "emerging", "stable_mixed", "insufficient_data")
 TABLES = ("yearly_metrics", "term_yearly_trends", "topic_yearly_trends", "term_summary", "top_papers")
+SHELL_ROUTES = {"/", "/overview", "/influence", "/explorer", "/evolution"}
+STATIC_CONTENT_TYPES = {
+    ".css": "text/css; charset=utf-8",
+    ".js": "application/javascript; charset=utf-8",
+    ".svg": "image/svg+xml; charset=utf-8",
+}
 
 
 class EvolutionDataStore:
@@ -135,30 +142,105 @@ class EvolutionDataStore:
                     search_scope="representative_papers", total_matching_representatives=len(rows))
 
 
-def make_server(store, host="127.0.0.1", port=8080):
+def _unavailable_graph_meta(store):
+    store_meta = store.meta()
+    counts = getattr(store, "degree", {}).get("counts", {}) if hasattr(store, "degree") else {}
+    return {
+        "available": False,
+        "data_mode": store_meta.get("data_mode", "evolution"),
+        "graph_run_id": store_meta.get("graph_run_id"),
+        "analytics_run_id": store_meta.get("analytics_run_id"),
+        "validation_status": store_meta.get("graph_validation_status", "UNATTACHED"),
+        "edge_direction": "citing_paper_id -> cited_paper_id",
+        "node_count": counts.get("node_count"),
+        "edge_count": counts.get("edge_count"),
+        "isolated_count": counts.get("isolated_count"),
+        "search_scope": "unavailable_without_graph_index",
+        "reason": (
+            "No local Graph Explorer SQLite index is attached to this dashboard session. "
+            "Build an index from a validated published Spark graph run and restart with --graph-index."
+        ),
+        "setup_command": (
+            "python -m scripts.graph.explorer_index --run-dir <published_graph_run_dir> "
+            "--output .tmp/explorer_index.sqlite && "
+            "python -m scripts.evolution.dashboard --graph-index .tmp/explorer_index.sqlite"
+        ),
+    }
+
+
+def make_server(store, host="127.0.0.1", port=8080, graph_store=None):
+    static_dir = Path(__file__).with_name("static").resolve()
+
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             url = urlsplit(self.path)
             try:
-                if url.path == "/":
+                if url.path in SHELL_ROUTES:
                     template = getattr(store, "template_name", "index.html")
-                    body = Path(__file__).with_name("static").joinpath(template).read_bytes()
+                    body = static_dir.joinpath(template).read_bytes()
                     status, content_type = 200, "text/html; charset=utf-8"
+                elif url.path.startswith("/static/"):
+                    asset_name = url.path[len("/static/"):]
+                    if not asset_name or "/" in asset_name or "\\" in asset_name or ".." in asset_name:
+                        self._send(404, b'{"error":"Not found"}', "application/json")
+                        return
+                    asset_path = static_dir.joinpath(asset_name).resolve()
+                    suffix = asset_path.suffix.lower()
+                    if asset_path.parent != static_dir or suffix not in STATIC_CONTENT_TYPES or not asset_path.is_file():
+                        self._send(404, b'{"error":"Not found"}', "application/json")
+                        return
+                    body = asset_path.read_bytes()
+                    status, content_type = 200, STATIC_CONTENT_TYPES[suffix]
                 else:
                     params = parse_qs(url.query, keep_blank_values=True, max_num_fields=20)
                     if any(len(values) != 1 for values in params.values()):
                         raise ValueError("Duplicate query parameters are not supported")
                     params = {key: values[0] for key, values in params.items()}
-                    routes = {"/api/meta": lambda: store.meta(), "/api/overview": lambda: store.overview(params),
-                              "/api/papers": lambda: store.papers(params)}
-                    if url.path not in routes:
+                    routes = {
+                        "/api/meta": lambda: store.meta(),
+                        "/api/overview": lambda: store.overview(params),
+                        "/api/papers": lambda: store.papers(params),
+                    }
+                    if hasattr(store, "influence_comparison"):
+                        routes["/api/influence/comparison"] = lambda: store.influence_comparison()
+
+                    if url.path == "/api/graph/meta":
+                        payload = graph_store.meta() if graph_store is not None else _unavailable_graph_meta(store)
+                        body = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
+                        status, content_type = 200, "application/json; charset=utf-8"
+                    elif url.path in {"/api/graph/overview", "/api/graph/search", "/api/graph/paper", "/api/graph/neighborhood"}:
+                        if graph_store is None:
+                            self._send(
+                                503,
+                                json.dumps(
+                                    {
+                                        "error": "Graph Explorer index is not attached. Start dashboard with --graph-index <path>.",
+                                        "available": False,
+                                    },
+                                    ensure_ascii=False,
+                                ).encode("utf-8"),
+                                "application/json; charset=utf-8",
+                            )
+                            return
+                        graph_routes = {
+                            "/api/graph/overview": lambda: graph_store.overview(params),
+                            "/api/graph/search": lambda: graph_store.search(params),
+                            "/api/graph/paper": lambda: graph_store.paper(params),
+                            "/api/graph/neighborhood": lambda: graph_store.neighborhood(params),
+                        }
+                        body = json.dumps(graph_routes[url.path](), ensure_ascii=False, allow_nan=False).encode("utf-8")
+                        status, content_type = 200, "application/json; charset=utf-8"
+                    elif url.path not in routes:
                         self._send(404, b'{"error":"Not found"}', "application/json")
                         return
-                    body = json.dumps(routes[url.path](), ensure_ascii=False, allow_nan=False).encode("utf-8")
-                    status, content_type = 200, "application/json; charset=utf-8"
+                    else:
+                        body = json.dumps(routes[url.path](), ensure_ascii=False, allow_nan=False).encode("utf-8")
+                        status, content_type = 200, "application/json; charset=utf-8"
                 self._send(status, body, content_type)
+            except PaperNotFoundError as exc:
+                self._send(404, json.dumps({"error": str(exc)}, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
             except (ValueError, TypeError, KeyError) as exc:
-                self._send(400, json.dumps({"error": str(exc)}).encode(), "application/json")
+                self._send(400, json.dumps({"error": str(exc)}, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
 
         def _send(self, status, body, content_type):
             self.send_response(status)
@@ -174,16 +256,21 @@ def make_server(store, host="127.0.0.1", port=8080):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Serve a validated evolution bundle without Spark or third-party packages."
+        description="Serve Citation Network Analytics dashboards and optional SQLite Graph Explorer without Spark."
     )
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--manifest")
     source.add_argument("--latest")
     source.add_argument("--repo-root", help="Git checkout containing committed reports (default: this repository)")
+    parser.add_argument(
+        "--graph-index",
+        help="Optional validated SQLite index built via `python -m scripts.graph.explorer_index`",
+    )
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8080)
     args = parser.parse_args(argv)
+    graph_store = None
     try:
         if args.latest:
             store = EvolutionDataStore.from_latest(args.latest)
@@ -191,10 +278,13 @@ def main(argv=None):
             store = EvolutionDataStore(args.manifest)
         else:
             store = RepositoryReportStore(args.repo_root)
+        if args.graph_index:
+            graph_store = GraphExplorerStore(args.graph_index)
         if args.check:
-            print(f"Ready: {store.manifest['run_id']}")
+            suffix = f" · graph_index={graph_store.meta()['graph_run_id']}" if graph_store else ""
+            print(f"Ready: {store.manifest['run_id']}{suffix}")
             return 0
-        with make_server(store, args.host, args.port) as server:
+        with make_server(store, args.host, args.port, graph_store=graph_store) as server:
             print(f"Dashboard: http://{args.host}:{server.server_port}", flush=True)
             try:
                 server.serve_forever()
@@ -204,6 +294,9 @@ def main(argv=None):
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
         print(f"Dashboard unavailable: {exc}", file=sys.stderr)
         return 1
+    finally:
+        if graph_store is not None:
+            graph_store.close()
 
 
 if __name__ == "__main__":
