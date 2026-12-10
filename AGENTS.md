@@ -9,9 +9,8 @@ Operational baseline for human contributors and AI coding agents working on `cit
   - **Data Engineering (`scripts/aminer_v10/`, `scripts/prepare_graph_data.py`):** Python 3.11+ standard-library streaming JSONL pipeline with SQLite disk-backed indexing.
   - **Graph Construction (`scripts/graph/`):** PySpark + Hadoop FileSystem integration (`LocalFileSystem` / `HadoopFileSystem`), explicit Spark schemas, preflight validation, and atomic run publishing (`_staging/` -> `runs/` or `failed/`).
   - **Tests (`tests/`):** `pytest` unit tests (synthetic fixtures), PySpark graph validation tests, and local Spark integration tests.
-- **Planned / Unimplemented Areas:**
-  - `src/` currently contains only `.gitkeep` (no Java implementation yet).
-  - `pom.xml` is intentionally empty until Project Lead decides between Java + Jackson and Hadoop Streaming (tracked in Issue #7).
+- **Retired / Out-of-Scope Stack ([ADR-0001](docs/adr/0001-standardize-on-hdfs-yarn-spark-drop-java-mapreduce.md)):**
+  - Pure Java Hadoop MapReduce (`pom.xml`, `src/`) is retired; the Hadoop ecosystem layer standardizes on **HDFS + YARN + Apache Spark** (`scripts/graph/`, `scripts/analytics/`, `scripts/evolution/`).
 - **Key Directories:**
   - `scripts/aminer_v10/` & `scripts/prepare_graph_data.py` — DE streaming parser, normalizer, and handoff producer.
   - `scripts/graph/` — PySpark graph validation, statistics, preview, and run manager.
@@ -64,5 +63,5 @@ AI agents working in this repository must:
 - **Stay scoped:** Do not modify unrelated files or rewrite working modules just to match personal style.
 - **Protect approved contracts:** Never silently alter `docs/data/data-contract-v1.md`, `docs/graph/graph_data_contract.md`, or citation-edge direction.
 - **Verify before claiming:** Never claim tests pass unless you ran them after your final edit and observed the output; clearly distinguish passed, failed, skipped, and not executed.
-- **Escalate architectural choices:** Leave major architectural or dependency decisions (e.g., Java + Jackson vs. Hadoop Streaming in Issue #7, or Maven initialization in `pom.xml`) to Project Lead approval.
+- **Escalate architectural choices:** Leave major architectural or dependency decisions (such as adding a new compute framework or reversing [ADR-0001](docs/adr/0001-standardize-on-hdfs-yarn-spark-drop-java-mapreduce.md)) to Project Lead approval.
 - **Avoid bloat:** Do not generate excessive boilerplate, unused abstractions, or speculative configs.

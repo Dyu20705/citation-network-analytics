@@ -1,0 +1,89 @@
+{
+  "snapshot_id": "cloud-snapshot-20261210",
+  "captured_at_utc": "2026-12-10T05:43:25Z",
+  "captured_via": "AWS Systems Manager (SSM); principal/account identifiers redacted",
+  "architecture_decision": {
+    "adr": "docs/adr/0001-standardize-on-hdfs-yarn-spark-drop-java-mapreduce.md",
+    "status": "ACCEPTED",
+    "compute_stack": "Python/SQLite (DE) + HDFS + YARN + Apache Spark (Graph, Analytics, Evolution); Airflow is installed but no repository DAG orchestrates these stages",
+    "java_mapreduce_status": "RETIRED"
+  },
+  "cloud_environment": {
+    "region": "ap-southeast-1",
+    "os": "Ubuntu 24.04.5 LTS (Linux 7.0.0-1018-aws x86_64)",
+    "java": "OpenJDK 17.0.21.1",
+    "hadoop": "3.5.0 (HDFS + YARN)",
+    "spark": "3.5.10 (Scala 2.12.18)",
+    "python": "3.11.18 (/opt/cna/environments/project-py311)",
+    "airflow": "3.4.0",
+    "disk_usage": "40G / 77G (52%, 38G free)",
+    "healthcheck_status": "HEALTHY",
+    "deployed_release_commit": "bac12cc9ec48a8afde5ea86bb4d84674fc2e701d",
+    "github_main_base_commit": "7c8b528"
+  },
+  "stages": {
+    "stage_a_data_engineering": {
+      "status": "COMPLETED",
+      "handoff_id": "aminer-dblp-v10-v1.0.0-20261207",
+      "data_contract_version": "1.0.0",
+      "citation_direction": "citing_paper_id -> cited_paper_id",
+      "hdfs_manifest_uri": "hdfs://localhost:9000/cna/processed/aminer-dblp-v10-v1.0.0-20261207/manifest.json",
+      "local_ec2_path": "/opt/cna/shared/data/processed/aminer-dblp-v10-v1.0.0-20261207",
+      "papers_count": 3079007,
+      "internal_edges_count": 25166994,
+      "unresolved_references_count": 0,
+      "quarantined_records_count": 0,
+      "local_artifact": "results/cloud_snapshot_20261210/stage_a_canonical_manifest.json"
+    },
+    "stage_b_graph_construction": {
+      "status": "COMPLETED",
+      "owner": "hieu",
+      "run_id": "20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd",
+      "yarn_application_id": "application_1796603992104_0007",
+      "validation_status": "SUCCESS",
+      "integrity_status": "PASS",
+      "hdfs_run_uri": "hdfs://localhost:9000/cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd",
+      "node_partitions": 27,
+      "edge_partitions": 23,
+      "node_count": 3079007,
+      "valid_edge_count": 25166994,
+      "density": 0.000002654667507029853,
+      "local_artifact": "results/cloud_snapshot_20261210/stage_b_graph_stats.json"
+    },
+    "stage_c_pyspark_analytics": {
+      "status": "SUCCESS_WITH_WARNINGS",
+      "owner": "tuan",
+      "run_id": "20261209T043911Z-bac12cc9ec48-2d4244f9-269d-495a-ac86-c23683f0d01d",
+      "yarn_application_id": "application_1796733313458_0002",
+      "source_graph_run_id": "20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd",
+      "hdfs_latest_uri": "hdfs://localhost:9000/cna/analytics/latest.json",
+      "hdfs_paper_metrics_uri": "hdfs://localhost:9000/cna/analytics/runs/20261209T043911Z-bac12cc9ec48-2d4244f9-269d-495a-ac86-c23683f0d01d/paper_metrics",
+      "node_count": 3079007,
+      "edge_count": 25166994,
+      "isolated_nodes": 353474,
+      "dangling_out_nodes": 574884,
+      "degree_step_elapsed_s": 123.026,
+      "pagerank_convergence_status": "NOT_CONVERGED",
+      "pagerank_max_iter": 20,
+      "pagerank_final_l1_diff": 0.000129135,
+      "warnings": [
+        "PageRank did not converge within max_iter=20 (final_l1_diff=1.291350e-04, tol=1e-06). Results are NOT convergence-confirmed."
+      ],
+      "local_artifacts": [
+        "results/cloud_snapshot_20261210/stage_c_analytics_latest.json",
+        "results/cloud_snapshot_20261210/stage_c_analytics_execution_report.md",
+        "results/cloud_snapshot_20261210/stage_c_ranking_comparison.md"
+      ]
+    },
+    "stage_d_evolution": {
+      "status": "NOT_YET_RUN",
+      "hdfs_runs_uri": "hdfs://localhost:9000/cna/evolution/runs",
+      "note": "HDFS /cna/evolution/runs and /opt/cna/shared/reports/evolution are empty as of 2026-12-10T05:43Z."
+    }
+  },
+  "public_snapshot_redactions": [
+    "EC2 instance ID",
+    "private hostname/IP",
+    "AWS account/principal identifier"
+  ]
+}

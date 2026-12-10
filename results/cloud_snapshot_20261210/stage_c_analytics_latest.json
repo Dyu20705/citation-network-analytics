@@ -1,0 +1,17 @@
+{
+  "run_id": "20261209T043911Z-bac12cc9ec48-2d4244f9-269d-495a-ac86-c23683f0d01d",
+  "status": "SUCCESS_WITH_WARNINGS",
+  "pagerank_convergence_status": "NOT_CONVERGED",
+  "paper_metrics_path": "hdfs://localhost:9000/cna/analytics/runs/20261209T043911Z-bac12cc9ec48-2d4244f9-269d-495a-ac86-c23683f0d01d/paper_metrics",
+  "communities_path": null,
+  "output_format": "parquet",
+  "node_count": 3079007,
+  "edge_count": 25166994,
+  "source_run_id": "20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd",
+  "validation_status": "SUCCESS",
+  "code_revision": "bac12cc9ec48a8afde5ea86bb4d84674fc2e701d",
+  "warnings": [
+    "PageRank did not converge within max_iter=20 (final_l1_diff=1.291350e-04, tol=1e-06). Results are NOT convergence-confirmed."
+  ],
+  "updated_at": "2026-12-09T05:24:40.857521+00:00"
+}

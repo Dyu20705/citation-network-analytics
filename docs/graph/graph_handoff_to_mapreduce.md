@@ -1,4 +1,6 @@
-# Bàn giao dữ liệu đồ thị cho Hadoop MapReduce
+# [HISTORICAL] Bàn giao dữ liệu đồ thị cho Hadoop MapReduce
+
+> **Tài liệu lưu trữ lịch sử — không phải runbook hiện hành.** Đây là kế hoạch bàn giao cho consumer Java Hadoop MapReduce trước đây. Java MapReduce đã được retire theo [ADR-0001](../adr/0001-standardize-on-hdfs-yarn-spark-drop-java-mapreduce.md). Không dùng các bước cấu hình/chạy MapReduce dưới đây cho pipeline hiện tại. Consumer analytics hiện hành là PySpark; xem [Graph Analytics schema và runbook](graph_analytics_schema.md). Tài liệu này được giữ lại để truy vết lịch sử thiết kế và quy ước dữ liệu.
 
 Người nhận chính là **Tuân Ngô (@vantuann205)**. Hoàng Phong dùng cùng graph run để ghép metadata paper với kết quả downstream.
 

@@ -11,10 +11,6 @@ gold/
 .tmp_spark/
 logs/
 
-# Java / Maven
-target/
-*.class
-
 # Python
 __pycache__/
 *.py[cod]
