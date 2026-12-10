@@ -3,7 +3,8 @@
 - **Run ID:** `20261209T043911Z-bac12cc9ec48-2d4244f9-269d-495a-ac86-c23683f0d01d`
 - **Status:** `SUCCESS_WITH_WARNINGS`
 - **Code Revision:** `bac12cc9ec48a8afde5ea86bb4d84674fc2e701d`
-- **Spark Version:** `3.5.10` | **Python:** `3.11.18` | **Hadoop:** `3.3.4`
+- **Spark Version:** `3.5.10` | **Python:** `3.11.18` | **Hadoop reported by this execution report:** `3.3.4`
+- **Version caveat:** the host-level infrastructure snapshot reports Hadoop `3.5.0`. The captured files do not resolve whether `3.3.4` is the Spark-side Hadoop client/runtime or a different distribution; do not treat the two values as interchangeable or as independent compatibility proof.
 - **Application ID:** `application_1796733313458_0002`
 - **Execution mode:** `configured Spark master`
 - **Manifest:** `hdfs://localhost:9000/cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/manifest/graph_manifest.json` (source run `20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd`, validation `SUCCESS`)

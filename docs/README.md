@@ -59,10 +59,11 @@ citing_paper_id  →  cited_paper_id
 | Understand the graph representation | [Graph Data Contract](graph/graph_data_contract.md) → [Graph Statistics](graph/graph_statistics_definitions.md) |
 | Implement or review graph construction | [Graph Construction Guide](graph/graph_construction_guide.md) → [Graph Storage Layout](graph/graph_storage_layout.md) |
 | Run or reproduce the Spark graph pipeline | [Graph Pipeline Runbook](graph/graph_pipeline_runbook.md) → [Input Validation Report](graph/input_validation_report.md) → [Spark Execution Report](../reports/graph/spark_execution_report.md) |
-| Consume graph output in a downstream job | [Graph Data Contract](graph/graph_data_contract.md) → [Graph Storage Layout](graph/graph_storage_layout.md) → [MapReduce Handoff](graph/graph_handoff_to_mapreduce.md) |
+| Run downstream graph analytics | [Graph Data Contract](graph/graph_data_contract.md) → [Analytics schema and runbook](graph/graph_analytics_schema.md) |
 | Debug a local / Spark / HDFS failure | [Troubleshooting Guide](troubleshooting.md) |
 | Understand what has actually been verified | [Data reports](../reports/data/README.md) → [Graph reports](../reports/graph/README.md) |
 | Run publication-year analytics and dashboard | [Evolution guide](evolution/dashboard_guide.md) → [Output schema](evolution/evolution_schema.md) → [Methodology](../reports/evolution/methodology.md) |
+| Review the retired MapReduce handoff proposal | [Historical handoff note](graph/graph_handoff_to_mapreduce.md) (reference only; not an active runbook) |
 | Contribute code or documentation | [CONTRIBUTING.md](../CONTRIBUTING.md) → [AGENTS.md](../AGENTS.md) |
 
 ## Documentation by Domain
@@ -104,7 +105,7 @@ These documents define the graph interface, validation rules, storage lifecycle 
 | [graph_statistics_definitions.md](graph/graph_statistics_definitions.md) | How are graph-level counts and statistics defined? | Metric definitions |
 | [graph_validation_report.md](graph/graph_validation_report.md) | What graph invariants are checked and what evidence is recorded? | Validation reference |
 | [input_validation_report.md](graph/input_validation_report.md) | What is checked before Spark graph processing begins? | Input preflight reference |
-| [graph_handoff_to_mapreduce.md](graph/graph_handoff_to_mapreduce.md) | What output layout and verification information should a downstream MapReduce consumer expect? | Downstream handoff guide |
+| [graph_handoff_to_mapreduce.md](graph/graph_handoff_to_mapreduce.md) | What was the original proposed JSONL handoff to a Java MapReduce consumer? | **Historical reference only; superseded by ADR-0001** |
 
 **Recommended sequence:** graph contract → construction guide → storage layout → runbook → validation/statistics → handoff.
 
@@ -166,4 +167,6 @@ The documentation covers dataset provenance, canonical schema, processing usage,
 
 The evolution module documents its metric definitions, lexical methodology,
 report-dashboard tests and verification limits. Full-data HDFS/YARN results still
-require actual cluster evidence. Hadoop MapReduce is not implemented in this tree.
+require actual cluster evidence. Java/Hadoop MapReduce was considered in the original
+implementation plan but retired by [ADR-0001](adr/0001-standardize-on-hdfs-yarn-spark-drop-java-mapreduce.md).
+Active graph analytics use PySpark; the old MapReduce handoff note is retained for history only.

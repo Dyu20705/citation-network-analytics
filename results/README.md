@@ -6,7 +6,7 @@
 
 | Snapshot | Môi trường | Phạm vi đã xác minh | Báo cáo chính |
 |---|---|---|---|
-| [`cloud_snapshot_20261210/`](cloud_snapshot_20261210/) | AWS EC2 `i-0af4810ea7adb57f8` (`ap-southeast-1`, Hadoop `3.5.0` HDFS/YARN, Spark `3.5.10`, Python `3.11.18`, Airflow `3.4.0`) | Stage A (DE canonical `3,079,007` papers / `25,166,994` edges), Stage B (Spark Graph), Stage C (PySpark Analytics), dẫn chiếu [ADR-0001](../docs/adr/0001-standardize-on-hdfs-yarn-spark-drop-java-mapreduce.md). Stage D (Evolution) ghi nhận `NOT_YET_RUN`. | [`CLOUD_RESULTS_SUMMARY.md`](cloud_snapshot_20261210/CLOUD_RESULTS_SUMMARY.md) · [`cloud_run_lineage.json`](cloud_snapshot_20261210/cloud_run_lineage.json) |
+| [`cloud_snapshot_20261210/`](cloud_snapshot_20261210/) | Shared AWS EC2 host (`ap-southeast-1`, Hadoop `3.5.0` HDFS/YARN, Spark `3.5.10`, Python `3.11.18`, Airflow `3.4.0`; instance/network/principal identifiers redacted) | Stage A (DE canonical `3,079,007` papers / `25,166,994` edges), Stage B (Spark Graph), Stage C (PySpark Analytics), dẫn chiếu [ADR-0001](../docs/adr/0001-standardize-on-hdfs-yarn-spark-drop-java-mapreduce.md). Stage D (Evolution) ghi nhận `NOT_YET_RUN`. | [`CLOUD_RESULTS_SUMMARY.md`](cloud_snapshot_20261210/CLOUD_RESULTS_SUMMARY.md) · [`cloud_run_lineage.json`](cloud_snapshot_20261210/cloud_run_lineage.json) |
 
 ## Quy tắc quản lý thư mục
 

@@ -9,20 +9,22 @@
 
 The final objective of **Citation Network Analytics** is an end-to-end, reproducible pipeline over **AMiner DBLP-Citation-network V10** (`3,079,007` papers, `25,166,994` internal directed citation edges) that produces canonical citation data, constructs and validates the directed citation graph, ranks paper influence, and surfaces emerging technology trends over publication years in an interactive dashboard.
 
-Early repository scaffolding (Issue #7 and `docs/graph/graph_handoff_to_mapreduce.md`) reserved an empty `pom.xml` and `src/` directory in anticipation of implementing Stage C graph analytics in **Java + Jackson + Hadoop MapReduce**.
+Early planning artifacts—notably Issue #7's proposed **Java + Jackson parser for a Hadoop MapReduce mapper** and `docs/graph/graph_handoff_to_mapreduce.md`'s downstream-consumer instructions—assumed MapReduce as a future consumer. At the time of this decision, `pom.xml` and `src/` were placeholders; the repository did not contain a production Java MapReduce implementation.
 
-During implementation and live deployment on the shared AWS EC2 cluster (`i-0af4810ea7adb57f8`, `Ubuntu 24.04.5 LTS`, `7.6 GiB` RAM, `Apache Hadoop 3.5.0`, `Apache Spark 3.5.10`, `Python 3.11.18`, `Airflow 3.4.0`):
+During implementation and live deployment on the shared AWS EC2 development host (`Ubuntu 24.04.5 LTS`, `7.6 GiB` RAM, host-level `Apache Hadoop 3.5.0`, `Apache Spark 3.5.10`, `Python 3.11.18`, and `Airflow 3.4.0`):
 
 1. **Stage A (Data Engineering)** was implemented as a zero-dependency Python 3.11 streaming pipeline with SQLite disk-backed indexing (`scripts/aminer_v10/`), completing full V10 canonicalization in ~9m 30s (`aminer-dblp-v10-v1.0.0-20261207`).
 2. **Stage B (Graph Construction)** was implemented in PySpark over HDFS/YARN (`scripts/graph/`), materializing `3,079,007` nodes (`27` parts) and `25,166,994` edges (`23` parts) (`application_1796603992104_0007`).
 3. **Stage C (Graph Analytics — Issue #31 / PR #39)** was implemented end-to-end in PySpark over HDFS/YARN (`scripts/analytics/`), covering exact degree metrics, iterative directed PageRank (`20` iterations), ranking comparisons, and optional label propagation (`application_1796733313458_0002`).
-4. **Stage D (Evolution & Dashboard — Issue #32 / PR #42)** consumes the PySpark graph manifest and PySpark analytics Parquet output directly (`scripts/evolution/`).
+4. **Stage D (Evolution & Dashboard — Issue #32 / PR #42)** has an implementation in `scripts/evolution/` that consumes the graph manifest and analytics output. However, the cloud snapshot records Stage D as `NOT_YET_RUN`; this ADR does not claim full-data EC2 verification of that stage.
 
-As a result, every technology in the active critical path already contributes a distinct responsibility, whereas Java MapReduce had no unserved step on the path to the final deliverable.
+The Stage C cloud run completed with `SUCCESS_WITH_WARNINGS`: degree invariants passed, but PageRank did **not** converge within 20 iterations (`final_l1_diff=1.291350e-04`, `tol=1e-06`). Its PageRank values must not be described as convergence-confirmed. Airflow `3.4.0` was installed on the host, but no Airflow DAG is committed in this repository; orchestration is therefore not a verified end-to-end stage.
+
+The implemented graph and analytics stages already cover the currently assigned distributed-compute responsibilities. Java MapReduce has no remaining unique responsibility in the approved implementation scope.
 
 ### Empirical Benchmark Evidence on Live EC2 (`2026-12-10`)
 
-Before retiring Java MapReduce, a controlled benchmark spike (`job_1796733313458_0003`, Java 17 + Jackson 2.18.6 + Hadoop 3.5.0 MapReduce with combiner and 4 reducers) was executed on the live EC2 YARN cluster against the exact same published full graph (`3,079,007` nodes, `25,166,994` internal edges):
+Before retiring Java MapReduce, one recorded benchmark run (`job_1796733313458_0003`, Java 17 + Jackson 2.18.6 + Hadoop 3.5.0 MapReduce with combiner and 4 reducers) was executed on the live EC2 YARN cluster against the same published graph (`3,079,007` nodes, `25,166,994` internal edges). This is a single-run observation, not a repeated or statistically controlled performance study:
 
 | Metric | PySpark Analytics (`application_1796733313458_0002`) | Java Hadoop MapReduce Spike (`job_1796733313458_0003`) |
 |---|---:|---:|
@@ -32,9 +34,8 @@ Before retiring Java MapReduce, a controlled benchmark spike (`job_1796733313458
 | Dangling-out papers (`out=0`) | `574,884` | `574,884` (exact match) |
 | Top-20 `in_degree` ranking | 20 reference papers | **20/20 identical** `paper_id` & `in_degree` |
 | Degree wall-clock runtime | **`123.0s`** | **`430.7s`** (~3.5× slower) |
-| Iterative PageRank suitability | Native in-memory/DAG caching | Disk-bound per iteration on HDFS |
 
-The spike confirmed both the correctness of the PySpark degree implementation and that maintaining a parallel Java/Maven MapReduce codebase adds build/runtime overhead with slower execution and zero unique contribution to the final product.
+On this recorded run, the two implementations agreed on the listed graph counts, isolated/dangling-node counts, and all 20 top-ranked `paper_id`/`in_degree` pairs. The observed degree-stage times were 123.0s for PySpark and 430.7s for the MapReduce spike (about 3.5× in this run only). These figures are not a general performance claim: the repository does not include the benchmark harness or raw YARN logs, and the spike did not compare PageRank or end-to-end pipeline runtime. The MapReduce iteration model would also require a separate design and benchmark for iterative PageRank; no empirical comparison for that workload is claimed here.
 
 ## Decision
 
@@ -49,7 +50,7 @@ The spike confirmed both the correctness of the PySpark degree implementation an
 ## Consequences
 
 - **Positive:**
-  - Every component in the stack (`Python/SQLite` → `HDFS/YARN` → `PySpark` → `Evolution Dashboard` → `Airflow`) serves a distinct, non-overlapping purpose directly aligned with the project's end goal.
+  - The implemented stages have distinct responsibilities (`Python/SQLite` → `HDFS/YARN` → `PySpark` → evolution outputs/dashboard). Airflow is installed in the shared host environment, but repository-level DAG orchestration remains unimplemented.
   - Eliminates unused Maven/Java placeholders (`pom.xml`, `src/`), avoiding confusion for contributors and CI/EC2 maintenance.
   - Reduces operational surface on the constrained 7.6 GiB EC2 host (no Maven toolchain or duplicate MapReduce HDFS outputs required; temporary `/cna/mapreduce` test data removed).
 - **Trade-offs & Reversibility:**
