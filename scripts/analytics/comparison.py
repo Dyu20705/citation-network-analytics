@@ -2,9 +2,18 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
+from pyspark import StorageLevel
 from pyspark.sql import DataFrame, functions as F
+
+
+def _clean_corr(value: Any) -> float | None:
+    if value is None:
+        return None
+    fval = float(value)
+    return None if math.isnan(fval) else fval
 
 
 def compare_influence_metrics(
@@ -27,72 +36,76 @@ def compare_influence_metrics(
             on="paper_id",
             how="inner",
         )
+        .persist(StorageLevel.MEMORY_AND_DISK)
     )
 
-    counts_row = joined.agg(
-        F.count(F.lit(1)).cast("long").alias("total_papers"),
-        F.count("n_citation_source").cast("long").alias("non_null_n_citation_source"),
-        F.sum(F.when(F.col("n_citation_source").isNull(), 1).otherwise(0))
-        .cast("long")
-        .alias("null_n_citation_source"),
-    ).collect()[0]
+    try:
+        counts_row = joined.agg(
+            F.count(F.lit(1)).cast("long").alias("total_papers"),
+            F.count("n_citation_source").cast("long").alias("non_null_n_citation_source"),
+            F.sum(F.when(F.col("n_citation_source").isNull(), 1).otherwise(0))
+            .cast("long")
+            .alias("null_n_citation_source"),
+            F.corr("n_citation_source", "in_degree").alias("corr_cit_in"),
+            F.corr("n_citation_source", "pagerank").alias("corr_cit_pr"),
+            F.corr("in_degree", "pagerank").alias("corr_in_pr"),
+        ).collect()[0]
 
-    valid_citation_df = joined.filter(F.col("n_citation_source").isNotNull())
-    corr_cit_in = (
-        valid_citation_df.stat.corr("n_citation_source", "in_degree")
-        if counts_row["non_null_n_citation_source"] >= 2
-        else None
-    )
-    corr_cit_pr = (
-        valid_citation_df.stat.corr("n_citation_source", "pagerank")
-        if counts_row["non_null_n_citation_source"] >= 2
-        else None
-    )
-    corr_in_pr = (
-        joined.stat.corr("in_degree", "pagerank")
-        if counts_row["total_papers"] >= 2
-        else None
-    )
+        non_null_cit = int(counts_row["non_null_n_citation_source"] or 0)
+        total_papers = int(counts_row["total_papers"] or 0)
+        corr_cit_in = _clean_corr(counts_row["corr_cit_in"]) if non_null_cit >= 2 else None
+        corr_cit_pr = _clean_corr(counts_row["corr_cit_pr"]) if non_null_cit >= 2 else None
+        corr_in_pr = _clean_corr(counts_row["corr_in_pr"]) if total_papers >= 2 else None
 
-    def _top_rows(order_cols: list[Any], limit: int = top_k) -> list[dict[str, Any]]:
-        rows = (
-            joined.orderBy(*order_cols)
-            .limit(limit)
-            .select(
-                "paper_id",
-                "title",
-                "year",
-                "venue",
-                "n_citation_source",
-                "in_degree",
-                "out_degree",
-                "pagerank",
+        def _top_rows(order_cols: list[Any], limit: int = top_k) -> list[dict[str, Any]]:
+            rows = (
+                joined.orderBy(*order_cols)
+                .limit(limit)
+                .select(
+                    "paper_id",
+                    "title",
+                    "year",
+                    "venue",
+                    "n_citation_source",
+                    "in_degree",
+                    "out_degree",
+                    "pagerank",
+                )
+                .collect()
             )
-            .collect()
-        )
-        return [
-            {
-                "paper_id": r["paper_id"],
-                "title": r["title"] or "",
-                "year": r["year"],
-                "venue": r["venue"] or "",
-                "n_citation_source": r["n_citation_source"],
-                "in_degree": int(r["in_degree"]),
-                "out_degree": int(r["out_degree"]),
-                "pagerank": float(r["pagerank"]),
-            }
-            for r in rows
-        ]
+            return [
+                {
+                    "paper_id": r["paper_id"],
+                    "title": r["title"] or "",
+                    "year": r["year"],
+                    "venue": r["venue"] or "",
+                    "n_citation_source": r["n_citation_source"],
+                    "in_degree": int(r["in_degree"]),
+                    "out_degree": int(r["out_degree"]),
+                    "pagerank": float(r["pagerank"]),
+                }
+                for r in rows
+            ]
 
-    top_by_citation = _top_rows(
-        [F.desc_nulls_last("n_citation_source"), F.desc("in_degree"), F.asc("paper_id")]
-    )
-    top_by_in_degree = _top_rows(
-        [F.desc("in_degree"), F.desc("pagerank"), F.asc("paper_id")]
-    )
-    top_by_pagerank = _top_rows(
-        [F.desc("pagerank"), F.desc("in_degree"), F.asc("paper_id")]
-    )
+        # Bounded candidate divergence: compute candidate lists once and slice top_k
+        # to avoid redundant global sorts over millions of rows.
+        candidate_limit = max(200, top_k * 20)
+        top_by_citation = _top_rows(
+            [F.desc_nulls_last("n_citation_source"), F.desc("in_degree"), F.asc("paper_id")],
+            limit=top_k,
+        )
+        top_in_candidates = _top_rows(
+            [F.desc("in_degree"), F.desc("pagerank"), F.asc("paper_id")],
+            limit=candidate_limit,
+        )
+        top_pr_candidates = _top_rows(
+            [F.desc("pagerank"), F.desc("in_degree"), F.asc("paper_id")],
+            limit=candidate_limit,
+        )
+        top_by_in_degree = top_in_candidates[:top_k]
+        top_by_pagerank = top_pr_candidates[:top_k]
+    finally:
+        joined.unpersist(blocking=False)
 
     # Top-K overlap without global Window sorts over millions of rows
     cit_ids = {r["paper_id"] for r in top_by_citation}
@@ -106,17 +119,6 @@ def compare_influence_metrics(
         "all_three": len(cit_ids & in_ids & pr_ids),
     }
 
-    # Bounded candidate divergence: compare top candidates by PageRank vs in_degree
-    # without triggering a global Window.orderBy() across the full 3M+ node graph.
-    candidate_limit = max(200, top_k * 20)
-    top_pr_candidates = _top_rows(
-        [F.desc("pagerank"), F.desc("in_degree"), F.asc("paper_id")],
-        limit=candidate_limit,
-    )
-    top_in_candidates = _top_rows(
-        [F.desc("in_degree"), F.desc("pagerank"), F.asc("paper_id")],
-        limit=candidate_limit,
-    )
     cand_by_id: dict[str, dict[str, Any]] = {}
     for row in top_pr_candidates + top_in_candidates:
         cand_by_id[row["paper_id"]] = row

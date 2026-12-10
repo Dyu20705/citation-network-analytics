@@ -58,7 +58,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Output format for paper_metrics (default: parquet).",
     )
     parser.add_argument("--damping", type=float, default=0.85, help="PageRank damping factor (default: 0.85).")
-    parser.add_argument("--max-iter", type=int, default=20, help="PageRank max iterations (default: 20).")
+    parser.add_argument("--max-iter", type=int, default=100, help="PageRank max iterations (default: 100).")
     parser.add_argument("--tol", type=float, default=1e-6, help="PageRank L1 convergence tolerance (default: 1e-6).")
     parser.add_argument("--strict-convergence", action="store_true", help="Fail pipeline if PageRank does not converge within max_iter.")
     parser.add_argument("--allow-synthetic", action="store_true", help="Allow explicit --nodes/--edges without --manifest for synthetic/dev runs.")
@@ -188,10 +188,10 @@ def _to_spark_uri(path_str: str, spark: SparkSession) -> str:
     fs = filesystem_for_path(path_str, spark)
     if hasattr(fs, "to_uri"):
         uri = fs.to_uri(path_str)
-        if uri.startswith("file:///") or uri.startswith("file:/"):
-            return str(Path(path_str).resolve())
+        if uri.startswith("file:/"):
+            return Path(path_str).resolve().as_uri()
         return uri
-    return str(Path(path_str).resolve())
+    return Path(path_str).resolve().as_uri()
 
 
 def _publish_immutable_dir(staging_dir: str, target_dir: str, fs: Any) -> None:
@@ -252,6 +252,7 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
     latest_pointer_path = output_fs.join(output_root, "latest.json")
     reports_dir.mkdir(parents=True, exist_ok=True)
     degree_df = None
+    pr_df = None
     paper_metrics_df = None
 
     try:
@@ -341,6 +342,9 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
         if degree_df is not None:
             degree_df.unpersist()
             degree_df = None
+        if pr_df is not None:
+            pr_df.unpersist()
+            pr_df = None
 
         # P0.3: Comparison report (must succeed before publishing)
         t_cmp = time.monotonic()
@@ -401,7 +405,7 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
                 f"- **Code Revision:** `{rev}`",
                 f"- **Spark Version:** `{env_info.get('spark_version')}` | **Python:** `{env_info.get('python_version')}` | **Hadoop:** `{env_info.get('hadoop_version')}`",
                 f"- **Application ID:** `{env_info.get('application_id')}`",
-                f"- **Execution mode:** `{'synthetic/local' if resolved['is_synthetic'] else 'configured Spark master'}`",
+                f"- **Execution mode:** `{'synthetic/local' if resolved['is_synthetic'] else env_info.get('execution_mode', 'configured Spark master')}`",
                 f"- **Manifest:** `{resolved['manifest_path']}` (source run `{resolved['source_run_id']}`, validation `{resolved['validation_status']}`)",
                 f"- **Nodes Input:** `{resolved['nodes_path']}` (**{node_count:,}** papers)",
                 f"- **Edges Input:** `{resolved['edges_path']}` (**{edge_count:,}** internal edges)",
@@ -485,6 +489,8 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
     finally:
         if paper_metrics_df is not None:
             paper_metrics_df.unpersist()
+        if pr_df is not None:
+            pr_df.unpersist()
         if degree_df is not None:
             degree_df.unpersist()
         try:
