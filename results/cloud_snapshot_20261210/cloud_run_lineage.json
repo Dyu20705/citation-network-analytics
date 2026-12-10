@@ -5,7 +5,7 @@
   "architecture_decision": {
     "adr": "docs/adr/0001-standardize-on-hdfs-yarn-spark-drop-java-mapreduce.md",
     "status": "ACCEPTED",
-    "compute_stack": "Python/SQLite (DE) + HDFS + YARN + Apache Spark (Graph, Analytics, Evolution) + Airflow",
+    "compute_stack": "Python/SQLite (DE) + HDFS + YARN + Apache Spark (Graph, Analytics, Evolution); Airflow is installed but no repository DAG orchestrates these stages",
     "java_mapreduce_status": "RETIRED"
   },
   "cloud_environment": {
