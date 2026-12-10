@@ -1,49 +1,725 @@
 <!doctype html>
-<html lang="vi">
+<html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Citation Atlas · Technology Evolution</title>
-<style>
-:root{font-family:system-ui,sans-serif;color:#172033;background:#ffffff;--muted:#526175;--border:#dce3ec;--panel:#ffffff;--accent:#0f766e;color-scheme:light}*{box-sizing:border-box}body{margin:0}main{max-width:1440px;margin:auto;padding:32px}header{display:flex;justify-content:space-between;gap:32px;margin-bottom:26px}h1{font-size:clamp(1.8rem,3vw,2.8rem);letter-spacing:-.04em;margin:10px 0}h2{font-size:1.1rem;margin:0 0 8px}h3{font-size:1rem}.eyebrow{color:var(--accent);letter-spacing:.15em;font-size:.85rem;text-transform:uppercase}p{line-height:1.6}.muted,.note{color:var(--muted)}.note{font-size:.9rem;line-height:1.6}.provenance{max-width:400px;text-align:right;font-size:.9rem;overflow-wrap:anywhere;line-height:1.7}.badge{display:inline-block;padding:5px 10px;border:1px solid #94a3b8;border-radius:20px;font-size:.85rem}.synthetic{background:#fff4d6;color:#854d0e}[hidden]{display:none!important}.panel,.kpi{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:22px}label{display:flex;flex-direction:column;gap:7px;font-size:.9rem;color:#334155}input,select,button{font:inherit;border:1px solid #7c8b9f;border-radius:8px;padding:.65rem .8rem;background:#ffffff;color:inherit;min-width:0}select{appearance:none;padding-right:2rem;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23526175' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .7rem center}button{background:#0f766e;color:#ffffff;font-weight:650;cursor:pointer}button:hover{background:#115e59}input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #2563eb;outline-offset:3px}.filters{display:grid;grid-template-columns:1fr 1fr 1.5fr 1.5fr auto;gap:14px;align-items:end}.filter-note{grid-column:1/-1;margin:0}.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:20px 0}.kpi strong{display:block;font-size:2rem;margin:8px 0}.kpi span{color:var(--muted);font-size:.9rem}.charts{display:grid;grid-template-columns:1fr 1fr;gap:20px}.wide{grid-column:1/-1}.chart{min-height:220px;margin-top:16px}.chart svg{width:100%;height:auto}.chart-head{display:flex;justify-content:space-between;gap:20px}.controls{display:flex;gap:10px}.legend{display:flex;flex-wrap:wrap;gap:8px 20px;color:var(--muted);font-size:.9rem}.legend span{display:inline-flex;align-items:center;gap:8px}.dot{width:10px;height:10px;border-radius:50%;display:inline-block}.trend-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:18px}.trend-card{padding:15px;background:#f8fafc;border:1px solid var(--border);border-radius:10px}.term-list{list-style:none;margin:0;padding:0}.term-list li{padding:8px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:10px;font-size:.9rem}.term-list small{color:var(--muted)}.table-panel{margin-top:20px}.table-controls{display:grid;grid-template-columns:1fr 220px 100px;gap:12px;max-width:800px;margin:18px 0}.table-scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:.9rem;text-align:left}td,th{padding:13px 10px;border-bottom:1px solid var(--border)}th{color:var(--muted);font-weight:500;white-space:nowrap}.numeric{text-align:right;font-variant-numeric:tabular-nums}.paper-title{min-width:220px;max-width:450px;line-height:1.6}.paper-id{display:block;color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}.empty{padding:50px 20px;text-align:center;color:var(--muted)}#status{min-height:24px;margin:14px 0;font-size:.9rem}.error{color:#b91c1c}#warnings{color:#854d0e;font-size:.9rem;line-height:1.6}details{margin-top:24px;color:var(--muted);font-size:.9rem}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere}footer{font-size:.9rem;color:var(--muted);line-height:1.7;margin-top:24px}@media(max-width:1000px){.filters{grid-template-columns:1fr 1fr}.filters button{grid-column:1/-1}.charts{grid-template-columns:1fr}.wide{grid-column:auto}.chart-head{flex-direction:column}}@media(max-width:600px){main{padding:16px}header{display:block}.provenance{text-align:left;max-width:none}.kpis,.trend-cards{grid-template-columns:1fr}.table-controls{grid-template-columns:1fr 1fr}.table-controls label:first-child{grid-column:1/-1}.panel{padding:16px}.controls{flex-wrap:wrap}}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Citation Atlas · Technology Evolution Workbench</title>
+  <link rel="stylesheet" href="/static/styles.css">
 </head>
-<body><main>
-<header><div><div class="eyebrow">Citation Atlas / Technology Evolution</div><h1>Dấu chuyển của công nghệ</h1><p class="muted">Khám phá công bố, ảnh hưởng và tín hiệu nghiên cứu theo năm xuất bản.</p></div><div class="provenance"><div id="synthetic" class="badge synthetic" hidden>SYNTHETIC · Dữ liệu fixture</div><div id="runInfo">Đang đọc bản chạy…</div><span id="convergence" class="badge"></span></div></header>
-<section class="panel" aria-label="Bộ lọc"><form id="filters" class="filters"><label>Từ năm<input id="yearMin" type="number" required></label><label>Đến năm<input id="yearMax" type="number" required></label><label>Chủ đề<select id="topic"><option value="">Tất cả chủ đề</option></select></label><label>Thuật ngữ<select id="term"><option value="">Tất cả thuật ngữ</option></select></label><button type="submit">Áp dụng</button><p class="note filter-note">Chọn một chủ đề hoặc một thuật ngữ. Chủ đề dùng từ điển quy tắc; chưa đánh giá độ chính xác ngữ nghĩa.</p></form></section>
-<div id="status" role="status" aria-live="polite"></div><ul id="warnings" hidden></ul>
-<section class="kpis" aria-label="Tổng quan"><div class="kpi"><span>Số công bố</span><strong id="paperCount">—</strong><span id="scopeLabel"></span></div><div class="kpi"><span>Công bố có văn bản</span><strong id="textCount">—</strong><span>Theo định nghĩa văn bản của pipeline</span></div><div class="kpi"><span>Khoảng năm đang xem</span><strong id="yearRange">—</strong><span>Nhóm theo năm xuất bản</span></div></section>
-<section class="charts">
-<article class="panel"><h2>Nhịp công bố & độ phủ abstract</h2><p class="note">Cột xanh: số bài (trái). Đường cam: % bài có abstract (phải).</p><div id="volumeChart" class="chart"></div></article>
-<article class="panel"><div class="chart-head"><div><h2>Trích dẫn & ảnh hưởng</h2><p class="note">Giá trị thiếu được giữ nguyên; 0 là giá trị hợp lệ.</p></div><div class="controls"><label>Chỉ số<select id="metric"><option value="n_citation_source">Trích dẫn nguồn</option><option value="in_degree">In-degree</option><option value="pagerank">PageRank</option></select></label><label>Thống kê<select id="stat"><option value="mean">Trung bình</option><option value="median">Trung vị xấp xỉ</option></select></label></div></div><div id="metricChart" class="chart"></div></article>
-<article class="panel wide"><div class="chart-head"><div><h2>Tín hiệu thuật ngữ & chủ đề</h2><p class="note">Tần suất tương đối = số bài khớp / toàn bộ bài có văn bản của cùng năm. Mẫu số giữ nguyên khi lọc chủ đề.</p></div><label>Nhóm xu hướng<select id="trendGroup"><option value="">Tất cả</option><option value="rising">Tăng</option><option value="declining">Giảm</option><option value="emerging">Mới được quan sát</option></select></label></div><div id="trendChart" class="chart"></div><div id="trendLegend" class="legend"></div><p id="trendLimit" class="note"></p><div id="trendCards" class="trend-cards"></div><p class="note">Nhãn xu hướng tính trên toàn bộ giai đoạn dữ liệu, không tính lại khi lọc năm. “Mới được quan sát” không khẳng định thời điểm công nghệ ra đời. Bộ lọc nhóm xu hướng chỉ áp dụng cho phần thuật ngữ.</p></article>
-</section>
-<section class="panel table-panel"><h2>Công bố đại diện</h2><p class="note">Top K theo từng năm, phạm vi và chỉ số. Tìm kiếm chỉ trong tập bài đại diện, không tìm trên toàn corpus.</p><div class="table-controls"><label>Tìm trong bài đại diện<input id="query" type="search" placeholder="Tiêu đề hoặc paper_id"></label><label>Xếp hạng theo<select id="sortBy"><option value="pagerank">PageRank</option><option value="in_degree">In-degree</option><option value="n_citation_source">Trích dẫn nguồn</option><option value="year_in_degree_pct">Percentile in-degree trong năm</option></select></label><label>Số bài<select id="limit"></select></label></div><div class="table-scroll"><table><thead><tr><th>Công bố</th><th>Năm</th><th class="numeric">Trích dẫn nguồn</th><th class="numeric">In-degree</th><th class="numeric">Out-degree</th><th class="numeric">PageRank</th><th class="numeric">Percentile năm</th></tr></thead><tbody id="papers"></tbody></table></div><p id="paperNote" class="note"></p></section>
-<details><summary>Độ phủ, loại trừ & nguồn metric</summary><pre id="coverage"></pre></details>
-<footer>Citation, in-degree và PageRank phản ánh snapshot dataset/graph, không phải số citation phát sinh trong năm xuất bản. Trung vị hiển thị theo từng năm. Dữ liệu thiếu year/OUT_OF_RANGE_YEAR được loại khỏi chuỗi năm; paper thiếu metric vẫn nằm trong số đếm paper.</footer>
-</main><script>
-'use strict';
-const $=id=>document.getElementById(id), colors=['#0f766e','#b45309','#1d4ed8','#7c3aed','#be123c','#4d7c0f','#0369a1','#92400e'];
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const valid=v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v));
-const fmt=(v,d=0)=>valid(v)?Number(v).toLocaleString('vi-VN',{maximumFractionDigits:d}):'Thiếu';
-const small=v=>!valid(v)?'Thiếu':Number(v)!==0&&Math.abs(Number(v))<.001?Number(v).toExponential(2):fmt(v,4);
-let meta={},overview=null,overviewController=null,paperController=null,searchTimer;
-function status(message,error=false){$('status').textContent=message;$('status').classList.toggle('error',error);}
-async function get(url,signal){const response=await fetch(url,{signal});const data=await response.json();if(!response.ok)throw Error(data.error||'Không đọc được dữ liệu');return data;}
-function parameters(){const p=new URLSearchParams({year_min:$('yearMin').value,year_max:$('yearMax').value});if($('topic').value)p.set('topic',$('topic').value);if($('term').value)p.set('term',$('term').value);return p;}
-function validYears(){const a=Number($('yearMin').value),b=Number($('yearMax').value);if(!$('yearMin').value||!$('yearMax').value||!Number.isInteger(a)||!Number.isInteger(b)||a>b||a<meta.year_min||b>meta.year_max){status(`Chọn khoảng năm trong ${meta.year_min}–${meta.year_max}`,true);return false;}return true;}
-function empty(id){$(id).innerHTML='<p class="empty">Không có dữ liệu trong bộ lọc này.</p>';}
-function frame(years,max,label,right=false){const W=760,H=260,L=68,R=right?65:25,T=30,B=42,w=W-L-R,h=H-T-B;max=max>0?max:1;const lo=years[0],hi=years[years.length-1],x=v=>L+(hi===lo?.5:(v-lo)/(hi-lo))*w,y=v=>T+h-v/max*h;let content=`<text x="${L}" y="16" fill="#526175" font-size="14">${esc(label)}</text>`;for(let i=0;i<=4;i++){const yy=T+h-i*h/4;content+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="#dce3ec"/><text x="${L-9}" y="${yy+4}" text-anchor="end" fill="#526175" font-size="13">${esc(small(max*i/4))}</text>`;if(right)content+=`<text x="${W-R+8}" y="${yy+4}" fill="#526175" font-size="13">${i*25}%</text>`;}const stride=Math.max(1,Math.ceil(years.length/8));years.forEach((v,i)=>{if(i%stride===0||i===years.length-1)content+=`<text x="${x(v)}" y="${H-15}" text-anchor="middle" fill="#526175" font-size="13">${v}</text>`;});return{W,H,T,h,w,x,y,content};}
-function line(f,years,values,color,label){let d='',open=false,dots='';years.forEach((yr,i)=>{if(!valid(values[i])){open=false;return;}const x=f.x(yr),y=f.y(Number(values[i]));d+=`${open?'L':'M'}${x},${y} `;open=true;dots+=`<circle cx="${x}" cy="${y}" r="3.5" fill="${color}"><title>${esc(label)} · ${yr}: ${esc(small(values[i]))}</title></circle>`;});return`<path d="${d}" fill="none" stroke="${color}" stroke-width="2.4"/>${dots}`;}
-function svg(id,f,body,title){$(id).innerHTML=`<svg viewBox="0 0 ${f.W} ${f.H}" role="img" aria-label="${esc(title)}"><title>${esc(title)}</title>${f.content}${body}</svg>`;}
-function drawVolume(){const rows=overview.yearly_metrics;if(!rows.length)return empty('volumeChart');const years=rows.map(r=>r.year),f=frame(years,Math.max(...rows.map(r=>r.paper_count)),'Số công bố',true),bw=Math.min(28,f.w/rows.length*.6);let body='';rows.forEach(r=>{body+=`<rect x="${f.x(r.year)-bw/2}" y="${f.y(r.paper_count)}" width="${bw}" height="${f.T+f.h-f.y(r.paper_count)}" rx="3" fill="#0f766e"><title>${r.year}: ${fmt(r.paper_count)} bài</title></rect>`;});body+=line({...f,y:v=>f.T+f.h-v/100*f.h},years,rows.map(r=>r.paper_count>0?r.abstract_present_count/r.paper_count*100:null),'#b45309','Độ phủ abstract (%)');svg('volumeChart',f,body,'Số công bố và độ phủ abstract');}
-function drawMetric(){if(!overview)return;const rows=overview.yearly_metrics,key=$('metric').value+'_'+$('stat').value,values=rows.map(r=>r[key]),label=$('metric').selectedOptions[0].textContent+' / '+$('stat').selectedOptions[0].textContent;if(!values.some(valid))return empty('metricChart');const years=rows.map(r=>r.year),f=frame(years,Math.max(...values.filter(valid))*1.1,label);svg('metricChart',f,line(f,years,values,'#1d4ed8',label),label);}
-function drawTrends(){$('trendCards').hidden=overview.scope_kind==='topic';const groups=new Map();overview.trends.forEach(r=>{const key=r.scope_value;if(!groups.has(key))groups.set(key,{label:key,rows:[],support:0});const g=groups.get(key);g.rows.push(r);g.support+=r.paper_freq;});const all=[...groups.values()].sort((a,b)=>b.support-a.support||a.label.localeCompare(b.label)),chosen=all.slice(0,8),years=[...new Set(overview.trends.map(r=>r.year))].sort((a,b)=>a-b);$('trendLegend').replaceChildren();$('trendLimit').textContent=`Hiển thị ${chosen.length}/${all.length} chuỗi; tối đa 8, ưu tiên tổng số bài khớp trong khoảng năm.`;if(!chosen.length)empty('trendChart');else{const series=chosen.map(g=>{const byYear=new Map(g.rows.map(r=>[r.year,r.relative_freq]));return years.map(y=>valid(byYear.get(y))?byYear.get(y)*100:null);}),f=frame(years,Math.max(0,...series.flat().filter(valid))*1.1,'Tần suất tương đối (%)');let body='';chosen.forEach((g,i)=>{body+=line(f,years,series[i],colors[i],g.label);const span=document.createElement('span'),dot=document.createElement('i');dot.className='dot';dot.style.backgroundColor=colors[i];span.append(dot,document.createTextNode(g.label));$('trendLegend').append(span);});svg('trendChart',f,body,'Tần suất thuật ngữ và chủ đề');}$('trendCards').replaceChildren();[['rising','Đang tăng'],['declining','Đang giảm'],['emerging','Mới được quan sát']].forEach(([group,title])=>{const card=document.createElement('div');card.className='trend-card';const h=document.createElement('h3');h.textContent=title;card.append(h);const list=document.createElement('ul');list.className='term-list';const terms=overview.term_summary.filter(t=>t.trend_group===group);terms.slice(0,8).forEach(t=>{const li=document.createElement('li'),name=document.createElement('span'),first=document.createElement('small');name.textContent=t.term;first.textContent='Từ '+t.first_observed_year;li.append(name,first);list.append(li);});if(!terms.length){const p=document.createElement('p');p.className='note';p.textContent='Không có thuật ngữ.';card.append(p);}card.append(list);$('trendCards').append(card);});}
-async function loadOverview(){if(!validYears())return;overviewController?.abort();const controller=new AbortController();overviewController=controller;status('Đang cập nhật…');const p=parameters();if($('trendGroup').value)p.set('trend_group',$('trendGroup').value);try{overview=await get('/api/overview?'+p,controller.signal);$('paperCount').textContent=fmt(overview.kpis.paper_count);$('textCount').textContent=fmt(overview.kpis.text_paper_count);$('yearRange').textContent=p.get('year_min')+'–'+p.get('year_max');$('scopeLabel').textContent=overview.scope_kind==='all'?'Toàn bộ cohort':overview.scope_value;drawVolume();drawMetric();drawTrends();status('Đã cập nhật bộ lọc.');}catch(e){if(e.name!=='AbortError')status(e.message,true);}}
-function cell(row,text,cls=''){const td=document.createElement('td');td.textContent=text;td.className=cls;row.append(td);return td;}
-async function loadPapers(){if(!validYears())return;paperController?.abort();const controller=new AbortController();paperController=controller;const p=parameters();p.set('sort_by',$('sortBy').value);p.set('limit',$('limit').value);if($('query').value.trim())p.set('query',$('query').value.trim());try{const data=await get('/api/papers?'+p,controller.signal);$('papers').replaceChildren();data.papers.forEach(paper=>{const tr=document.createElement('tr'),title=cell(tr,paper.title??'Thiếu tiêu đề','paper-title'),id=document.createElement('span');id.className='paper-id';id.textContent=paper.paper_id;title.append(id);cell(tr,paper.year);['n_citation_source','in_degree','out_degree'].forEach(k=>cell(tr,fmt(paper[k]),'numeric'));cell(tr,small(paper.pagerank),'numeric');cell(tr,small(paper.year_in_degree_pct),'numeric');$('papers').append(tr);});if(!data.papers.length){const tr=document.createElement('tr');cell(tr,'Không có bài đại diện khớp bộ lọc.').colSpan=7;$('papers').append(tr);}$('paperNote').textContent=`${data.papers.length} bài hiển thị. Nguồn graph: ${meta.graph_run_id}; analytics: ${meta.analytics_run_id}. Percentile nằm trong [0,1], theo toàn cohort năm.`;}catch(e){if(e.name!=='AbortError')$('paperNote').textContent=e.message;}}
-function refresh(){loadOverview();loadPapers();}
-$('filters').addEventListener('submit',e=>{e.preventDefault();refresh();});$('topic').addEventListener('change',()=>{if($('topic').value){$('term').value='';$('trendGroup').value='';}$('trendGroup').disabled=Boolean($('topic').value);refresh();});$('term').addEventListener('change',()=>{if($('term').value)$('topic').value='';$('trendGroup').disabled=false;refresh();});$('trendGroup').addEventListener('change',loadOverview);$('metric').addEventListener('change',drawMetric);$('stat').addEventListener('change',drawMetric);$('sortBy').addEventListener('change',loadPapers);$('limit').addEventListener('change',loadPapers);$('query').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(loadPapers,300);});
-async function init(){try{meta=await get('/api/meta');['yearMin','yearMax'].forEach(id=>{$(id).min=meta.year_min;$(id).max=meta.year_max;});$('yearMin').value=meta.year_min;$('yearMax').value=meta.year_max;[['topic',meta.topics],['term',meta.terms]].forEach(([id,items])=>items.forEach(item=>{const opt=document.createElement('option');opt.value=item;opt.textContent=item;$(id).append(opt);}));const cap=meta.top_k_papers,limits=[...new Set([5,10,20,cap].filter(n=>n<=cap))].sort((a,b)=>a-b);limits.forEach(n=>{const opt=document.createElement('option');opt.value=n;opt.textContent=n;$('limit').append(opt);});$('limit').value=Math.min(cap,10);$('synthetic').hidden=!meta.synthetic;$('runInfo').textContent=`Graph: ${meta.graph_run_id}\nAnalytics: ${meta.analytics_run_id}`;$('convergence').textContent='PageRank: '+meta.pagerank_convergence_status;$('coverage').textContent=JSON.stringify({data_coverage:meta.data_coverage,exclusions:meta.exclusions,metric_source:meta.metric_source},null,2);$('warnings').hidden=!meta.warnings.length;meta.warnings.forEach(w=>{const li=document.createElement('li');li.textContent=w;$('warnings').append(li);});refresh();}catch(e){status(e.message,true);}}
-init();
-</script></body></html>
+<body>
+  <header class="workbench-bar">
+    <div class="workbench-bar-inner">
+      <a href="#evolution" class="brand" id="brandLink">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">Citation Atlas</span>
+        <span class="brand-sub">Research Analytics Workbench</span>
+      </a>
+      <nav class="nav-tabs" role="tablist" aria-label="Research analytics views">
+        <button type="button" class="nav-tab" role="tab" data-view="overview" aria-selected="false">Overview</button>
+        <button type="button" class="nav-tab" role="tab" data-view="influence" aria-selected="false">Influence</button>
+        <button type="button" class="nav-tab" role="tab" data-view="explorer" aria-selected="false">
+          Graph Explorer <span id="explorerTabDot" class="tab-dot" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="nav-tab" role="tab" data-view="evolution" aria-selected="true">
+          Evolution <span class="tab-dot live" aria-hidden="true"></span>
+        </button>
+      </nav>
+      <div class="bar-meta">
+        <span id="synthetic" class="pill warn" hidden>SYNTHETIC · Fixture Bundle</span>
+        <span id="modePill" class="pill ok">Evolution Bundle</span>
+        <span id="convergence" class="pill">PageRank: …</span>
+        <button type="button" id="toggleProvenanceBtn" class="btn sm" aria-expanded="false" aria-controls="provenanceDrawer">Provenance</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div id="status" role="status" aria-live="polite">Loading validated evolution bundle…</div>
+    <ul id="warnings" class="banner warn" hidden style="list-style:disc inside;flex-direction:column;gap:4px;"></ul>
+
+    <section id="provenanceDrawer" class="provenance-drawer section-block" hidden aria-label="Evolution bundle provenance">
+      <div class="section-head" style="margin-bottom:8px;">
+        <div>
+          <div class="eyebrow">Run Lineage &amp; Coverage</div>
+          <h2>Evolution Bundle Provenance</h2>
+        </div>
+        <button type="button" id="closeProvenanceBtn" class="btn sm">Close</button>
+      </div>
+      <div id="runInfo" class="provenance-grid"></div>
+      <details style="margin-top:10px;">
+        <summary style="cursor:pointer;font-size:0.84rem;color:var(--ink-secondary);">Inspect data coverage, exclusions, and metric sources</summary>
+        <pre id="coverage" class="code-block" style="margin-top:8px;"></pre>
+      </details>
+    </section>
+
+    <!-- ================================================================
+         VIEW 1: OVERVIEW (Cohort Coverage Summary in Evolution Mode)
+         ================================================================ -->
+    <section id="view-overview" class="workbench-view" hidden aria-labelledby="evoOverviewHeading">
+      <div class="view-header">
+        <div>
+          <div class="eyebrow">Evolution Bundle · Corpus Coverage</div>
+          <h1 id="evoOverviewHeading">Publication Cohort Coverage &amp; Validation</h1>
+          <p class="subtitle">
+            Summary of canonical papers ingested into this validated TE-01 evolution bundle, including year validity, text availability, and metric linkage.
+          </p>
+        </div>
+        <button type="button" class="btn primary" data-goto="evolution">Open Evolution Trends →</button>
+      </div>
+      <section class="metric-strip" id="evoCoverageStrip" aria-label="Bundle coverage metrics"></section>
+      <div class="panel">
+        <div class="eyebrow">Dataset &amp; Run Summary</div>
+        <h2 style="margin-bottom:10px;">Field Coverage &amp; Exclusion Accounting</h2>
+        <table class="stat-table" id="evoCoverageTable"></table>
+        <p class="note" style="margin-top:12px;">
+          Papers with missing or out-of-range publication years are excluded from yearly series; papers missing graph metrics remain counted in canonical paper totals without substituting zero.
+        </p>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         VIEW 2: INFLUENCE (Representative Papers Across Metrics)
+         ================================================================ -->
+    <section id="view-influence" class="workbench-view" hidden aria-labelledby="evoInfluenceHeading">
+      <div class="view-header">
+        <div>
+          <div class="eyebrow">Cohort Influence Rankings</div>
+          <h1 id="evoInfluenceHeading">Representative Paper Influence</h1>
+          <p class="subtitle">
+            Compare top representative papers across PageRank, internal in-degree, AMiner source citations, and within-year in-degree percentile for the active scope and year range.
+          </p>
+        </div>
+        <button type="button" class="btn primary" data-goto="explorer">Open Graph Explorer →</button>
+      </div>
+      <div id="evoConvBanner" class="banner warn" hidden></div>
+      <div class="panel" id="influencePapersMount"></div>
+    </section>
+
+    <!-- ================================================================
+         VIEW 3: GRAPH EXPLORER
+         ================================================================ -->
+    <section id="view-explorer" class="workbench-view" hidden aria-labelledby="explorerHeading">
+      <div class="view-header">
+        <div>
+          <div class="eyebrow">Directed Citation Network Exploration</div>
+          <h1 id="explorerHeading">Citation Graph Explorer</h1>
+          <p class="subtitle">
+            Explore global publication-period citation flows and bounded directed paper neighborhoods when an offline SQLite graph index is attached (<code class="mono">--graph-index</code>).
+          </p>
+        </div>
+      </div>
+      <div id="explorerMount"></div>
+    </section>
+
+    <!-- ================================================================
+         VIEW 4: EVOLUTION — Understand Research Development (Primary)
+         ================================================================ -->
+    <section id="view-evolution" class="workbench-view" aria-labelledby="evolutionHeading">
+      <div class="view-header">
+        <div>
+          <div class="eyebrow">Technology Evolution · Publication Cohorts</div>
+          <h1 id="evolutionHeading">Publication Activity, Research Terms &amp; Topic Dynamics</h1>
+          <p class="subtitle">
+            Investigate publication volume, snapshot influence trajectories, and relative term/topic frequency across publication-year cohorts.
+          </p>
+        </div>
+      </div>
+
+      <div id="evoMainConvBanner" class="banner warn" hidden></div>
+
+      <section class="panel section-block" aria-label="Shared evolution filters">
+        <form id="filters" class="filter-bar">
+          <label class="field">Year From<input id="yearMin" type="number" required></label>
+          <label class="field">Year To<input id="yearMax" type="number" required></label>
+          <label class="field">Topic<select id="topic"><option value="">All topics</option></select></label>
+          <label class="field">Term<select id="term"><option value="">All terms</option></select></label>
+          <button type="submit" class="btn primary">Apply Scope</button>
+        </form>
+        <p class="note">
+          Select either one topic or one term (not both). Topics use a transparent rule-based lexicon without semantic precision evaluation; counts across overlapping topics do not sum to the corpus total.
+        </p>
+      </section>
+
+      <section class="metric-strip" aria-label="Filtered cohort statistics">
+        <div class="metric-cell">
+          <span class="metric-label">Papers in Scope</span>
+          <strong class="metric-value" id="paperCount">—</strong>
+          <span class="metric-foot" id="scopeLabel">Entire cohort</span>
+        </div>
+        <div class="metric-cell">
+          <span class="metric-label">Usable Text Papers</span>
+          <strong class="metric-value" id="textCount">—</strong>
+          <span class="metric-foot">Denominator basis for term frequency</span>
+        </div>
+        <div class="metric-cell">
+          <span class="metric-label">Active Year Range</span>
+          <strong class="metric-value" id="yearRange">—</strong>
+          <span class="metric-foot">Grouped by publication year</span>
+        </div>
+        <div class="metric-cell">
+          <span class="metric-label">Relative Freq. Denominator</span>
+          <strong class="metric-value" style="font-size:0.95rem;line-height:1.3;">All valid-year text papers</strong>
+          <span class="metric-foot">Held constant under topic filters</span>
+        </div>
+      </section>
+
+      <div class="split-50-50 section-block">
+        <article class="panel">
+          <div class="eyebrow">Output &amp; Metadata Coverage</div>
+          <h2>Publication Volume &amp; Abstract Coverage</h2>
+          <p class="note">Teal bars: paper count (left axis). Ochre line: % of papers with abstract (right axis).</p>
+          <div id="volumeChart" class="chart-wrap" style="margin-top:12px;"></div>
+        </article>
+
+        <article class="panel">
+          <div class="section-head">
+            <div>
+              <div class="eyebrow">Snapshot Cohort Metrics</div>
+              <h2>Citation &amp; Influence Trajectory</h2>
+              <p class="note">Missing metric values create gaps; 0 is a valid observed value.</p>
+            </div>
+            <div class="controls-inline">
+              <label class="field">
+                Metric
+                <select id="metric">
+                  <option value="n_citation_source">Source citations</option>
+                  <option value="in_degree">Internal in-degree</option>
+                  <option value="pagerank">PageRank</option>
+                </select>
+              </label>
+              <label class="field">
+                Statistic
+                <select id="stat">
+                  <option value="mean">Mean</option>
+                  <option value="median">Approx. median</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <div id="metricChart" class="chart-wrap"></div>
+        </article>
+      </div>
+
+      <article class="panel section-block">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">Term &amp; Topic Frequency</div>
+            <h2>Relative Frequency Signals Over Time</h2>
+            <p class="note">
+              Relative frequency = matching papers / all valid-year papers with usable text in the same year.
+              Click any term in the classification panels below to focus this view on that term.
+            </p>
+          </div>
+          <label class="field">
+            Trend Classification
+            <select id="trendGroup">
+              <option value="">All classifications</option>
+              <option value="rising">Rising</option>
+              <option value="declining">Declining</option>
+              <option value="emerging">Newly observed</option>
+            </select>
+          </label>
+        </div>
+        <div id="trendChart" class="chart-wrap"></div>
+        <div id="trendLegend" class="canvas-legend" style="margin-top:10px;"></div>
+        <p id="trendLimit" class="note"></p>
+        <div id="trendCards" class="trend-columns"></div>
+        <p class="note" style="margin-top:12px;">
+          Trend labels are computed across the full observation window and do not recompute when narrowing years.
+          “Newly observed” reflects first appearance in this corpus—not technology invention year—and rising frequency does not imply causal breakthroughs or future forecasts.
+        </p>
+      </article>
+
+      <section class="panel" id="evolutionPapersPanel" aria-labelledby="repHeading">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">Representative Publications</div>
+            <h2 id="repHeading">Representative Papers for Active Scope</h2>
+            <p class="note">Top-K per year, scope, and ranking metric. Search filters only representative papers, not the full corpus.</p>
+          </div>
+        </div>
+        <div class="table-controls" style="grid-template-columns:1.6fr 1.2fr 0.6fr;">
+          <label class="field">Search Representatives<input id="query" type="search" placeholder="Title or paper_id…"></label>
+          <label class="field">
+            Sort Metric
+            <select id="sortBy">
+              <option value="pagerank">PageRank</option>
+              <option value="in_degree">Internal in-degree</option>
+              <option value="n_citation_source">Source citations</option>
+              <option value="year_in_degree_pct">Within-year in-degree percentile</option>
+            </select>
+          </label>
+          <label class="field">Limit<select id="limit"></select></label>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Publication / Canonical ID</th>
+                <th>Year</th>
+                <th class="numeric">Source Citations</th>
+                <th class="numeric">In-Degree</th>
+                <th class="numeric">Out-Degree</th>
+                <th class="numeric">PageRank</th>
+                <th class="numeric">Year Pct.</th>
+                <th class="numeric">Graph</th>
+              </tr>
+            </thead>
+            <tbody id="papers"></tbody>
+          </table>
+        </div>
+        <p id="paperNote" class="note"></p>
+      </section>
+    </section>
+
+    <footer class="workbench-footer">
+      Citations, internal in-degree, and PageRank reflect dataset/graph snapshot values grouped by publication year, not real-time citations accrued in the year of publication.
+      Medians are yearly approximations; cohort observations do not provide forecasting or causal inference.
+    </footer>
+  </main>
+
+  <div id="tooltip" class="chart-tooltip" hidden></div>
+
+  <script src="/static/graph-explorer.js"></script>
+  <script>
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const COLORS = ['#0e5a6d', '#c26d1f', '#2b5c8f', '#6b4c9a', '#be123c', '#4d7c0f', '#0369a1', '#92400e'];
+  const VIEWS = ['overview', 'influence', 'explorer', 'evolution'];
+
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+  const isNum = v => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
+  const fmt = (v, d = 0) => isNum(v) ? Number(v).toLocaleString('en-US', { maximumFractionDigits: d }) : 'Missing';
+  const fmtSmall = v => !isNum(v) ? 'Missing' : Number(v) !== 0 && Math.abs(Number(v)) < 0.001 ? Number(v).toExponential(2) : fmt(v, 4);
+
+  let meta = {};
+  let overview = null;
+  let overviewAbort = null;
+  let paperAbort = null;
+  let searchTimer = null;
+  let explorerCtrl = null;
+  const tooltip = $('tooltip');
+
+  function showTip(e, html) {
+    tooltip.innerHTML = html;
+    tooltip.hidden = false;
+    moveTip(e);
+  }
+  function moveTip(e) {
+    if (tooltip.hidden) return;
+    tooltip.style.left = Math.max(8, Math.min(window.innerWidth - 315, e.clientX + 14)) + 'px';
+    tooltip.style.top = Math.max(8, Math.min(window.innerHeight - 120, e.clientY + 14)) + 'px';
+  }
+  function hideTip() { tooltip.hidden = true; }
+
+  function setStatus(message, isError = false) {
+    $('status').textContent = message;
+    $('status').classList.toggle('error', isError);
+  }
+
+  async function apiGet(url, signal) {
+    const res = await fetch(url, { signal });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `Failed to load ${url}`);
+    return data;
+  }
+
+  function resolveInitialView() {
+    const hash = (window.location.hash || '').replace(/^#/, '').split('?')[0];
+    if (VIEWS.includes(hash)) return hash;
+    const seg = window.location.pathname.replace(/^\/+|\/+$/g, '');
+    if (VIEWS.includes(seg)) return seg;
+    return 'evolution';
+  }
+
+  function switchView(view, opts = {}) {
+    if (!VIEWS.includes(view)) view = 'evolution';
+    VIEWS.forEach(v => {
+      const el = $('view-' + v);
+      if (el) el.hidden = v !== view;
+    });
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.setAttribute('aria-selected', String(btn.dataset.view === view));
+    });
+    if (view === 'influence') {
+      $('influencePapersMount').appendChild($('evolutionPapersPanel'));
+    } else if (view === 'evolution') {
+      $('view-evolution').appendChild($('evolutionPapersPanel'));
+    }
+    if (!opts.skipHash) {
+      const suffix = opts.paperId ? `?paper_id=${encodeURIComponent(opts.paperId)}` : '';
+      history.replaceState(null, '', '#' + view + suffix);
+    }
+    if (view === 'explorer' && explorerCtrl) {
+      if (opts.paperId) explorerCtrl.openPaper(opts.paperId);
+      else explorerCtrl.init();
+    }
+  }
+
+  function buildParams() {
+    const p = new URLSearchParams({ year_min: $('yearMin').value, year_max: $('yearMax').value });
+    if ($('topic').value) p.set('topic', $('topic').value);
+    if ($('term').value) p.set('term', $('term').value);
+    return p;
+  }
+
+  function validYears() {
+    const a = Number($('yearMin').value), b = Number($('yearMax').value);
+    if (!$('yearMin').value || !$('yearMax').value || !Number.isInteger(a) || !Number.isInteger(b) || a > b || a < meta.year_min || b > meta.year_max) {
+      setStatus(`Select a year range within ${meta.year_min}–${meta.year_max}.`, true);
+      return false;
+    }
+    return true;
+  }
+
+  function renderEmpty(id) {
+    $(id).innerHTML = '<div class="empty-state">No observations in this filter selection.</div>';
+  }
+
+  function buildFrame(years, maxVal, label, rightAxis = false) {
+    const W = 720, H = 250, L = 66, R = rightAxis ? 60 : 22, T = 26, B = 40;
+    const w = W - L - R, h = H - T - B;
+    maxVal = maxVal > 0 ? maxVal : 1;
+    const lo = years[0], hi = years[years.length - 1];
+    const x = v => L + (hi === lo ? 0.5 : (v - lo) / (hi - lo)) * w;
+    const y = v => T + h - (v / maxVal) * h;
+    let content = `<text x="${L}" y="15" fill="#616d7e" font-size="12">${esc(label)}</text>`;
+    for (let i = 0; i <= 4; i++) {
+      const yy = T + h - (i * h) / 4;
+      content += `<line x1="${L}" x2="${W - R}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}" stroke="#e2e0d8"/>`;
+      content += `<text x="${L - 8}" y="${(yy + 4).toFixed(1)}" text-anchor="end" fill="#616d7e" font-size="11.5">${esc(fmtSmall((maxVal * i) / 4))}</text>`;
+      if (rightAxis) content += `<text x="${W - R + 8}" y="${(yy + 4).toFixed(1)}" fill="#616d7e" font-size="11.5">${i * 25}%</text>`;
+    }
+    const stride = Math.max(1, Math.ceil(years.length / 8));
+    years.forEach((v, i) => {
+      if (i % stride === 0 || i === years.length - 1) {
+        content += `<text x="${x(v).toFixed(1)}" y="${H - 12}" text-anchor="middle" fill="#616d7e" font-size="11.5">${v}</text>`;
+      }
+    });
+    return { W, H, T, h, w, x, y, content };
+  }
+
+  function buildLine(f, years, values, color, label) {
+    let d = '', open = false, dots = '';
+    years.forEach((yr, i) => {
+      if (!isNum(values[i])) { open = false; return; }
+      const cx = f.x(yr), cy = f.y(Number(values[i]));
+      d += `${open ? 'L' : 'M'}${cx.toFixed(1)},${cy.toFixed(1)} `;
+      open = true;
+      dots += `<circle class="evo-dot" data-tip="${esc(`${label} · ${yr}: ${fmtSmall(values[i])}`)}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.8" fill="${color}" stroke="#ffffff" stroke-width="1" style="cursor:pointer;"/>`;
+    });
+    return `<path d="${d}" fill="none" stroke="${color}" stroke-width="2.2"/>${dots}`;
+  }
+
+  function mountSvg(id, f, body, title) {
+    $(id).innerHTML = `<svg viewBox="0 0 ${f.W} ${f.H}" style="min-width:460px;" role="img" aria-label="${esc(title)}">${f.content}${body}</svg>`;
+    $(id).querySelectorAll('[data-tip]').forEach(el => {
+      el.addEventListener('mouseenter', e => showTip(e, `<strong>${esc(el.dataset.tip)}</strong>`));
+      el.addEventListener('mousemove', moveTip);
+      el.addEventListener('mouseleave', hideTip);
+    });
+  }
+
+  function drawVolume() {
+    const rows = overview.yearly_metrics;
+    if (!rows.length) return renderEmpty('volumeChart');
+    const years = rows.map(r => r.year);
+    const f = buildFrame(years, Math.max(...rows.map(r => r.paper_count)), 'Paper count', true);
+    const bw = Math.min(26, (f.w / Math.max(1, rows.length)) * 0.58);
+    let body = '';
+    rows.forEach(r => {
+      const yTop = f.y(r.paper_count);
+      body += `<rect data-tip="${esc(`${r.year}: ${fmt(r.paper_count)} papers`)}" x="${(f.x(r.year) - bw / 2).toFixed(1)}" y="${yTop.toFixed(1)}" width="${bw.toFixed(1)}" height="${(f.T + f.h - yTop).toFixed(1)}" rx="2" fill="#0e5a6d" style="cursor:pointer;"/>`;
+    });
+    body += buildLine(
+      { ...f, y: v => f.T + f.h - (v / 100) * f.h },
+      years,
+      rows.map(r => r.paper_count > 0 ? (r.abstract_present_count / r.paper_count) * 100 : null),
+      '#c26d1f',
+      'Abstract coverage (%)'
+    );
+    mountSvg('volumeChart', f, body, 'Publication volume and abstract coverage');
+  }
+
+  function drawMetric() {
+    if (!overview) return;
+    const rows = overview.yearly_metrics;
+    const key = $('metric').value + '_' + $('stat').value;
+    const values = rows.map(r => r[key]);
+    const label = $('metric').selectedOptions[0].textContent + ' · ' + $('stat').selectedOptions[0].textContent;
+    if (!values.some(isNum)) return renderEmpty('metricChart');
+    const years = rows.map(r => r.year);
+    const f = buildFrame(years, Math.max(...values.filter(isNum)) * 1.1, label);
+    mountSvg('metricChart', f, buildLine(f, years, values, '#2b5c8f', label), label);
+  }
+
+  function drawTrends() {
+    $('trendCards').hidden = overview.scope_kind === 'topic';
+    const groups = new Map();
+    overview.trends.forEach(r => {
+      const key = r.scope_value;
+      if (!groups.has(key)) groups.set(key, { label: key, rows: [], support: 0 });
+      const g = groups.get(key);
+      g.rows.push(r);
+      g.support += r.paper_freq;
+    });
+    const all = [...groups.values()].sort((a, b) => b.support - a.support || a.label.localeCompare(b.label));
+    const chosen = all.slice(0, 8);
+    const years = [...new Set(overview.trends.map(r => r.year))].sort((a, b) => a - b);
+    $('trendLegend').replaceChildren();
+    $('trendLimit').textContent = `Displaying ${chosen.length} of ${all.length} series (up to 8 prioritized by total matching papers in selected range).`;
+
+    if (!chosen.length) {
+      renderEmpty('trendChart');
+    } else {
+      const series = chosen.map(g => {
+        const byYear = new Map(g.rows.map(r => [r.year, r.relative_freq]));
+        return years.map(yr => isNum(byYear.get(yr)) ? byYear.get(yr) * 100 : null);
+      });
+      const f = buildFrame(years, Math.max(0, ...series.flat().filter(isNum)) * 1.1, 'Relative frequency (%)');
+      let body = '';
+      chosen.forEach((g, i) => {
+        body += buildLine(f, years, series[i], COLORS[i % COLORS.length], g.label);
+        const span = document.createElement('span');
+        span.className = 'legend-item';
+        span.innerHTML = `<i class="swatch" style="background:${COLORS[i % COLORS.length]}"></i>${esc(g.label)}`;
+        $('trendLegend').append(span);
+      });
+      mountSvg('trendChart', f, body, 'Relative frequency of terms and topics');
+    }
+
+    $('trendCards').replaceChildren();
+    [['rising', 'Rising Terms'], ['declining', 'Declining Terms'], ['emerging', 'Newly Observed Terms']].forEach(([group, title]) => {
+      const col = document.createElement('div');
+      col.className = 'trend-col';
+      const h = document.createElement('h3');
+      h.textContent = title;
+      col.append(h);
+      const list = document.createElement('ul');
+      list.className = 'term-list';
+      const terms = overview.term_summary.filter(t => t.trend_group === group);
+      terms.slice(0, 10).forEach(t => {
+        const li = document.createElement('li');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'term-chip-btn';
+        btn.textContent = t.term;
+        btn.addEventListener('click', () => {
+          $('topic').value = '';
+          $('term').value = t.term;
+          $('trendGroup').disabled = false;
+          refresh();
+        });
+        const first = document.createElement('small');
+        first.className = 'muted num';
+        first.textContent = 'First: ' + t.first_observed_year;
+        li.append(btn, first);
+        list.append(li);
+      });
+      if (!terms.length) {
+        const p = document.createElement('p');
+        p.className = 'note';
+        p.textContent = 'No terms in this classification.';
+        col.append(p);
+      } else {
+        col.append(list);
+      }
+      $('trendCards').append(col);
+    });
+  }
+
+  async function loadOverview() {
+    if (!validYears()) return;
+    overviewAbort?.abort();
+    const ctrl = new AbortController();
+    overviewAbort = ctrl;
+    setStatus('Updating evolution scope…');
+    const p = buildParams();
+    if ($('trendGroup').value) p.set('trend_group', $('trendGroup').value);
+    try {
+      overview = await apiGet('/api/overview?' + p, ctrl.signal);
+      $('paperCount').textContent = fmt(overview.kpis.paper_count);
+      $('textCount').textContent = fmt(overview.kpis.text_paper_count);
+      $('yearRange').textContent = p.get('year_min') + '–' + p.get('year_max');
+      $('scopeLabel').textContent = overview.scope_kind === 'all' ? 'Entire valid-year cohort' : `${overview.scope_kind}: ${overview.scope_value}`;
+      drawVolume();
+      drawMetric();
+      drawTrends();
+      setStatus('Evolution filters applied.');
+    } catch (err) {
+      if (err.name !== 'AbortError') setStatus(err.message, true);
+    }
+  }
+
+  async function loadPapers() {
+    if (!validYears()) return;
+    paperAbort?.abort();
+    const ctrl = new AbortController();
+    paperAbort = ctrl;
+    const p = buildParams();
+    p.set('sort_by', $('sortBy').value);
+    p.set('limit', $('limit').value);
+    if ($('query').value.trim()) p.set('query', $('query').value.trim());
+    try {
+      const data = await apiGet('/api/papers?' + p, ctrl.signal);
+      const tbody = $('papers');
+      tbody.replaceChildren();
+      data.papers.forEach(paper => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="paper-title">${esc(paper.title ?? 'Missing title')}<span class="paper-id">${esc(paper.paper_id)}</span></td>
+          <td class="num">${paper.year}</td>
+          <td class="numeric">${isNum(paper.n_citation_source) ? fmt(paper.n_citation_source) : '<span class="missing-val">Missing</span>'}</td>
+          <td class="numeric">${fmt(paper.in_degree)}</td>
+          <td class="numeric">${fmt(paper.out_degree)}</td>
+          <td class="numeric">${fmtSmall(paper.pagerank)}</td>
+          <td class="numeric">${fmtSmall(paper.year_in_degree_pct)}</td>
+          <td class="numeric"><button type="button" class="btn sm explore-row-btn" data-pid="${esc(paper.paper_id)}">Explore →</button></td>
+        `;
+        tr.querySelector('.explore-row-btn').addEventListener('click', () => {
+          switchView('explorer', { paperId: paper.paper_id });
+        });
+        tbody.append(tr);
+      });
+      if (!data.papers.length) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td colspan="8" class="empty-state" style="padding:24px;">No representative papers matched this filter.</td>';
+        tbody.append(tr);
+      }
+      $('paperNote').textContent = `Showing ${data.papers.length} representative paper(s). Graph run: ${meta.graph_run_id}; Analytics run: ${meta.analytics_run_id}. Search scope: ${data.search_scope}.`;
+    } catch (err) {
+      if (err.name !== 'AbortError') $('paperNote').textContent = err.message;
+    }
+  }
+
+  function refresh() { loadOverview(); loadPapers(); }
+
+  function renderCoverageView(m) {
+    const cov = m.data_coverage || {};
+    $('evoCoverageStrip').innerHTML = `
+      <div class="metric-cell"><span class="metric-label">Canonical Papers</span><strong class="metric-value">${fmt(cov.paper_count)}</strong><span class="metric-foot">Total ingested nodes</span></div>
+      <div class="metric-cell"><span class="metric-label">Valid-Year Papers</span><strong class="metric-value">${fmt(cov.valid_year_count)}</strong><span class="metric-foot">Included in yearly cohorts</span></div>
+      <div class="metric-cell"><span class="metric-label">Observed Span</span><strong class="metric-value">${m.year_min}–${m.year_max}</strong><span class="metric-foot">Valid publication years</span></div>
+      <div class="metric-cell"><span class="metric-label">Tracked Terms / Topics</span><strong class="metric-value">${fmt((m.terms || []).length)} / ${fmt((m.topics || []).length)}</strong><span class="metric-foot">Lexicon &amp; vocabulary scope</span></div>
+    `;
+    $('evoCoverageTable').innerHTML = Object.entries(cov)
+      .map(([k, v]) => `<tr><th class="mono" style="font-size:0.8rem;">${esc(k)}</th><td>${fmt(v)}</td></tr>`)
+      .join('');
+  }
+
+  async function init() {
+    explorerCtrl = window.CitationGraphExplorer.create($('explorerMount'), tooltip);
+
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchView(btn.dataset.view));
+    });
+    document.querySelectorAll('[data-goto]').forEach(btn => {
+      btn.addEventListener('click', () => switchView(btn.dataset.goto));
+    });
+    $('brandLink').addEventListener('click', e => { e.preventDefault(); switchView('evolution'); });
+    $('toggleProvenanceBtn').addEventListener('click', () => {
+      const open = $('provenanceDrawer').hidden;
+      $('provenanceDrawer').hidden = !open;
+      $('toggleProvenanceBtn').setAttribute('aria-expanded', String(open));
+    });
+    $('closeProvenanceBtn').addEventListener('click', () => {
+      $('provenanceDrawer').hidden = true;
+      $('toggleProvenanceBtn').setAttribute('aria-expanded', 'false');
+    });
+
+    $('filters').addEventListener('submit', e => { e.preventDefault(); refresh(); });
+    $('topic').addEventListener('change', () => {
+      if ($('topic').value) { $('term').value = ''; $('trendGroup').value = ''; }
+      $('trendGroup').disabled = Boolean($('topic').value);
+      refresh();
+    });
+    $('term').addEventListener('change', () => {
+      if ($('term').value) $('topic').value = '';
+      $('trendGroup').disabled = false;
+      refresh();
+    });
+    $('trendGroup').addEventListener('change', loadOverview);
+    $('metric').addEventListener('change', drawMetric);
+    $('stat').addEventListener('change', drawMetric);
+    $('sortBy').addEventListener('change', loadPapers);
+    $('limit').addEventListener('change', loadPapers);
+    $('query').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadPapers, 260); });
+
+    try {
+      const [metaData, graphMeta] = await Promise.all([
+        apiGet('/api/meta'),
+        apiGet('/api/graph/meta').catch(() => ({ available: false })),
+      ]);
+      meta = metaData;
+      $('explorerTabDot').className = 'tab-dot ' + (graphMeta && graphMeta.available ? 'live' : 'warn');
+
+      ['yearMin', 'yearMax'].forEach(id => { $(id).min = meta.year_min; $(id).max = meta.year_max; });
+      $('yearMin').value = meta.year_min;
+      $('yearMax').value = meta.year_max;
+      [['topic', meta.topics || []], ['term', meta.terms || []]].forEach(([id, items]) => {
+        items.forEach(item => {
+          const opt = document.createElement('option');
+          opt.value = item;
+          opt.textContent = item;
+          $(id).append(opt);
+        });
+      });
+
+      const cap = meta.top_k_papers;
+      const limits = [...new Set([5, 10, 20, cap].filter(n => n <= cap))].sort((a, b) => a - b);
+      limits.forEach(n => {
+        const opt = document.createElement('option');
+        opt.value = n;
+        opt.textContent = n;
+        $('limit').append(opt);
+      });
+      $('limit').value = Math.min(cap, 10);
+
+      $('synthetic').hidden = !meta.synthetic;
+      const isConv = meta.pagerank_convergence_status === 'CONVERGED';
+      $('convergence').textContent = 'PageRank: ' + meta.pagerank_convergence_status;
+      $('convergence').className = 'pill ' + (isConv ? 'ok' : 'warn');
+      if (!isConv) {
+        const msg = `<div><strong>PageRank Convergence Status (${esc(meta.pagerank_convergence_status)}):</strong> Treat PageRank rankings as non-converged unless upstream convergence is verified.</div>`;
+        [$('evoConvBanner'), $('evoMainConvBanner')].forEach(el => { el.hidden = false; el.innerHTML = msg; });
+      }
+
+      $('runInfo').innerHTML = `
+        <div class="prov-item"><span>Evolution Run ID</span><code>${esc(meta.run_id)}</code></div>
+        <div class="prov-item"><span>Graph Run ID</span><code>${esc(meta.graph_run_id)}</code></div>
+        <div class="prov-item"><span>Analytics Run ID</span><code>${esc(meta.analytics_run_id)}</code></div>
+        <div class="prov-item"><span>PageRank Status</span><code>${esc(meta.pagerank_convergence_status)}</code></div>
+        <div class="prov-item"><span>Synthetic Mode</span><code>${String(Boolean(meta.synthetic))}</code></div>
+      `;
+      $('coverage').textContent = JSON.stringify({
+        data_coverage: meta.data_coverage,
+        exclusions: meta.exclusions,
+        metric_source: meta.metric_source,
+      }, null, 2);
+
+      $('warnings').hidden = !(meta.warnings && meta.warnings.length);
+      (meta.warnings || []).forEach(w => {
+        const li = document.createElement('li');
+        li.textContent = w;
+        $('warnings').append(li);
+      });
+
+      renderCoverageView(meta);
+      refresh();
+
+      const initialView = resolveInitialView();
+      const hashQuery = (window.location.hash || '').split('?')[1] || '';
+      const hashParams = new URLSearchParams(hashQuery);
+      switchView(initialView, { skipHash: true, paperId: hashParams.get('paper_id') || undefined });
+    } catch (err) {
+      setStatus(err.message, true);
+    }
+  }
+
+  init();
+  </script>
+</body>
+</html>
