@@ -1,4 +1,4 @@
-"""TE-01 Spark pipeline: pinned handoffs -> publication-cohort tables + dashboard."""
+"""Pipeline PySpark TE-01: chuyển đổi dữ liệu bàn giao cố định thành bảng cohort theo năm và gói dashboard."""
 
 from __future__ import annotations
 
@@ -43,7 +43,9 @@ COMMUNITY_SCHEMA = T.StructType([
 
 
 def parse_args(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="TE-01 Spark pipeline: pinned handoffs -> publication-cohort tables + dashboard."
+    )
     parser.add_argument("--graph-manifest")
     parser.add_argument("--analytics-latest", help="GA-01 latest.json; read and pinned once")
     parser.add_argument("--allow-synthetic", action="store_true")
@@ -134,7 +136,7 @@ def resolve_inputs(args, spark):
         raise ValueError("Graph manifest must declare nodes_format=jsonl")
     if not isinstance(graph.get("counts", {}).get("node_count"), int):
         raise ValueError("Graph manifest must declare counts.node_count")
-    # Portable graph manifests live in <handoff>/manifest/graph_manifest.json.
+    # Graph manifest di động có thể đặt tại `<handoff>/manifest/graph_manifest.json`.
     graph_base = graph_path
     if graph_path.rsplit("/", 2)[-2] == "manifest":
         graph_base = resolve_path(graph_path, "../graph_manifest.json")
@@ -151,7 +153,7 @@ def resolve_inputs(args, spark):
 
 
 def _read_table(spark, path, fmt, schema):
-    # Explicit local URIs prevent Hadoop defaultFS from reinterpreting local paths.
+    # Dùng URI `file://` tường minh cho đường dẫn cục bộ để tránh Hadoop defaultFS diễn giải nhầm thành đường dẫn HDFS.
     uri = path if path.startswith("hdfs:") else Path(path).as_uri()
     if fmt == "json":
         return spark.read.schema(schema).option("mode", "FAILFAST").json(uri)
@@ -168,7 +170,7 @@ def _json_bytes(document):
 
 
 def collect_bounded_tables(tables, max_rows, max_bytes):
-    """Measure serialized distributed rows before transferring bounded results."""
+    """Đo kích thước tuần tự hóa phân tán và kiểm tra giới hạn dòng/byte trước khi collect kết quả về driver."""
     encoded = {}
     counts = {}
     total_rows, total_bytes = 0, 0
@@ -232,8 +234,8 @@ def run_evolution(args, spark=None):
                  .config("spark.sql.shuffle.partitions", str(args.shuffle_partitions))
                  .config("spark.ui.enabled", "false").getOrCreate())
         spark.sparkContext.setLogLevel("WARN")
-    # Wide lexical/union plans can produce huge SQL UI explanation strings even
-    # for tiny inputs. Bound diagnostic strings independently of dataset memory.
+    # Kế hoạch truy vấn khớp từ vựng/union rộng có thể sinh chuỗi mô tả SQL UI khổng lồ ngay cả
+    # với dữ liệu nhỏ; giới hạn độ dài chuỗi kế hoạch độc lập với bộ nhớ dữ liệu.
     previous_plan_limit = spark.conf.get("spark.sql.maxPlanStringLength")
     spark.conf.set("spark.sql.maxPlanStringLength", "16384")
     cached = []
@@ -250,7 +252,7 @@ def run_evolution(args, spark=None):
                     or production_root.startswith(root.rstrip("/") + "/")):
                 raise ValueError("Synthetic output root overlaps production output root")
         fs = _fs(root, spark)
-        # Inputs must remain immutable even if a user supplies a bad output root.
+        # Bảo vệ tính bất biến của dữ liệu đầu vào ngay cả khi người dùng truyền nhầm thư mục đích trùng nguồn.
         for source in (inputs["nodes_path"], inputs["metrics_path"], inputs["communities_path"]):
             if source and (root == source or root.startswith(source.rstrip("/") + "/") or source.startswith(root.rstrip("/") + "/")):
                 raise ValueError("Evolution output root overlaps an input dataset")

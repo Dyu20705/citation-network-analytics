@@ -1,9 +1,9 @@
-"""Cross-platform environment setup and verification helper for contributors.
+"""Công cụ thiết lập và chẩn đoán môi trường đa nền tảng cho thành viên phát triển.
 
-Usage:
-    python scripts/setup_env.py                # Create .venv (if needed), install test deps, run tests
-    python scripts/setup_env.py --with-spark   # Also install PySpark and check Java
-    python scripts/setup_env.py --check        # Print environment diagnostics without installing
+Cách dùng:
+    python scripts/setup_env.py                # Tạo .venv (nếu chưa có), cài dependency test, chạy pytest
+    python scripts/setup_env.py --with-spark   # Cài thêm PySpark và kiểm tra Java
+    python scripts/setup_env.py --check        # Chỉ in thông tin chẩn đoán môi trường, không cài đặt
 """
 
 from __future__ import annotations
@@ -128,12 +128,14 @@ def main(argv: list[str] | None = None) -> int:
     if not args.skip_tests:
         pytest_cmd = [str(target_python), "-m", "pytest", "-v"]
         if not args.with_spark and importlib.util.find_spec("pyspark") is None:
-            # Skip Spark-only test modules when PySpark is not requested/installed.
+            # Bỏ qua các bộ test phụ thuộc PySpark khi môi trường chưa yêu cầu hoặc chưa cài Spark.
             pytest_cmd.extend(
                 [
                     "--ignore=tests/graph/test_validation.py",
                     "--ignore=tests/graph/test_stats.py",
                     "--ignore=tests/graph/test_pipeline_integration.py",
+                    "--ignore=tests/analytics/test_analytics.py",
+                    "--ignore=tests/evolution/test_spark_transformations.py",
                 ]
             )
         _run(pytest_cmd)

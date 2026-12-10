@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Collect live OS, compute, storage, network, and platform software inventory on the CNA EC2 host.
+# Thu thập kiểm kê trực tiếp về hệ điều hành, CPU/RAM, lưu trữ, cổng mạng và phiên bản runtime trên máy chủ EC2 CNA.
 set -euo pipefail
 
 if [ -r /opt/cna/config/cna-env.sh ]; then

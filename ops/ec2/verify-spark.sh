@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify Spark-on-YARN execution, HDFS round-trip, and Spark History Server health.
+# Kiểm chứng thực thi Spark-on-YARN, ghi/đọc vòng khép kín trên HDFS và sức khỏe Spark History Server.
 set -euo pipefail
 
 if [ -r /opt/cna/config/cna-env.sh ]; then

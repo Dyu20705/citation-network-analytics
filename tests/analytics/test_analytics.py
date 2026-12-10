@@ -1,4 +1,4 @@
-"""Spark unit and integration tests for Graph Analytics (Issue #31)."""
+"""Kiểm thử đơn vị và tích hợp trên Spark cho gói Graph Analytics (Issue #31)."""
 
 import json
 import math
@@ -14,8 +14,6 @@ except ImportError:
 
 if pyspark is not None:
     from pyspark.sql import SparkSession
-    from scripts.analytics.community import compute_label_propagation
-    from scripts.analytics.comparison import compare_influence_metrics
     from scripts.analytics.degree import (
         compute_degree_distribution,
         compute_degree_metrics,
@@ -46,12 +44,7 @@ class GraphAnalyticsTest(unittest.TestCase):
             cls.spark.stop()
 
     def _sample_graph(self):
-        # Nodes:
-        #   A: outgoing-only (A -> B, A -> C)
-        #   B: incoming & outgoing (B -> C)
-        #   C: incoming-only (cited by A, B, D)
-        #   D: incoming & outgoing (D -> C, wait: let's make A->B, A->C, B->C, C->D? No, keep C incoming-only: A->B, A->C, B->C, D->B)
-        #   I: isolated (no edges)
+        # Đồ thị mẫu 5 nút: A (chỉ đi ra), B (vào & ra), C (chỉ đi vào), D (đi ra, thiếu n_citation_source), I (cô lập).
         nodes_data = [
             ("A", "Paper A", ["Auth1"], "V1", 2020, 100, None, [], None),
             ("B", "Paper B", ["Auth2"], "V1", 2019, 5, None, [], None),
@@ -97,7 +90,7 @@ class GraphAnalyticsTest(unittest.TestCase):
         r1 = {r["paper_id"]: r["pagerank"] for r in pr1.collect()}
         r2 = {r["paper_id"]: r["pagerank"] for r in pr2.collect()}
 
-        # Independent pure-Python PageRank reference with uniform dangling redistribution
+        # Thuật toán PageRank tham chiếu viết bằng Python thuần (phân phối đều nút treo) để đối chiếu độc lập với Spark.
         nodes = ["A", "B", "C", "D", "I"]
         adj = {"A": ["B", "C"], "B": ["C"], "C": [], "D": ["B"], "I": []}
         n = len(nodes)
@@ -182,7 +175,7 @@ class GraphAnalyticsTest(unittest.TestCase):
             self.assertEqual(res["edge_count"], 4)
             self.assertEqual(res["p1_lpa"]["status"], "SUCCESS")
 
-            # Verify immutable run-versioned paper_metrics and latest.json pointer
+            # Kiểm tra đầu ra bất biến theo run_id và con trỏ latest.json.
             run1_metrics = out_root / "runs" / "test-analytics-run-1" / "paper_metrics"
             self.assertTrue(run1_metrics.exists())
             self.assertTrue((out_root / "runs" / "test-analytics-run-1" / "communities").exists())
@@ -196,14 +189,13 @@ class GraphAnalyticsTest(unittest.TestCase):
             self.assertEqual(pm["A"]["in_degree"], 0)
             self.assertIsNone(pm["D"]["n_citation_source"])
 
-            # Verify reports exist and ranking_comparison includes candidate divergence
             self.assertTrue((rep_dir / "degree_distribution.json").exists())
             cmp_text = (rep_dir / "ranking_comparison.md").read_text(encoding="utf-8")
             self.assertIn("Candidate Papers Boosted by PageRank", cmp_text)
             self.assertTrue((rep_dir / "influence_analysis.md").exists())
             self.assertTrue((rep_dir / "analytics_execution_report.md").exists())
 
-            # Second run with non-converged PageRank must NOT overwrite run 1 and reports SUCCESS_WITH_WARNINGS
+            # Lượt chạy thứ 2 không hội tụ PageRank không được ghi đè run 1 và phải ghi nhận trạng thái SUCCESS_WITH_WARNINGS.
             args2 = SimpleNamespace(**{**vars(args), "run_id": "test-analytics-run-2", "max_iter": 1, "tol": 1e-12, "run_p1_lpa": False})
             res2 = run_analytics(args2, spark=self.spark)
             self.assertEqual(res2["status"], "SUCCESS_WITH_WARNINGS")
@@ -290,7 +282,7 @@ class GraphAnalyticsTest(unittest.TestCase):
 
         self.assertEqual(parse_args([]).max_iter, 100)
 
-        # Graph with nodes but zero edges: all nodes dangling, converges in 1 iter to 1/N
+        # Đồ thị có nút nhưng không có cạnh: mọi nút đều là dangling node, hội tụ sau 1 vòng về 1/N.
         nodes_only = self.spark.createDataFrame(
             [
                 ("X", "Paper X", None, None, 2020, 0, None, [], None),
@@ -308,7 +300,7 @@ class GraphAnalyticsTest(unittest.TestCase):
         self.assertAlmostEqual(ranks["X"], 0.5, places=9)
         self.assertAlmostEqual(ranks["Y"], 0.5, places=9)
 
-        # Empty graph: 0 nodes, 0 edges
+        # Trường hợp biên đồ thị rỗng: 0 nút, 0 cạnh.
         no_nodes = self.spark.createDataFrame([], schema=NODE_SCHEMA)
         empty_pr, empty_meta = compute_pagerank(no_nodes, no_edges)
         self.assertTrue(empty_meta["converged"])

@@ -1,17 +1,17 @@
-"""Statistics for a validated directed citation graph."""
+"""Tính toán thống kê cấu trúc cho đồ thị trích dẫn có hướng đã kiểm định."""
 
 from scripts.graph.schemas import GRAPH_CONTRACT_VERSION
 
 
 def calculate_density(node_count, edge_count):
-    """Calculate density of a simple directed graph without self-loops."""
+    """Tính mật độ đồ thị có hướng đơn không có vòng lặp tự thân (self-loop): |E| / (|V| * (|V| - 1))."""
     if node_count <= 1:
         return None
     return edge_count / (node_count * (node_count - 1))
 
 
 def build_graph_stats(validation):
-    """Build a JSON-serializable graph statistics report."""
+    """Tổng hợp báo cáo thống kê đồ thị ở định dạng tương thích JSON từ kết quả kiểm định."""
     passed = validation["passed"]
     node_count = validation["node_count"]
     valid_edge_count = validation["valid_edge_count"]

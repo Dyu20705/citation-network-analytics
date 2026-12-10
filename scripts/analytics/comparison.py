@@ -1,4 +1,4 @@
-"""Comparison of n_citation_source, in_degree, and PageRank on canonical papers."""
+"""So sánh ba thước đo ảnh hưởng `n_citation_source`, `in_degree` và `pagerank` trên tập bài báo chuẩn."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ def compare_influence_metrics(
     *,
     top_k: int = 20,
 ) -> dict[str, Any]:
-    """Compare n_citation_source, in_degree, and pagerank without conflating them."""
+    """Đối chiếu `n_citation_source`, `in_degree` và `pagerank` tách biệt, không đánh đồng nguồn dữ liệu."""
     joined = (
         metrics_df.drop("n_citation_source").alias("m")
         .join(
@@ -87,8 +87,7 @@ def compare_influence_metrics(
                 for r in rows
             ]
 
-        # Bounded candidate divergence: compute candidate lists once and slice top_k
-        # to avoid redundant global sorts over millions of rows.
+        # Tập ứng viên giới hạn: tính một lần rồi cắt top_k để tránh sắp xếp toàn cục lặp lại trên hàng triệu dòng.
         candidate_limit = max(200, top_k * 20)
         top_by_citation = _top_rows(
             [F.desc_nulls_last("n_citation_source"), F.desc("in_degree"), F.asc("paper_id")],
@@ -107,7 +106,7 @@ def compare_influence_metrics(
     finally:
         joined.unpersist(blocking=False)
 
-    # Top-K overlap without global Window sorts over millions of rows
+    # Tính độ giao thoa Top-K trên tập kết quả giới hạn để tránh phép Window sort toàn cục.
     cit_ids = {r["paper_id"] for r in top_by_citation}
     in_ids = {r["paper_id"] for r in top_by_in_degree}
     pr_ids = {r["paper_id"] for r in top_by_pagerank}
@@ -188,7 +187,7 @@ def _fmt_table(rows: list[dict[str, Any]], cols: list[tuple[str, str]]) -> str:
 
 
 def render_comparison_markdown(comparison: dict[str, Any], run_id: str) -> str:
-    """Render ranking_comparison.md / influence_analysis.md markdown report."""
+    """Kết xuất báo cáo Markdown `ranking_comparison.md` / `influence_analysis.md` (giữ chuẩn định dạng để RepositoryReportStore phân tích)."""
     c = comparison["counts"]
     corr = comparison["correlations"]
 

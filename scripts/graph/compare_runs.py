@@ -1,4 +1,4 @@
-"""Check whether two published runs reproduce the same graph counts."""
+"""Đối chiếu khả năng tái lập giữa hai lượt chạy dựng đồ thị đã công bố (published runs)."""
 
 import argparse
 import json
@@ -9,6 +9,7 @@ from scripts.graph.run_manager import PUBLISHABLE_STATUSES
 
 
 def comparable_results(manifest):
+    """Trích xuất tập trường bất biến giữa các lượt chạy để kiểm tra tính tái lập."""
     if manifest["validation_status"] not in PUBLISHABLE_STATUSES:
         raise ValueError("Both graph runs must have passed validation.")
     return {
@@ -22,7 +23,9 @@ def comparable_results(manifest):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Check whether two published runs reproduce the same graph counts."
+    )
     parser.add_argument("first", help="First published run directory, local or HDFS")
     parser.add_argument("second", help="Second published run directory, local or HDFS")
     args = parser.parse_args()

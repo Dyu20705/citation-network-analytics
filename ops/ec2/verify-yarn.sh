@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verify YARN ResourceManager/NodeManager health, scheduler queue, and Web UI loopback binding.
+# Kiểm chứng sức khỏe YARN ResourceManager/NodeManager, hàng đợi lập lịch và ràng buộc loopback của Web UI.
 set -euo pipefail
 
 if [ -r /opt/cna/config/cna-env.sh ]; then

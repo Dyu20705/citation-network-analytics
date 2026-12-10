@@ -1,18 +1,16 @@
-"""Distributed Spark DataFrame PageRank for directed citation graphs.
+"""Thuật toán PageRank phân tán trên Spark DataFrame cho đồ thị trích dẫn có hướng.
 
-Uses pure Spark DataFrame joins/aggregations instead of GraphFrames so it runs
-cleanly on the pinned PySpark 3.5+ runtime without extra JVM dependencies.
+Chỉ sử dụng phép join/tổng hợp thuần Spark DataFrame thay cho GraphFrames để chạy ổn định
+trên runtime PySpark 3.5+ mà không cần phụ thuộc JVM bổ sung.
 
-Performance design for memory-constrained YARN clusters:
-- Maps 36-byte UUID ``paper_id`` strings to compact 64-bit JVM integers
-  (``monotonically_increasing_id()``) once before iteration, shrinking cached
-  edge storage and shuffle volume dramatically.
-- Stores ``out_deg`` on the node state rather than duplicating it on every edge,
-  and carries ``out_deg == 0`` directly in the rank table so dangling mass and
-  L1 convergence deltas are computed in a single zero-shuffle aggregation pass.
-- Materializes each iteration via ``localCheckpoint(eager=True)`` and
-  immediately unpersists the previous checkpointed RDD to prevent lineage
-  recomputation and O(iter) cache growth.
+Thiết kế tối ưu hiệu năng cho cụm YARN giới hạn bộ nhớ:
+- Ánh xạ chuỗi UUID ``paper_id`` (36 byte) sang khóa số nguyên 64-bit ``nid``
+  (``monotonically_increasing_id()``) một lần trước vòng lặp, giảm mạnh dung lượng lưu đệm
+  bảng cạnh và khối lượng dữ liệu shuffle.
+- Lưu ``out_deg`` ngay trên bảng trạng thái nút thay vì nhân bản lên từng cạnh, đồng thời
+  tính ``dangling_mass`` và sai số hội tụ ``L1`` trong một lượt tổng hợp không shuffle.
+- Hiện thực hóa từng vòng bằng ``localCheckpoint(eager=True)`` và giải phóng ngay RDD
+  checkpoint trước đó để chặn việc tính lại lineage và tránh phình bộ nhớ theo số vòng lặp.
 """
 
 from __future__ import annotations
@@ -33,10 +31,10 @@ def compute_pagerank(
     tol: float = 1e-6,
     checkpoint_interval: int = 1,
 ) -> tuple[DataFrame, dict[str, Any]]:
-    """Compute iterative PageRank over ``citing_paper_id -> cited_paper_id``.
+    """Tính PageRank lặp theo chiều cạnh ``citing_paper_id -> cited_paper_id``.
 
-    Dangling nodes (``out_degree == 0``) redistribute their rank mass uniformly
-    across all ``N`` nodes at each iteration so total rank mass stays ``1.0``.
+    Các nút treo (dangling node, ``out_degree == 0``) phân phối đều khối lượng hạng
+    của chúng cho toàn bộ ``N`` nút ở mỗi vòng để giữ tổng PageRank bằng ``1.0``.
     """
     if not (0.0 < damping < 1.0):
         raise ValueError(f"damping must be in (0, 1), got {damping}")

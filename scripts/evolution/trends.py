@@ -1,4 +1,4 @@
-"""Versioned lexical matching and document-frequency trends without NLP packages."""
+"""Khớp từ vựng theo phiên bản từ điển và tính xu hướng tần suất xuất hiện theo năm mà không cần thư viện NLP ngoài."""
 
 import re
 
@@ -59,8 +59,9 @@ def select_vocabulary(papers: DataFrame, min_papers: int, min_years: int, max_te
 
 
 def build_scoped_papers(papers: DataFrame, occurrences: DataFrame, vocabulary: DataFrame):
-    # Do not replicate abstracts/token arrays for every term membership. Only
-    # fields needed by cohort summaries and representative rows enter this table.
+    """Mở rộng bảng bài báo theo 3 phạm vi (`all`, `topic`, `term`) trước khi tổng hợp."""
+    # Không nhân bản trường abstract hay mảng token cho mỗi lần khớp thuật ngữ để tránh bùng nổ bộ nhớ shuffle;
+    # chỉ giữ lại các cột cần thiết cho thống kê cohort và danh sách bài báo đại diện.
     unused = ("terms", "topics", "_normalized_text", "abstract", "authors", "extra_fields_json", "metadata_quality_flags")
     base = papers.drop(*unused)
     all_rows = base.withColumn("scope_kind", F.lit("all")).withColumn("scope_value", F.lit(""))

@@ -1,4 +1,4 @@
-"""Distributed validation for directed citation graphs."""
+"""Kiểm định phân tán các bất biến cấu trúc của đồ thị trích dẫn có hướng trên Spark."""
 
 from typing import Any
 
@@ -7,7 +7,7 @@ from pyspark.sql import functions as F
 
 
 def _blank_id_condition(column: str):
-    """Match non-null IDs containing only whitespace characters."""
+    """Khớp các ID không null nhưng chỉ chứa khoảng trắng; mở rộng dải \\x1c-\\x1f để khớp hành vi `str.strip()` của Python trên Java regex."""
     return (
         F.col(column).isNotNull()
         & (
@@ -27,7 +27,7 @@ def _excess_duplicate_count(
     records: DataFrame,
     key_columns: list[str],
 ) -> int:
-    """Count duplicate records beyond the first row for each key."""
+    """Đếm số bản ghi trùng dư (loại trừ bản ghi đầu tiên) cho mỗi khóa định danh."""
     duplicate_groups = (
         records
         .groupBy(*key_columns)
@@ -47,11 +47,11 @@ def validate_graph(
     nodes: DataFrame,
     edges: DataFrame,
 ) -> dict[str, Any]:
-    """Validate graph invariants using distributed Spark operations.
+    """Kiểm định toàn bộ bất biến đồ thị bằng các phép biến đổi phân tán trên Spark.
 
-    Duplicate counts are excess records beyond the first row for each
-    valid node ID or directed edge pair. Dangling counts include only
-    edges whose endpoints are both non-null and non-empty.
+    Số lượng trùng lặp chỉ tính phần bản ghi dư vượt quá bản ghi đầu tiên của mỗi
+    `paper_id` hoặc cặp cạnh có hướng hợp lệ. Số cạnh lơ lửng (dangling edge) chỉ
+    xét các cạnh có đủ hai đầu mút khác null và không rỗng.
     """
 
     required_node_columns = {"paper_id"}
@@ -192,7 +192,7 @@ def validate_graph(
 
 
 def validate_unresolved_references(nodes, unresolved):
-    """Check the audit data without adding any of its rows to the graph."""
+    """Kiểm tra tính nhất quán của tệp tham chiếu chưa phân giải (chỉ phục vụ đối soát, không nạp vào đồ thị)."""
     node_ids = nodes.select("paper_id")
     return {
         "unresolved_missing_source_count": unresolved.join(

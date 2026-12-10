@@ -1,4 +1,4 @@
-"""Streaming multi-pass processing pipeline for AMiner DBLP V10."""
+"""Pipeline xử lý streaming hai lượt cho bộ dữ liệu AMiner DBLP V10."""
 
 from __future__ import annotations
 
@@ -17,7 +17,6 @@ from . import PARSER_VERSION
 from .normalizer import (
     canonical_record_hash,
     extract_valid_year,
-    is_valid_int,
     normalize_paper_record,
     validate_paper_id,
 )
@@ -28,13 +27,13 @@ LOGGER = logging.getLogger("aminer_v10")
 
 @dataclass(frozen=True)
 class PipelineConfig:
-    """Configuration for a streaming processing run."""
+    """Cấu hình cho một lượt chạy xử lý streaming."""
 
     input_files: list[Path]
     output_dir: Path
     overwrite: bool = False
     progress_interval: int = 100_000
-    contract_direction: str | None = None  # None | 'paper_to_ref'
+    contract_direction: str | None = None
     data_contract_version: str | None = None
     temp_dir: Path | None = None
 
@@ -43,7 +42,7 @@ def discover_input_files(
     input_dir: Path | None,
     input_files: list[Path] | None,
 ) -> list[Path]:
-    """Discover and validate raw dblp-ref-*.json input files deterministically."""
+    """Khám phá và sắp xếp tất định danh sách tệp `dblp-ref-*.json` đầu vào."""
     candidates: list[Path] = []
     if input_files:
         candidates = [Path(p) for p in input_files]
@@ -66,7 +65,7 @@ def discover_input_files(
 
 
 def compute_file_sha256(path: Path) -> str:
-    """Compute SHA-256 hex digest of a file in streaming mode."""
+    """Tính mã băm SHA-256 của tệp theo chế độ streaming (không nạp toàn bộ vào RAM)."""
     with open(path, "rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
 
@@ -88,9 +87,9 @@ def _new_field_stats() -> dict[str, dict[str, int]]:
 
 
 def _decode_physical_line(raw_bytes: bytes, line_no: int) -> tuple[str | None, bool]:
-    """Decode a physical line as UTF-8, stripping optional BOM on line 1.
+    """Giải mã một dòng vật lý theo UTF-8 chặt, loại bỏ UTF-8 BOM nếu xuất hiện ở dòng đầu tiên.
 
-    Returns (decoded_str_or_None, bom_stripped).
+    Trả về `(chuỗi_đã_giải_mã_hoặc_None, đã_loại_BOM)`.
     """
     bom_stripped = False
     if line_no == 1 and raw_bytes.startswith(b"\xef\xbb\xbf"):
@@ -104,7 +103,7 @@ def _decode_physical_line(raw_bytes: bytes, line_no: int) -> tuple[str | None, b
 
 
 def _write_handoff_readme(staging_dir: Path, manifest: dict[str, Any]) -> None:
-    """Write a canonical README_HANDOFF.md summarizing artifacts, checksums, and schemas."""
+    """Tạo tệp `README_HANDOFF.md` tóm tắt đầu ra, checksum SHA-256 và schema chuẩn cho nhóm Graph."""
     rows = [
         f"| `{entry['filename']}` | {entry['record_count']:,} | {entry['byte_size']:,} | `{entry['sha256']}` |"
         for entry in manifest["output_files"]
@@ -160,7 +159,7 @@ def _write_handoff_readme(staging_dir: Path, manifest: dict[str, Any]) -> None:
 
 
 def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
-    """Execute the full streaming pipeline using staging and atomic publish."""
+    """Thực thi toàn bộ pipeline streaming hai lượt trong thư mục staging rồi công bố nguyên tử."""
     if config.contract_direction not in (None, "paper_to_ref"):
         raise ValueError(
             f"Invalid contract_direction: {config.contract_direction!r}. "
@@ -203,7 +202,6 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
     try:
         index = PaperIndex(db_path=db_path)
 
-        # Collect input metadata (size & SHA-256) via streaming digest.
         input_metadata: list[dict[str, Any]] = []
         for path in config.input_files:
             LOGGER.info("Hashing input file: %s", path)
@@ -232,9 +230,7 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
 
         quarantine_records_path = quarantine_dir / "records.jsonl"
 
-        # ------------------------------------------------------------------
-        # PASS 1: Stream all files, validate JSON & ID, index in SQLite
-        # ------------------------------------------------------------------
+        # Lượt 1: Đọc streaming toàn bộ tệp, kiểm tra JSON/ID và lập chỉ mục SQLite để phát hiện trùng lặp/xung đột.
         LOGGER.info("Starting Pass 1: indexing papers and detecting duplicates/conflicts...")
         with open(quarantine_records_path, "w", encoding="utf-8", newline="\n") as q_rec_fh:
             for file_idx, path in enumerate(config.input_files):
@@ -360,9 +356,7 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
             conflicting_records,
         )
 
-        # ------------------------------------------------------------------
-        # PASS 2: Emit canonical nodes, quarantine conflicts, classify refs
-        # ------------------------------------------------------------------
+        # Lượt 2: Xuất nút chuẩn (papers_clean), cách ly bản ghi xung đột và phân loại cạnh tham chiếu.
         LOGGER.info("Starting Pass 2: normalizing papers and classifying references...")
         papers_clean_path = staging_dir / "papers_clean.jsonl"
         ref_internal_path = staging_dir / "reference_pairs_internal_unoriented.jsonl"
@@ -388,7 +382,6 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
             "self_reference_occurrences": 0,
         }
 
-        # Direction evidence accumulators
         evidence_ncit: dict[str, Any] = {
             "comparable_records_count": 0,
             "exact_match_count": 0,
@@ -471,7 +464,7 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
                                 )
                                 continue
 
-                            # status == 'accepted': only emit canonical first occurrence.
+                            # Chỉ xuất lần xuất hiện đầu tiên của bài báo `accepted` để gộp các bản sao y hệt nhau (exact duplicate).
                             if (path.name, line_no) != (first_file, first_line):
                                 continue
 
@@ -497,7 +490,6 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
                                 if ncit == 0:
                                     ncit_zero_count += 1
 
-                            # Update n_citation vs references evidence
                             if ncit is not None and isinstance(raw_refs, list):
                                 evidence_ncit["comparable_records_count"] += 1
                                 diff = len(raw_refs) - ncit
@@ -643,9 +635,7 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
         finally:
             internal_out_fh.close()
 
-        # ------------------------------------------------------------------
-        # Invariant Verification
-        # ------------------------------------------------------------------
+        # Kiểm chứng các bất biến đối soát số lượng trước khi xuất báo cáo và công bố.
         line_reconciliation_ok = counters["total_physical_lines"] == (
             counters["blank_lines"]
             + counters["malformed_json_records"]
@@ -685,9 +675,7 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
         if not invariants["all_passed"]:
             raise RuntimeError(f"Data quality invariant check failed: {invariants}")
 
-        # ------------------------------------------------------------------
-        # Write Reports
-        # ------------------------------------------------------------------
+        # Xuất báo cáo chất lượng dữ liệu và bằng chứng chiều trích dẫn.
         quality_summary = {
             "total_physical_lines": counters["total_physical_lines"],
             "blank_lines": counters["blank_lines"],
@@ -810,15 +798,13 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
             json.dump(direction_evidence, fh, indent=2, ensure_ascii=False)
             fh.write("\n")
 
-        # Close and remove temporary SQLite index before manifest & publish.
+        # Đóng và xóa tệp SQLite tạm trước khi lập manifest để không làm bẩn thư mục đầu ra.
         index.close()
         index = None
         if db_path.exists():
             db_path.unlink()
 
-        # ------------------------------------------------------------------
-        # Write Manifest & Handoff README
-        # ------------------------------------------------------------------
+        # Lập manifest kèm checksum SHA-256 và tài liệu bàn giao.
         internal_filename = (
             "citation_edges_internal.jsonl"
             if config.contract_direction == "paper_to_ref"
@@ -883,14 +869,12 @@ def run_pipeline(config: PipelineConfig) -> dict[str, Any]:
         if config.contract_direction == "paper_to_ref":
             _write_handoff_readme(staging_dir, manifest)
 
-        # Close file logger before atomic rename on Windows.
+        # Cảnh báo Windows: phải đóng file_handler trước khi đổi tên staging_dir, nếu không OS sẽ báo PermissionError do tệp log đang mở.
         LOGGER.info("Finalizing staged outputs for %s", output_dir)
         LOGGER.removeHandler(file_handler)
         file_handler.close()
 
-        # ------------------------------------------------------------------
-        # Atomic Publish from Staging -> Output Directory
-        # ------------------------------------------------------------------
+        # Công bố nguyên tử từ thư mục staging sang thư mục đích.
         if output_dir.exists():
             shutil.rmtree(output_dir)
         staging_dir.rename(output_dir)
