@@ -1,39 +1,39 @@
 # Citation Network Analytics
 
-> **A reproducible data engineering and graph construction pipeline for scholarly citation networks.**
+> **Pipeline kỹ thuật dữ liệu và xây dựng đồ thị có khả năng tái lập cho mạng trích dẫn khoa học.**
 
-Citation Network Analytics xử lý bộ dữ liệu **AMiner DBLP-Citation-network V10**, chuẩn hóa metadata bài báo và quan hệ trích dẫn thành dữ liệu canonical, sau đó xây dựng directed citation graph bằng **PySpark + Hadoop FileSystem/HDFS**.
+Citation Network Analytics xử lý bộ dữ liệu **AMiner DBLP-Citation-network V10**, chuẩn hóa siêu dữ liệu (metadata) bài báo và quan hệ trích dẫn thành dữ liệu chuẩn (canonical), sau đó xây dựng đồ thị trích dẫn có hướng (directed citation graph) bằng **PySpark + Hadoop FileSystem/HDFS**.
 
-Mục tiêu là tạo ra graph data có **schema rõ ràng, provenance, validation và khả năng tái lập**. Downstream hiện có graph analytics và [publication-year evolution/dashboard](docs/evolution/dashboard_guide.md). Kết quả kiểm chứng local và phần HDFS/YARN chưa xác minh được ghi riêng trong báo cáo từng module.
+Mục tiêu là tạo ra dữ liệu đồ thị có **schema tường minh, nguồn gốc dữ liệu (provenance), kiểm định (validation) và khả năng tái lập**. Tầng hạ lưu hiện có phân tích đồ thị (graph analytics) và [phân tích tiến hóa theo năm xuất bản / dashboard](docs/evolution/dashboard_guide.md). Kết quả kiểm chứng cục bộ và phạm vi HDFS/YARN chưa xác minh được ghi tách biệt trong báo cáo của từng module.
 
-[Documentation Hub](docs/README.md) · [Getting Started](docs/getting-started.md) · [Troubleshooting](docs/troubleshooting.md) · [Contributing](CONTRIBUTING.md)
+[Trung tâm tài liệu](docs/README.md) · [Bắt đầu nhanh](docs/getting-started.md) · [Xử lý sự cố](docs/troubleshooting.md) · [Hướng dẫn đóng góp](CONTRIBUTING.md)
 
 ---
 
-## Table of Contents
+## Mục lục
 
-- [30-Second Overview](#30-second-overview)
-- [How It Works](#how-it-works)
-- [Quick Start](#quick-start)
-- [What's Inside](#whats-inside)
-- [Implementation Status](#implementation-status)
-- [Contributing](#contributing)
-- [Documentation](#documentation)
-- [Data and Reproducibility](#data-and-reproducibility)
+- [Tổng quan 30 giây](#tổng-quan-30-giây)
+- [Cách hệ thống hoạt động](#cách-hệ-thống-hoạt-động)
+- [Khởi chạy nhanh](#khởi-chạy-nhanh)
+- [Cấu trúc repository](#cấu-trúc-repository)
+- [Trạng thái triển khai](#trạng-thái-triển-khai)
+- [Đóng góp](#đóng-góp)
+- [Tài liệu](#tài-liệu)
+- [Dữ liệu và khả năng tái lập](#dữ-liệu-và-khả-năng-tái-lập)
 
-## 30-Second Overview
+## Tổng quan 30 giây
 
-| Question | Answer |
+| Câu hỏi | Trả lời |
 |---|---|
-| **Problem domain** | Scholarly paper citation networks |
-| **Dataset** | AMiner DBLP-Citation-network V10 |
-| **Input** | Raw paper metadata and reference lists in JSONL |
-| **Processing** | Python streaming pipeline + SQLite-backed index |
-| **Graph layer** | PySpark validation and Hadoop FileSystem / HDFS materialization |
-| **Output** | Canonical paper records, directed citation edges, graph runs, manifests and validation reports |
-| **Current boundary** | Data engineering, graph construction, graph analytics and evolution/dashboard modules; deployment verification is run-specific |
+| **Miền bài toán** | Mạng trích dẫn bài báo khoa học |
+| **Bộ dữ liệu** | AMiner DBLP-Citation-network V10 |
+| **Đầu vào** | Siêu dữ liệu bài báo thô và danh sách tham chiếu ở định dạng JSONL |
+| **Xử lý dữ liệu** | Pipeline Python streaming + chỉ mục lưu trên đĩa bằng SQLite |
+| **Tầng đồ thị** | Kiểm định bằng PySpark và hiện thực hóa trên Hadoop FileSystem / HDFS |
+| **Đầu ra** | Bản ghi bài báo chuẩn, cạnh trích dẫn có hướng, lượt chạy đồ thị (graph runs), manifest và báo cáo kiểm định |
+| **Phạm vi hiện tại** | Các module kỹ thuật dữ liệu, dựng đồ thị, phân tích đồ thị và tiến hóa/dashboard; mức độ xác minh triển khai phụ thuộc từng lượt chạy |
 
-**The pipeline in one picture**
+**Toàn cảnh pipeline**
 
 ~~~text
 AMiner V10 raw JSONL
@@ -42,65 +42,65 @@ AMiner V10 raw JSONL
 Python streaming parser + normalizer
         |
         v
-SQLite-backed reference resolution
+Chỉ mục SQLite phân giải tham chiếu
         |
         v
-Canonical JSONL (Data Contract v1.0.0)
+JSONL chuẩn (Data Contract v1.0.0)
         |
         v
-PySpark preflight + graph validation
+PySpark preflight + kiểm định đồ thị
         |
         v
-Hadoop FileSystem / HDFS graph materialization
+Hiện thực hóa đồ thị trên Hadoop FileSystem / HDFS
         |
         v
-Immutable run + manifest + reports
+Lượt chạy bất biến + manifest + báo cáo
         |
         v
-Graph analytics → Evolution tables / dashboard
+Graph analytics → Bảng tiến hóa / dashboard
 ~~~
 
-**Graph semantics:** an edge points from the paper that makes a citation to the paper being cited.
+**Ngữ nghĩa đồ thị:** mỗi cạnh hướng từ bài báo đi trích dẫn tới bài báo được trích dẫn.
 
 ~~~text
 citing_paper_id  ─────>  cited_paper_id
-       Paper A               Paper B
+     Bài báo A               Bài báo B
 ~~~
 
-## How It Works
+## Cách hệ thống hoạt động
 
-The implementation has two main processing stages.
+Phần triển khai cốt lõi gồm hai giai đoạn xử lý chính (trước tầng phân tích và tiến hóa).
 
-### 1. Data Engineering
+### 1. Kỹ thuật dữ liệu (Data Engineering)
 
-Entry point: `scripts/prepare_graph_data.py`
+Điểm vào: `scripts/prepare_graph_data.py`
 
-- Reads AMiner JSONL incrementally; it does not load the complete dataset into memory.
-- Normalizes paper metadata according to Data Contract v1.0.0.
-- Uses SQLite as a disk-backed index for paper/reference lookup.
-- Produces canonical paper records and internal citation edges.
-- Preserves malformed records, conflicting duplicates and invalid reference entries in quarantine outputs.
-- Keeps unresolved reference targets in a separate audit dataset.
-- Writes data-quality reports, checksums, record counts and a manifest.
+- Đọc tệp JSONL AMiner theo luồng (streaming), không nạp toàn bộ bộ dữ liệu vào RAM.
+- Chuẩn hóa siêu dữ liệu bài báo theo Data Contract v1.0.0.
+- Dùng SQLite làm chỉ mục trên đĩa để tra cứu bài báo/tham chiếu và phát hiện trùng lặp.
+- Sinh bản ghi bài báo chuẩn (`papers_clean.jsonl`) và cạnh trích dẫn nội bộ (`citation_edges_internal.jsonl`).
+- Lưu giữ bản ghi lỗi cú pháp, trùng lặp xung đột và mục tham chiếu không hợp lệ vào vùng cách ly (`quarantine/`).
+- Tách riêng các đích tham chiếu chưa phân giải (`reference_targets_unresolved.jsonl`) để đối soát.
+- Xuất báo cáo chất lượng dữ liệu, checksum SHA-256, số lượng bản ghi và tệp `manifest.json`.
 
-### 2. Graph Construction
+### 2. Xây dựng đồ thị (Graph Construction)
 
-Entry point: `python -m scripts.graph.pipeline`
+Điểm vào: `python -m scripts.graph.pipeline`
 
-- Resolves input files from the canonical handoff manifest.
-- Verifies input identity, byte sizes, SHA-256 checksums, counts, schema and encoding.
-- Uses explicit Spark schemas to read nodes and edges.
-- Validates unique nodes, valid endpoints, duplicate edges, self-loops and graph invariants.
-- Writes graph outputs and reports through a staging → published / failed run lifecycle.
-- Assigns a unique run ID and preserves diagnostics for unsuccessful executions.
+- Phân giải danh sách tệp đầu vào từ manifest bàn giao chuẩn.
+- Kiểm tra danh tính đầu vào, kích thước byte, checksum SHA-256, số lượng bản ghi, schema và mã hóa ký tự (UTF-8, LF).
+- Dùng schema Spark tường minh để đọc nút và cạnh.
+- Kiểm định tính duy nhất của nút, tính hợp lệ của hai đầu mút, cạnh trùng lặp, vòng lặp tự thân (self-loop) và các bất biến đồ thị.
+- Ghi dữ liệu đồ thị và báo cáo theo vòng đời `_staging/` → `runs/` (công bố bất biến) hoặc `failed/`.
+- Gán `run_id` duy nhất và bảo toàn báo cáo chẩn đoán cho các lượt chạy thất bại hoặc bị chặn.
 
-The authoritative specifications are [Data Contract v1.0.0](docs/data/data-contract-v1.md), [Graph Data Contract](docs/graph/graph_data_contract.md) and [Graph Storage Layout](docs/graph/graph_storage_layout.md).
+Các đặc tả có hiệu lực cao nhất là [Data Contract v1.0.0](docs/data/data-contract-v1.md), [Graph Data Contract](docs/graph/graph_data_contract.md) và [Graph Storage Layout](docs/graph/graph_storage_layout.md).
 
-## Quick Start
+## Khởi chạy nhanh
 
-This quick start prepares the Python development environment and runs lightweight tests. It does **not** install Hadoop, HDFS, Spark services or Airflow.
+Hướng dẫn này chuẩn bị môi trường Python phát triển cục bộ và chạy nhóm kiểm thử nhẹ. Bước này **không** cài đặt Hadoop, HDFS, dịch vụ Spark hay Airflow.
 
-**Requirements:** Git and Python 3.11+.
+**Yêu cầu:** Git và Python 3.11+.
 
 ~~~bash
 git clone git@github.com:Dyu20705/citation-network-analytics.git
@@ -109,7 +109,7 @@ cd citation-network-analytics
 python scripts/setup_env.py
 ~~~
 
-Activate the environment:
+Kích hoạt môi trường ảo:
 
 **Linux / macOS / WSL**
 
@@ -123,7 +123,7 @@ source .venv/bin/activate
 .\.venv\Scripts\Activate.ps1
 ~~~
 
-Run the lightweight test group:
+Chạy nhóm kiểm thử Python thuần:
 
 ~~~bash
 python -m pytest -v \
@@ -132,7 +132,7 @@ python -m pytest -v \
   tests/graph/test_preview.py
 ~~~
 
-For local Spark tests, install the repository's PySpark dependency group and configure Java:
+Để chạy kiểm thử Spark cục bộ, cài đặt nhóm dependency PySpark của repository và cấu hình Java:
 
 ~~~bash
 python scripts/setup_env.py --with-spark
@@ -140,55 +140,56 @@ java -version
 python -c "import pyspark; print(pyspark.__version__)"
 ~~~
 
-For full installation, dataset preparation, data processing and HDFS graph execution, follow [Getting Started](docs/getting-started.md). For errors, see the [Troubleshooting Guide](docs/troubleshooting.md).
+Để xem hướng dẫn cài đặt đầy đủ, chuẩn bị bộ dữ liệu, xử lý dữ liệu và chạy đồ thị trên HDFS, đọc [Hướng dẫn bắt đầu](docs/getting-started.md). Khi gặp lỗi, tham khảo [Hướng dẫn xử lý sự cố](docs/troubleshooting.md).
 
-## What's Inside
+## Cấu trúc repository
 
-| Path | Responsibility |
+| Đường dẫn | Vai trò |
 |---|---|
-| [`.github/`](.github/CONFIGURATION.md) | GitHub Actions, PR template and repository automation |
-| [`data/`](data/README.md) | Dataset metadata, provenance, manifests and checksums |
-| [`docs/`](docs/README.md) | Documentation hub, contracts, setup guides and runbooks |
-| [`reports/`](reports/README.md) | Data / graph decisions, audits and execution evidence |
-| [`results/`](results/README.md) | Curated cloud execution snapshots and gitignored runtime output area (`results/generated/`) |
-| [`scripts/`](scripts/README.md) | Python CLI and data / graph / analytics / evolution implementations |
-| [`tests/`](tests/README.md) | Unit tests, graph tests and synthetic fixtures |
+| [`.github/`](.github/CONFIGURATION.md) | GitHub Actions CI, mẫu PR và cấu hình tự động hóa repository |
+| [`data/`](data/README.md) | Siêu dữ liệu bộ dữ liệu, nguồn gốc (provenance), manifest và checksum |
+| [`docs/`](docs/README.md) | Trung tâm tài liệu, contract, hướng dẫn cài đặt và runbook vận hành |
+| [`ops/ec2/`](docs/cloud/ec2-operations-runbook.md) | Script kiểm tra sức khỏe và xác minh dịch vụ trên máy chủ EC2 dùng chung |
+| [`reports/`](reports/README.md) | Quyết định contract, kiểm toán dữ liệu và bằng chứng thực thi |
+| [`results/`](results/README.md) | Ảnh chụp kết quả chạy cloud đã chọn lọc và vùng đầu ra runtime bị gitignore (`results/generated/`) |
+| [`scripts/`](scripts/README.md) | CLI Python và mã nguồn các tầng data / graph / analytics / evolution |
+| [`tests/`](tests/README.md) | Kiểm thử đơn vị, kiểm thử đồ thị/phân tích/tiến hóa và bộ dữ liệu fixture tổng hợp |
 
-Key files:
+Các tệp quan trọng ở thư mục gốc:
 
-| File | Purpose |
+| Tệp | Mục đích |
 |---|---|
-| `README.md` | 30-second introduction and project entry point |
-| `CONTRIBUTING.md` | Branch, commit, testing and PR workflow |
-| `AGENTS.md` | Engineering constraints and source-of-truth rules |
-| `requirements-test.txt` | Lightweight Python test dependencies |
-| `requirements-spark.txt` | PySpark test dependency group |
-| `.gitignore` | Excludes runtime datasets, environments and generated outputs |
+| `README.md` | Giới thiệu 30 giây và điểm vào chính của dự án |
+| `CONTRIBUTING.md` | Quy trình tạo nhánh, commit, kiểm thử và mở PR |
+| `AGENTS.md` | Quy tắc kỹ thuật và thứ tự nguồn chân lý cho thành viên & AI agent |
+| `requirements-test.txt` | Danh sách dependency gọn nhẹ cho kiểm thử Python |
+| `requirements-spark.txt` | Nhóm dependency cho kiểm thử PySpark |
+| `.gitignore` | Loại trừ bộ dữ liệu runtime, môi trường ảo và đầu ra tự sinh khỏi Git |
 
-Every major directory contains a local README describing its responsibility and current state.
+Mỗi thư mục chính đều có tệp README cục bộ mô tả trách nhiệm và trạng thái hiện tại.
 
-## Implementation Status
+## Trạng thái triển khai
 
-This table describes the code and reports tracked in this repository. It is **not** a live status check of EC2, HDFS or an external Airflow installation.
+Bảng này mô tả mã nguồn và báo cáo đang được theo dõi trong repository. Đây **không phải** trạng thái trực tiếp (live) của EC2, HDFS hay hệ thống Airflow bên ngoài.
 
-| Workstream | Status |
+| Hạng mục | Trạng thái |
 |---|---|
-| Dataset provenance | Manifest and SHA-256 for the raw archive are tracked |
-| Canonical data contract | Data Contract v1.0.0 is recorded as approved |
-| Data engineering | Streaming parser, normalizer, SQLite index, quality reports and quarantine are implemented |
-| Canonical processed handoff | Reports record the v1.0.0 handoff as completed; large data files remain outside Git |
-| Graph construction | PySpark preflight, validation, materialization, run management and graph statistics are implemented |
-| Automated tests | Python and PySpark test suites and synthetic fixtures are present |
-| Hadoop MapReduce / Java application | Retired by [ADR-0001](docs/adr/0001-standardize-on-hdfs-yarn-spark-drop-java-mapreduce.md); the Hadoop ecosystem layer standardizes on HDFS + YARN + Apache Spark (`pom.xml` and `src/` removed) |
-| Degree / PageRank / ranking / community detection | `scripts/analytics/` implements degree, PageRank and optional P1 labels; [schema and runbook](docs/graph/graph_analytics_schema.md) |
-| Technology evolution / trend analysis | PySpark cohort/term/topic tables and Python dashboard; see [run guide](docs/evolution/dashboard_guide.md) and [verification limits](reports/evolution/limitations.md) |
-| Airflow orchestration | No Airflow DAG is committed in this repository |
+| Nguồn gốc bộ dữ liệu (provenance) | Đã lưu manifest và SHA-256 cho gói dữ liệu thô |
+| Canonical Data Contract | Data Contract v1.0.0 đã được phê duyệt |
+| Kỹ thuật dữ liệu (DE) | Đã triển khai parser streaming, normalizer, chỉ mục SQLite, báo cáo chất lượng và quarantine |
+| Dữ liệu bàn giao chuẩn | Báo cáo ghi nhận đã hoàn tất bàn giao v1.0.0; tệp dữ liệu lớn nằm ngoài Git |
+| Xây dựng đồ thị (Graph) | Đã triển khai PySpark preflight, kiểm định, hiện thực hóa, quản lý lượt chạy và thống kê đồ thị |
+| Kiểm thử tự động | Đã có bộ test Python/PySpark và fixture tổng hợp chạy trên CI |
+| Hadoop MapReduce / Java | Đã ngừng sử dụng theo [ADR-0001](docs/adr/0001-standardize-on-hdfs-yarn-spark-drop-java-mapreduce.md); tầng Hadoop chuẩn hóa trên HDFS + YARN + Apache Spark (đã gỡ `pom.xml` và `src/`) |
+| Degree / PageRank / xếp hạng / cộng đồng | `scripts/analytics/` triển khai degree, PageRank hội tụ và P1 Label Propagation tùy chọn; xem [schema và runbook](docs/graph/graph_analytics_schema.md) |
+| Tiến hóa công nghệ / phân tích xu hướng | Đã có bảng cohort/term/topic trên PySpark và dashboard Python; xem [hướng dẫn chạy](docs/evolution/dashboard_guide.md) và [giới hạn kiểm chứng](reports/evolution/limitations.md) |
+| Điều phối bằng Airflow | Chưa có DAG Airflow nào được commit trong repository |
 
-A previous full-dataset graph execution report records **3,079,007 nodes** and **25,166,994 internal edges** in a WSL/Spark/HDFS test environment. Treat this as historical execution evidence, not proof that the current AWS environment has been validated. See the [Spark Execution Report](reports/graph/spark_execution_report.md).
+Báo cáo thực thi toàn bộ dữ liệu trước đây ghi nhận **3.079.007 nút** và **25.166.994 cạnh nội bộ** trong môi trường thử nghiệm WSL/Spark/HDFS (xem [Spark Execution Report](reports/graph/spark_execution_report.md)), cùng bản chụp thực thi cloud đã xác minh tại [results/cloud_snapshot_20261210/CLOUD_RESULTS_SUMMARY.md](results/cloud_snapshot_20261210/CLOUD_RESULTS_SUMMARY.md). Luôn xem các báo cáo này như bằng chứng gắn với ngữ cảnh lượt chạy cụ thể, không mặc nhiên suy diễn cho trạng thái hạ tầng hiện tại.
 
-## Contributing
+## Đóng góp
 
-Contributions should be tied to an assigned GitHub Issue with explicit scope and acceptance criteria.
+Mọi đóng góp nên gắn với một GitHub Issue được giao rõ phạm vi và tiêu chí nghiệm thu.
 
 ~~~bash
 git switch main
@@ -196,34 +197,34 @@ git pull --ff-only origin main
 git switch -c feat/short-description
 ~~~
 
-Run the relevant tests, keep changes scoped, preserve approved contracts and open a Pull Request to `main`. Use the repository [PR template](.github/pull_request_template.md) and report only test commands/results that were actually observed.
+Chạy các kiểm thử liên quan, giữ phạm vi thay đổi gọn gàng, tôn trọng các contract đã phê duyệt và mở Pull Request vào `main`. Sử dụng [mẫu PR](.github/pull_request_template.md) của repository và chỉ báo cáo các lệnh/kết quả kiểm thử thực tế đã quan sát được.
 
-Read the complete [Contributing Guide](CONTRIBUTING.md) before opening a PR.
+Đọc đầy đủ [Hướng dẫn đóng góp](CONTRIBUTING.md) trước khi gửi PR.
 
-## Documentation
+## Tài liệu
 
-Use the [Documentation Hub](docs/README.md) to navigate by topic or by the question you need to answer.
+Sử dụng [Trung tâm tài liệu](docs/README.md) để tra cứu theo chủ đề hoặc theo câu hỏi cần giải đáp.
 
-| I want to understand... | Start here |
+| Tôi muốn tìm hiểu... | Bắt đầu từ |
 |---|---|
-| Dataset source and archive evidence | [Dataset Provenance](docs/data/provenance.md) |
-| Canonical paper schema and citation semantics | [Data Contract v1.0.0](docs/data/data-contract-v1.md) |
-| Raw-to-canonical processing | [Processing Usage](docs/data/processing_usage.md) |
-| Graph nodes, edges and invariants | [Graph Data Contract](docs/graph/graph_data_contract.md) |
-| HDFS layout and run lifecycle | [Graph Storage Layout](docs/graph/graph_storage_layout.md) |
-| How to run and reproduce graph materialization | [Graph Pipeline Runbook](docs/graph/graph_pipeline_runbook.md) |
-| Installation and end-to-end walkthrough | [Getting Started](docs/getting-started.md) |
-| Common environment and execution failures | [Troubleshooting](docs/troubleshooting.md) |
-| What has actually been verified | [Reports Index](reports/README.md) |
+| Nguồn dữ liệu và bằng chứng gói lưu trữ | [Nguồn gốc bộ dữ liệu](docs/data/provenance.md) |
+| Schema bài báo chuẩn và ngữ nghĩa trích dẫn | [Data Contract v1.0.0](docs/data/data-contract-v1.md) |
+| Quy trình xử lý dữ liệu thô sang dữ liệu chuẩn | [Hướng dẫn sử dụng bộ xử lý](docs/data/processing_usage.md) |
+| Nút, cạnh và bất biến của đồ thị | [Graph Data Contract](docs/graph/graph_data_contract.md) |
+| Bố cục HDFS và vòng đời lượt chạy | [Graph Storage Layout](docs/graph/graph_storage_layout.md) |
+| Cách chạy và tái lập hiện thực hóa đồ thị | [Graph Pipeline Runbook](docs/graph/graph_pipeline_runbook.md) |
+| Cài đặt và thực hành end-to-end | [Hướng dẫn bắt đầu](docs/getting-started.md) |
+| Các lỗi môi trường và thực thi thường gặp | [Hướng dẫn xử lý sự cố](docs/troubleshooting.md) |
+| Những gì thực sự đã được kiểm chứng | [Danh mục báo cáo](reports/README.md) |
 
-## Data and Reproducibility
+## Dữ liệu và khả năng tái lập
 
-Raw archives, extracted JSONL, processed datasets, credentials, SSH keys, local environments and generated runtime outputs must not be committed to Git.
+Tuyệt đối không commit lên Git các gói dữ liệu thô, tệp JSONL đã giải nén, tập dữ liệu đã xử lý, thông tin xác thực (credentials), khóa SSH, môi trường ảo cục bộ hay đầu ra sinh ra khi chạy.
 
-The repository tracks code, documentation, small manifests, checksums, reports and synthetic test fixtures. For every processing or graph run, preserve the source manifest, contract version, checksums, counts, code revision, run ID and validation reports required by the corresponding contract.
+Repository chỉ lưu mã nguồn, tài liệu, manifest dung lượng nhỏ, checksum, báo cáo và fixture tổng hợp phục vụ kiểm thử. Với mỗi lượt xử lý hoặc dựng đồ thị, luôn bảo toàn source manifest, phiên bản contract, checksum, số lượng bản ghi, mã commit Git (`code_revision`), `run_id` và các báo cáo kiểm định theo đúng contract tương ứng.
 
-Check [data/README.md](data/README.md), [Data Contract v1.0.0](docs/data/data-contract-v1.md) and [Graph Storage Layout](docs/graph/graph_storage_layout.md) before adding or transferring data.
+Kiểm tra [data/README.md](data/README.md), [Data Contract v1.0.0](docs/data/data-contract-v1.md) và [Graph Storage Layout](docs/graph/graph_storage_layout.md) trước khi thêm hoặc chuyển giao dữ liệu.
 
 ---
 
-**Dataset:** AMiner DBLP-Citation-network V10 · **Data Contract:** v1.0.0 · **Citation direction:** citing_paper_id → cited_paper_id
+**Bộ dữ liệu:** AMiner DBLP-Citation-network V10 · **Data Contract:** v1.0.0 · **Chiều trích dẫn:** citing_paper_id → cited_paper_id

@@ -1,119 +1,124 @@
-# TE-01 methodology
+# Phương pháp luận TE-01
 
-## Committed-report dashboard (default)
+## Dashboard báo cáo đã commit (mặc định)
 
-The default dashboard reads four report blobs from a pinned Git HEAD, as listed
-in the dashboard guide. It reuses the reported global counts, degree histograms,
-summary quantiles, Pearson correlations and three independent top-20 lists. It
-does not read ZIP files or launch Spark. Histogram buckets combine exact counts
-into inclusive [0], [1], [2–3], [4–7], ... ranges without changing the total.
-Reported quantiles are displayed directly. Optional log(1+n) scaling preserves
-the zero-degree bucket.
+Dashboard mặc định đọc bốn blob báo cáo từ một Git `HEAD` đã ghim như liệt kê trong hướng dẫn
+dashboard. Chế độ này tái sử dụng các số đếm toàn cục đã báo cáo, biểu đồ phân phối bậc
+(histogram), các phân vị tóm tắt, hệ số tương quan Pearson và ba danh sách top 20 độc lập.
+Chế độ này không đọc tệp ZIP và không khởi chạy Spark. Các khoảng của biểu đồ histogram gộp số
+đếm chính xác vào các khoảng bao gồm hai đầu mút `[0]`, `[1]`, `[2–3]`, `[4–7]`, ... mà không
+làm thay đổi tổng số lượng. Các phân vị đã báo cáo được hiển thị trực tiếp. Tùy chọn thang đo
+`log(1+n)` vẫn bảo toàn nhóm bậc 0.
 
-Ranking filters are restricted to the selected reported list; original ranks,
-nulls, zero values and truncated titles are preserved. Year-filtered top-20 rows
-are not a publication-year cohort analysis. No yearly corpus/term metrics are
-inferred from aggregate or top-20 reports. PageRank nonconvergence and unavailable
-original analytics revision are retained. Matching graph counts alone do not
-verify graph/analytics run linkage. The remaining sections describe the separate
-optional cohort-generation mode, not calculations performed by the default UI.
+Bộ lọc xếp hạng bị giới hạn trong danh sách báo cáo đang chọn; thứ hạng gốc, giá trị null,
+giá trị 0 và tiêu đề đã cắt gọn được giữ nguyên. Các dòng top 20 lọc theo năm không phải là
+phân tích cohort theo năm xuất bản. Không suy diễn chỉ số theo năm của toàn kho hay thuật ngữ
+từ các báo cáo tổng hợp hoặc danh sách top 20. Tình trạng PageRank chưa hội tụ và việc thiếu
+revision mã phân tích gốc đều được giữ nguyên hiển thị. Chỉ riêng việc số đếm đồ thị khớp nhau
+không xác minh được mối liên kết lượt chạy giữa đồ thị và phân tích. Các mục còn lại dưới đây
+mô tả chế độ sinh dữ liệu cohort tùy chọn riêng biệt, không phải phép tính do giao diện mặc định
+thực hiện.
 
-## Cohorts and metric sources
+## Cohort và nguồn chỉ số
 
-Canonical metadata owns paper counts and `n_citation_source`; GA-01 supplies
-internal graph degree and PageRank from a pinned, matching graph run. A metadata
-left join preserves papers without graph metrics. Yearly analysis excludes null
-year, `OUT_OF_RANGE_YEAR`, and integers outside [1800, 2030]. Missing graph rows
-affect only graph-metric denominators. Null citation is not zero. Each metric
-exports a valid count; means divide its sum by that count.
+Metadata chuẩn hóa nắm quyền sở hữu số đếm bài báo và `n_citation_source`; GA-01 cung cấp bậc
+đồ thị nội bộ và PageRank từ một lượt chạy đồ thị khớp `run_id` đã ghim. Phép nối trái (left
+join) từ metadata giữ lại các bài báo chưa có chỉ số đồ thị. Phân tích theo năm loại trừ các
+bài báo có năm null, `OUT_OF_RANGE_YEAR` và các số nguyên ngoài đoạn `[1800, 2030]`. Các dòng
+thiếu chỉ số đồ thị chỉ ảnh hưởng đến mẫu số của chỉ số đồ thị. Lượt trích dẫn null không phải
+là 0. Mỗi chỉ số xuất kèm số đếm hợp lệ riêng; giá trị trung bình bằng tổng chia cho số đếm
+hợp lệ đó.
 
-All metrics are current dataset/graph snapshots grouped by publication year.
-Neither citation count nor PageRank is a time-stamped citation event series.
-Median and p90 are Spark empirical approximate quantiles with configurable
-accuracy (default 10000, relative rank error at most approximately 1/accuracy),
-not interpolation/averaging of two central observations. Null-only cohorts have
-null summaries. Never average yearly medians into a combined-period median.
+Tất cả chỉ số đều là ảnh chụp trạng thái hiện tại của bộ dữ liệu/đồ thị được gom theo năm xuất
+bản. Cả lượt trích dẫn lẫn PageRank đều không phải chuỗi sự kiện trích dẫn có dấu thời gian.
+Trung vị và p90 là phân vị xấp xỉ thực nghiệm của Spark với độ chính xác cấu hình được (mặc định
+`10000`, sai số thứ hạng tương đối tối đa xấp xỉ `1/accuracy`), không phải phép nội suy hay
+trung bình hai quan sát ở giữa. Cohort chỉ gồm giá trị null sẽ có các tóm tắt là null. Tuyệt đối
+không lấy trung bình cộng của các trung vị theo năm làm trung vị cho giai đoạn gộp.
 
-Within-year metric percent rank uses `(rank - 1)/(N - 1)` on non-null values.
-Singleton rank is explicitly 1. Ties receive their minimum rank: an all-equal
-multi-paper cohort has percentile 0, and tied maxima need not reach 1. This is
-an ordering statistic, not proof of equal influence across paper ages.
+Phân vị thứ hạng (`percentile`) của chỉ số trong cùng một năm dùng công thức `(rank - 1)/(N - 1)`
+trên các giá trị khác null. Trường hợp chỉ có một phần tử được gán tường minh bằng 1. Các giá trị
+đồng hạng nhận thứ hạng nhỏ nhất của nhóm: một cohort nhiều bài báo có giá trị bằng nhau hết sẽ
+có phân vị bằng 0, và các giá trị cực đại đồng hạng không nhất thiết đạt 1. Đây là thống kê thứ
+tự, không phải bằng chứng về sức ảnh hưởng tương đương giữa các độ tuổi bài báo khác nhau.
 
-Top K is selected per year, scope and metric, ordered score DESC / paper_id ASC.
-Taking the same ordered top K from their union gives the exact top K for a year
-range, absent additional search filtering. Search is only over those selected
-representatives and cannot guarantee full-corpus query recall.
+Top K được chọn theo từng năm, phạm vi và chỉ số, sắp xếp theo điểm số giảm dần (`DESC`) /
+`paper_id ASC`. Lấy top K theo đúng thứ tự đó từ hợp (union) của các năm sẽ cho ra top K chính
+xác cho một khoảng năm, khi chưa áp dụng thêm bộ lọc tìm kiếm. Tìm kiếm chỉ diễn ra trên tập bài
+báo đại diện đã chọn này và không đảm bảo độ phủ truy hồi (recall) trên toàn kho bài báo.
 
-## Text and vocabulary
+## Văn bản và bộ từ vựng
 
-Lexicon/tokenizer version 1.0.0 is defined in `scripts/evolution/trends.py` and
-recorded with the complete stop list and topic map in each manifest. Concatenate
-actual title/abstract, lowercase, replace non-ASCII-alphanumeric runs (including
-hyphens) with spaces, split whitespace. Unigrams need at least two characters,
-one ASCII letter and must not be in the fixed English/academic stop list. Exact
-word-boundary matches add curated phrases such as neural network, machine
-learning and cloud computing. No stemming, translation, invented abstracts or
-learned topic model is used.
+Bộ lexicon/tokenizer phiên bản `1.0.0` được định nghĩa trong `scripts/evolution/trends.py` và
+được lưu cùng toàn bộ danh sách từ dừng (`stop list`) và bảng ánh xạ chủ đề trong mỗi manifest.
+Quy trình ghép tiêu đề và tóm tắt thực tế, chuyển về chữ thường, thay các chuỗi ký tự không phải
+chữ-số ASCII (bao gồm dấu gạch nối) bằng khoảng trắng, rồi tách theo khoảng trắng. Unigram phải
+dài ít nhất hai ký tự, chứa ít nhất một chữ cái ASCII và không nằm trong danh sách từ dừng tiếng
+Anh/học thuật cố định. Phép khớp ranh giới từ chính xác bổ sung các cụm từ tuyển chọn như
+`neural network`, `machine learning` và `cloud computing`. Không sử dụng stemming, dịch máy,
+tóm tắt tự sinh hay mô hình chủ đề học máy.
 
-`array_distinct` counts each term/topic once per paper, including when repeated
-across title and abstract. Topic membership is an inspectable OR of lexicon
-matches; topics can overlap, so their counts must not be summed as a partition of
-the corpus. Topic labels are heuristic and have no evaluated semantic accuracy.
+`array_distinct` đếm mỗi thuật ngữ/chủ đề đúng một lần cho mỗi bài báo, kể cả khi lặp lại giữa
+tiêu đề và tóm tắt. Tư cách thuộc chủ đề là phép hợp (OR) có thể kiểm tra được từ các khớp
+lexicon; các chủ đề có thể chồng lấp nên không được cộng dồn số đếm của chúng như một phép phân
+hoạch kho bài báo. Nhãn chủ đề mang tính heuristic và chưa có đánh giá độ chính xác ngữ nghĩa.
 
-Retain terms meeting minimum corpus document support and minimum active years,
-sort support DESC / term ASC, then retain at most `max_terms` (default 100).
-This deliberately bounded vocabulary applies to distributed trend outputs and
-dashboard alike; supported/retained counts and thresholds are recorded. It can
-omit rare technologies. Topic lexicon matches are independent of this term cap.
+Giữ lại các thuật ngữ thỏa mãn ngưỡng độ hỗ trợ tài liệu tối thiểu trên toàn kho và số năm hoạt
+động tối thiểu, sắp xếp theo độ hỗ trợ giảm dần (`DESC`) / tên thuật ngữ tăng dần (`ASC`), rồi
+giữ tối đa `max_terms` (mặc định `100`). Bộ từ vựng có giới hạn chủ đích này áp dụng đồng nhất
+cho cả đầu ra xu hướng phân tán lẫn dashboard; số lượng ứng viên đạt ngưỡng / được giữ lại và
+các ngưỡng chọn lọc đều được ghi nhận. Cách làm này có thể bỏ sót các công nghệ hiếm gặp. Các
+khớp lexicon chủ đề độc lập với giới hạn số thuật ngữ này.
 
-For each year, `relative_freq = paper_freq / year_text_paper_count`, where the
-denominator is all valid-year papers with non-empty normalized title/abstract,
-including texts whose tokens are all removed by stop words. The denominator is
-the full year's text corpus, including when a topic/term is selected. ASCII
-normalization can make a non-empty original field unusable for this denominator.
+Với mỗi năm, `relative_freq = paper_freq / year_text_paper_count`, trong đó mẫu số là toàn bộ
+bài báo có năm hợp lệ với tiêu đề/tóm tắt sau chuẩn hóa khác rỗng, kể cả các văn bản mà mọi
+token đều bị loại bởi từ dừng. Mẫu số luôn là toàn bộ kho văn bản của năm đó, ngay cả khi đang
+chọn một chủ đề hoặc thuật ngữ cụ thể. Quá trình chuẩn hóa ASCII có thể khiến một trường văn bản
+gốc không rỗng trở nên không sử dụng được cho mẫu số này.
 
-## Classification
+## Phân loại xu hướng
 
-Create every integer year between valid-year minimum and maximum. A missing term
-has zero occurrences in years with text; a year without text has null relative
-frequency and is excluded from regression. The default split is integer midpoint
-of the year bounds; `year <= split` is early and the rest late. A custom split is
-recorded in the manifest.
+Tạo đầy đủ từng năm nguyên nằm giữa năm hợp lệ nhỏ nhất và lớn nhất. Thuật ngữ vắng mặt có số
+lần xuất hiện bằng 0 ở các năm có văn bản; năm không có văn bản có `relative_freq` là null và bị
+loại khỏi phép hồi quy. Mốc chia mặc định là điểm giữa nguyên của hai đầu mút năm; `year <= split`
+thuộc giai đoạn đầu (early) và phần còn lại thuộc giai đoạn cuối (late). Mốc chia tùy chỉnh được
+ghi nhận trong manifest.
 
-Early/late frequency is pooled document support divided by pooled yearly text
-counts, not a mean of annual frequencies. Slope is population covariance of year
-and relative frequency divided by population variance of usable years.
+Tần suất giai đoạn đầu/cuối là tổng độ hỗ trợ tài liệu gộp chia cho tổng số bài báo có văn bản
+gộp theo năm, không phải trung bình cộng các tần suất hằng năm. Độ dốc (`slope`) là hiệp phương
+sai tổng thể giữa năm và tần suất tương đối chia cho phương sai tổng thể của các năm sử dụng được.
 
-Apply labels in this order:
+Áp dụng các nhãn theo đúng thứ tự sau:
 
-1. `insufficient_data`: either window has no text or fewer than two usable years.
-2. `emerging`: zero early occurrences and late support at least `min_late_papers`
-   (default 20). The first observed year is retained from the complete series.
-3. `rising`: positive slope and late/early pooled frequency >= 1.5 by default.
-4. `declining`: negative slope and ratio <= 2/3 by default.
-5. `stable_mixed`: remaining retained terms.
+1. `insufficient_data`: một trong hai cửa sổ không có văn bản hoặc có ít hơn hai năm sử dụng được.
+2. `emerging`: số lần xuất hiện ở giai đoạn đầu bằng 0 và độ hỗ trợ giai đoạn cuối ít nhất bằng
+   `min_late_papers` (mặc định `20`). Năm quan sát đầu tiên (`first_observed_year`) được giữ lại
+   từ chuỗi đầy đủ.
+3. `rising`: độ dốc dương và tỉ số tần suất gộp giai đoạn cuối / đầu >= `1.5` theo mặc định.
+4. `declining`: độ dốc âm và tỉ số <= `2/3` theo mặc định.
+5. `stable_mixed`: các thuật ngữ được giữ lại còn lại.
 
-When early frequency is zero the ratio remains null; no division-by-zero or
-unreported smoothing is used. Thresholds are exploratory choices, not significance
-tests. Labels describe the entire run period and do not change with year filters.
-“Emerging” means newly observed in this dataset/vocabulary, not a real invention
-date. Representative papers provide a way to inspect matches.
+Khi tần suất giai đoạn đầu bằng 0, tỉ số giữ nguyên là null; không chia cho 0 và không áp dụng
+kỹ thuật làm mượt nào mà không công bố. Các ngưỡng này là lựa chọn mang tính khám phá, không phải
+kiểm định ý nghĩa thống kê. Nhãn mô tả toàn bộ giai đoạn của lượt chạy và không thay đổi theo bộ
+lọc năm. Nhãn “emerging” chỉ có nghĩa là mới xuất hiện trong bộ dữ liệu/từ vựng này, không phải
+thời điểm phát minh thực tế. Các bài báo đại diện cho phép kiểm tra trực tiếp các trường hợp khớp.
 
-Topic memberships currently expose yearly absolute/relative frequency and topic
-filters, but do not receive rising/declining/emerging labels. Classification is
-term-only in schema 1.0.0; topic-level classification is deferred until a
-separate methodology and evaluation justify labels for the overlapping curated
-topic lexicon. Do not infer topic trend classes from term labels.
+Tư cách thành viên chủ đề hiện chỉ cung cấp tần suất tuyệt đối/tương đối theo năm và bộ lọc chủ
+đề, nhưng không gán nhãn `rising`/`declining`/`emerging`. Việc phân loại chỉ áp dụng cho thuật
+ngữ (`term`) trong schema 1.0.0; phân loại ở cấp độ chủ đề được trì hoãn cho đến khi có phương
+pháp luận và đánh giá riêng đủ cơ sở cho bộ lexicon chủ đề chồng lấp. Không suy diễn nhóm xu
+hướng của chủ đề từ nhãn của thuật ngữ.
 
-## Dashboard and reproducibility
+## Dashboard và khả năng tái lập
 
-Precompute each year for all papers, each topic, and each retained term. Topic OR
-term can be selected at one time. Counts and citation/influence charts use the
-same selected scope as the paper table. Trend group affects term panels only.
-Source graph/analytics IDs, coverage, exclusions and convergence warnings remain
-visible. Data generation uses Spark; the server reads only a size-bounded bundle.
+Tính trước từng năm cho toàn bộ bài báo, từng chủ đề và từng thuật ngữ được giữ lại. Tại một thời
+điểm chỉ chọn được chủ đề HOẶC thuật ngữ. Các biểu đồ số đếm và trích dẫn/ảnh hưởng dùng chung
+phạm vi đang chọn với bảng bài báo. Nhóm xu hướng (`trend_group`) chỉ tác động lên các bảng thuật
+ngữ. ID lượt chạy đồ thị/phân tích nguồn, độ phủ, bảng loại trừ và cảnh báo hội tụ luôn được hiển
+thị rõ. Quá trình tạo dữ liệu chạy bằng Spark; máy chủ dashboard chỉ đọc một bundle giới hạn kích thước.
 
-Manifests record versions, thresholds, source hashes, revision, dirty-tree status
-and evolution-source digest. Dirty-tree fixtures are development evidence, not
-proof of a committed/released production run. Verify count reconciliation,
-hand-calculated fixtures and filter behavior before interpreting full-data results.
+Manifest ghi nhận phiên bản, các ngưỡng, mã băm nguồn, revision, trạng thái dirty-tree và mã băm
+mã nguồn tiến hóa. Fixture chạy trên cây thư mục chưa sạch (dirty-tree) là bằng chứng phát triển,
+không phải bằng chứng cho lượt chạy production đã commit/phát hành. Cần xác minh đối soát số đếm,
+fixture tính tay và hành vi bộ lọc trước khi diễn giải kết quả trên toàn bộ bộ dữ liệu.
