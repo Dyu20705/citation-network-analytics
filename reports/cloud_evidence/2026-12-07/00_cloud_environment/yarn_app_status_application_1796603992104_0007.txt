@@ -16,7 +16,7 @@ Application Report :
 	Final-State : SUCCEEDED
 	Tracking-URL : http://127.0.0.1:18080/history/application_1796603992104_0007/1
 	RPC Port : -1
-	AM Host : 172.31.37.189
+	AM Host : <EC2_PRIVATE_IP>
 	Aggregate Resource Allocation : 2976208 MB-seconds, 2683 vcore-seconds
 	Aggregate Resource Preempted : 0 MB-seconds, 0 vcore-seconds
 	Log Aggregation Status : SUCCEEDED

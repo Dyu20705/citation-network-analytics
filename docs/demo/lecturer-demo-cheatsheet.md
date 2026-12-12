@@ -2,7 +2,7 @@
 
 > **Tài liệu vận hành trực tiếp (copy-paste) dành cho Project Lead (`duy`) khi trình diễn dự án Citation Network Analytics.**
 >
-> - **Phạm vi hạ tầng:** Máy chủ phát triển AWS EC2 đơn nút dùng chung `i-0af4810ea7adb57f8` (`Name=bigdata`, `m7i-flex.large`, region `ap-southeast-1`). Đây là **môi trường phát triển đơn nút**, **không phải** cụm production hay cụm sẵn sàng cao (HA) `[VERIFIED_LIVE]`.
+> - **Phạm vi hạ tầng:** Máy chủ phát triển AWS EC2 đơn nút dùng chung `<EC2_INSTANCE_ID>` (`Name=bigdata`, `m7i-flex.large`, region `ap-southeast-1`). Đây là **môi trường phát triển đơn nút**, **không phải** cụm production hay cụm sẵn sàng cao (HA) `[VERIFIED_LIVE]`.
 > - **Môi trường máy trạm:** Các lệnh cục bộ viết cho **Bash trên Debian/WSL2** (tương thích hoàn toàn trên Linux/macOS).
 > - **Thời điểm xác minh Cloud gần nhất:** `2026-12-10T08:24:46Z` – `2026-12-10T08:29:29Z` (tức `15:24` – `15:29` GMT+7 ngày `10/12/2026`) qua AWS CLI & AWS Systems Manager (SSM) `[VERIFIED_LIVE]`.
 > - **Mã commit tham chiếu:** `origin/main` = `243269c` (PR #54) `[VERIFIED_REPOSITORY]`; bản triển khai trên EC2 `/opt/cna/releases/app/citation-network-analytics` = `bac12cc` `[VERIFIED_LIVE]`.
@@ -35,19 +35,19 @@ Thực hiện đúng 6 bước ngắn gọn sau trước khi giảng viên bắt
 aws sts get-caller-identity
 aws ssm describe-instance-information \
   --region ap-southeast-1 \
-  --filters "Key=InstanceIds,Values=i-0af4810ea7adb57f8" \
+  --filters "Key=InstanceIds,Values=<EC2_INSTANCE_ID>" \
   --query "InstanceInformationList[0].{Id:InstanceId,Ping:PingStatus,OS:PlatformName,Ver:PlatformVersion}" \
   --output table
 ```
 
-Kỳ vọng: `Ping = Online`, `Id = i-0af4810ea7adb57f8`, `OS = Ubuntu`, `Ver = 24.04` `[VERIFIED_LIVE]`.
+Kỳ vọng: `Ping = Online`, `Id = <EC2_INSTANCE_ID>`, `OS = Ubuntu`, `Ver = 24.04` `[VERIFIED_LIVE]`.
 
 ### Bước 2 — Mở 1 cửa sổ terminal điều khiển EC2 *(WSL2 Debian cục bộ)*
 
 ```bash
 aws ssm start-session \
   --region ap-southeast-1 \
-  --target i-0af4810ea7adb57f8
+  --target <EC2_INSTANCE_ID>
 ```
 
 ### Bước 3 — Kiểm tra sức khỏe toàn bộ nền tảng trong 5 giây *(EC2 SSM shell)*
@@ -63,22 +63,22 @@ Kỳ vọng: `OVERALL STATUS: HEALTHY` (9/9 dịch vụ `systemd` `active`, đĩ
 
 ```bash
 # Tab 2 — Airflow UI (http://127.0.0.1:18080)
-aws ssm start-session --region ap-southeast-1 --target i-0af4810ea7adb57f8 \
+aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["8080"],"localPortNumber":["18080"]}'
 
 # Tab 3 — HDFS NameNode UI (http://127.0.0.1:19870)
-aws ssm start-session --region ap-southeast-1 --target i-0af4810ea7adb57f8 \
+aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["9870"],"localPortNumber":["19870"]}'
 
 # Tab 4 — YARN ResourceManager UI (http://127.0.0.1:18088)
-aws ssm start-session --region ap-southeast-1 --target i-0af4810ea7adb57f8 \
+aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["8088"],"localPortNumber":["18088"]}'
 
 # Tab 5 — Spark History Server UI (http://127.0.0.1:18180)
-aws ssm start-session --region ap-southeast-1 --target i-0af4810ea7adb57f8 \
+aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["18080"],"localPortNumber":["18180"]}'
 ```
@@ -111,7 +111,7 @@ python -m http.server 8091 --bind 127.0.0.1 --directory "$DEMO_DIR"
 Mở thêm 1 tab WSL2 để xem ảnh SVG trên trình duyệt (`http://127.0.0.1:18091/citation-sample.svg`):
 
 ```bash
-aws ssm start-session --region ap-southeast-1 --target i-0af4810ea7adb57f8 \
+aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["8091"],"localPortNumber":["18091"]}'
 ```
@@ -167,7 +167,7 @@ AMiner DBLP-Citation-network V10 (Full Dataset)
 
 ### 3.1. Xác định chính xác máy chủ EC2 đích *(WSL2 Debian cục bộ)*
 
-Không cần nhớ thủ công hay đoán Instance ID; có thể tra cứu xác định theo tag `Name=bigdata` hoặc dùng trực tiếp ID đã xác minh `i-0af4810ea7adb57f8` `[VERIFIED_LIVE]`:
+Không cần nhớ thủ công hay đoán Instance ID; có thể tra cứu xác định theo tag `Name=bigdata` hoặc dùng trực tiếp ID đã xác minh `<EC2_INSTANCE_ID>` `[VERIFIED_LIVE]`:
 
 ```bash
 # Kiểm tra danh tính AWS CLI hiện tại (yêu cầu phiên đã xác thực MFA)
@@ -190,9 +190,9 @@ aws ssm describe-instance-information \
 ```
 
 **Giá trị đã xác minh (`2026-12-10T08:24Z`) `[VERIFIED_LIVE]`:**
-- Instance ID: `i-0af4810ea7adb57f8`
+- Instance ID: `<EC2_INSTANCE_ID>`
 - Tag `Name`: `bigdata` · Instance Type: `m7i-flex.large` · AZ: `ap-southeast-1a`
-- Private IP / Hostname: `172.31.37.189` / `ip-172-31-37-189.ap-southeast-1.compute.internal`
+- Private IP / Hostname: `<EC2_PRIVATE_IP>` / `<EC2_PRIVATE_HOST>.ap-southeast-1.compute.internal`
 - SSM PingStatus: `Online` · SSM Agent: `3.3.4793.0`
 
 ### 3.2. Mở phiên terminal SSM tương tác *(WSL2 Debian cục bộ)*
@@ -200,7 +200,7 @@ aws ssm describe-instance-information \
 ```bash
 aws ssm start-session \
   --region ap-southeast-1 \
-  --target i-0af4810ea7adb57f8
+  --target <EC2_INSTANCE_ID>
 ```
 
 ### 3.3. Xác minh danh tính Linux và kiểm tra sức khỏe nền tảng *(EC2 SSM shell)*
@@ -226,12 +226,12 @@ exit
 # Kiểm tra trạng thái trước
 aws ec2 describe-instances \
   --region ap-southeast-1 \
-  --instance-ids i-0af4810ea7adb57f8 \
+  --instance-ids <EC2_INSTANCE_ID> \
   --query "Reservations[0].Instances[0].State.Name" --output text
 
 # CHỈ CHẠY NẾU TRẠNG THÁI LÀ "stopped":
-aws ec2 start-instances --region ap-southeast-1 --instance-ids i-0af4810ea7adb57f8
-aws ec2 wait instance-running --region ap-southeast-1 --instance-ids i-0af4810ea7adb57f8
+aws ec2 start-instances --region ap-southeast-1 --instance-ids <EC2_INSTANCE_ID>
+aws ec2 wait instance-running --region ap-southeast-1 --instance-ids <EC2_INSTANCE_ID>
 # Chờ thêm ~90 giây để 9 dịch vụ systemd tự khởi động, sau đó kiểm tra SSM Online và chạy cna-healthcheck
 ```
 
@@ -257,7 +257,7 @@ Mọi giao diện quản trị trên EC2 đều ràng buộc chặt vào loopbac
 # 1. Airflow UI -> mở http://127.0.0.1:18080
 aws ssm start-session \
   --region ap-southeast-1 \
-  --target i-0af4810ea7adb57f8 \
+  --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["8080"],"localPortNumber":["18080"]}'
 ```
@@ -266,7 +266,7 @@ aws ssm start-session \
 # 2. HDFS NameNode UI -> mở http://127.0.0.1:19870
 aws ssm start-session \
   --region ap-southeast-1 \
-  --target i-0af4810ea7adb57f8 \
+  --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["9870"],"localPortNumber":["19870"]}'
 ```
@@ -275,7 +275,7 @@ aws ssm start-session \
 # 3. YARN ResourceManager UI -> mở http://127.0.0.1:18088
 aws ssm start-session \
   --region ap-southeast-1 \
-  --target i-0af4810ea7adb57f8 \
+  --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["8088"],"localPortNumber":["18088"]}'
 ```
@@ -284,7 +284,7 @@ aws ssm start-session \
 # 4. Spark History Server UI -> mở http://127.0.0.1:18180
 aws ssm start-session \
   --region ap-southeast-1 \
-  --target i-0af4810ea7adb57f8 \
+  --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["18080"],"localPortNumber":["18180"]}'
 ```
@@ -293,7 +293,7 @@ aws ssm start-session \
 # 5. (Tùy chọn) Citation Graph Preview SVG -> mở http://127.0.0.1:18091/citation-sample.svg
 aws ssm start-session \
   --region ap-southeast-1 \
-  --target i-0af4810ea7adb57f8 \
+  --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["8091"],"localPortNumber":["18091"]}'
 ```
@@ -302,7 +302,7 @@ aws ssm start-session \
 # 6. (Chỉ dùng nếu chạy Dashboard trên EC2 cổng 8090) -> mở http://127.0.0.1:18090
 aws ssm start-session \
   --region ap-southeast-1 \
-  --target i-0af4810ea7adb57f8 \
+  --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["8090"],"localPortNumber":["18090"]}'
 ```
@@ -425,7 +425,7 @@ aws ssm start-session \
   yarn application -list
   ```
 - **Kết quả kỳ vọng `[VERIFIED_LIVE]`:**
-  - `Total Nodes:1` → `ip-172-31-37-189.ap-southeast-1.compute.internal:37955` trạng thái `RUNNING`, `0` container đang chạy.
+  - `Total Nodes:1` → `<EC2_PRIVATE_HOST>.ap-southeast-1.compute.internal:37955` trạng thái `RUNNING`, `0` container đang chạy.
   - `yarn application -list`: `Total number of applications ...: 0` (hệ thống đang rảnh, an toàn cho demo).
 - **Giải thích cho giảng viên:** *"Trên máy đơn nút 2 vCPU / 7.6 GiB RAM, YARN NodeManager được giới hạn 3072 MiB / 2 vcores và Capacity Scheduler chỉ cho chạy tối đa 1 Spark job mỗi lần để tránh OOM."*
 
@@ -593,7 +593,7 @@ aws ssm start-session \
     ```bash
     aws ssm start-session \
       --region ap-southeast-1 \
-      --target i-0af4810ea7adb57f8 \
+      --target <EC2_INSTANCE_ID> \
       --document-name AWS-StartPortForwardingSession \
       --parameters '{"portNumber":["8091"],"localPortNumber":["18091"]}'
     ```
@@ -667,7 +667,7 @@ Thực hiện theo đúng thứ tự ưu tiên bằng chứng trực quan sau đ
 
 | Thời gian | Bước | Thao tác thực tế | Điểm nhấn nói với giảng viên |
 |---|---|---|---|
-| **0:00 – 1:00** | **1. Môi trường Cloud EC2** | Mở EC2 SSM shell, chạy `whoami` và `/opt/cna/scripts/cna-healthcheck` | Chứng minh hệ thống chạy thật trên AWS EC2 `ap-southeast-1` (`i-0af4810ea7adb57f8`), kết nối bảo mật qua SSM (không mở port public), 9/9 dịch vụ `systemd` healthy, đĩa còn trống `38G/77G`. |
+| **0:00 – 1:00** | **1. Môi trường Cloud EC2** | Mở EC2 SSM shell, chạy `whoami` và `/opt/cna/scripts/cna-healthcheck` | Chứng minh hệ thống chạy thật trên AWS EC2 `ap-southeast-1` (`<EC2_INSTANCE_ID>`), kết nối bảo mật qua SSM (không mở port public), 9/9 dịch vụ `systemd` healthy, đĩa còn trống `38G/77G`. |
 | **1:00 – 2:15** | **2. Hadoop / HDFS** | Mở HDFS NameNode UI (`http://127.0.0.1:19870`) → tab *Overview* & *Utilities → Browse the file system* (`/cna`); chạy `hdfs dfsadmin -safemode get` và `hdfs dfs -ls -h /cna/processed/aminer-dblp-v10-v1.0.0-20261207` | Chứng minh dữ liệu full AMiner V10 (`3.3 GB` nodes + `2.8 GB` edges) và các lượt chạy đồ thị/analytics đang nằm thật trên HDFS (`13.04 GB` DFS Used, 0 block lỗi). |
 | **2:15 – 3:00** | **3. YARN ResourceManager** | Mở YARN UI (`http://127.0.0.1:18088`) → *Nodes*; chạy `yarn node -list` | Giải thích cơ chế quản trị tài nguyên đơn nút: `3072 MiB / 2 vcores`, tối đa 1 Spark job đồng thời để đảm bảo ổn định RAM. |
 | **3:00 – 4:15** | **4. Spark Execution History** | Mở Spark History UI (`http://127.0.0.1:18180`) → bấm vào `application_1796733313458_0004` (Stage C) và `application_1796603992104_0007` (Stage B) | Chứng minh Spark-on-YARN đã chạy thực sự trên toàn bộ 3.08M nút / 25.17M cạnh: Stage C hoàn tất **360/360 jobs** trong 27 phút, Stage B hoàn tất trong 15 phút. |
@@ -682,7 +682,7 @@ Thực hiện theo đúng thứ tự ưu tiên bằng chứng trực quan sau đ
 
 | Câu hỏi của giảng viên | Câu trả lời ngắn & Bằng chứng / Lệnh / URL mở ngay |
 |---|---|
-| **"Tôi có thể xem nút Hadoop thực tế không?"** | Mở **HDFS NameNode UI** `http://127.0.0.1:19870` (tab *Datanodes* thấy 1 Live Node) và **YARN RM UI** `http://127.0.0.1:18088` (tab *Nodes* thấy `ip-172-31-37-189:37955 RUNNING`). Trên EC2 shell chạy: `hdfs dfsadmin -report \| head -n 20` và `yarn node -list`. |
+| **"Tôi có thể xem nút Hadoop thực tế không?"** | Mở **HDFS NameNode UI** `http://127.0.0.1:19870` (tab *Datanodes* thấy 1 Live Node) và **YARN RM UI** `http://127.0.0.1:18088` (tab *Nodes* thấy `<EC2_PRIVATE_HOST>:37955 RUNNING`). Trên EC2 shell chạy: `hdfs dfsadmin -report \| head -n 20` và `yarn node -list`. |
 | **"Tôi có thể xem dữ liệu thực trong HDFS không?"** | Mở `http://127.0.0.1:19870/explorer.html#/cna` hoặc chạy trên EC2: `hdfs dfs -ls -h /cna/processed/aminer-dblp-v10-v1.0.0-20261207` (3.3G papers + 2.8G edges) và xem 2 dòng thật: `hdfs dfs -cat /cna/processed/aminer-dblp-v10-v1.0.0-20261207/papers_clean.jsonl \| head -n 2`. |
 | **"Tôi có thể xem một Spark job không?"** | Mở **Spark History Server UI** `http://127.0.0.1:18180` → bấm `application_1796733313458_0004` (Stage C Analytics, 360/360 jobs `SUCCEEDED`, 27 phút) hoặc `application_1796603992104_0007` (Stage B Graph Validation, 15 phút). Trên CLI chạy Lệnh 5.4.2. |
 | **"Tôi có thể xem Airflow DAG không?"** | Mở **Airflow UI** `http://127.0.0.1:18080` (đăng nhập tài khoản `duy`) → xem DAG `cna_platform_smoke_test` (đã có 1 run `success` ngày `2026-12-03`) và `cna_citation_pipeline` (8 task đã parse sạch, 0 lỗi import, 0 lượt chạy). Trên CLI chạy `ls -la /opt/cna/releases/dags`. |
@@ -699,7 +699,7 @@ Thực hiện theo đúng thứ tự ưu tiên bằng chứng trực quan sau đ
 | # | Sự cố | Lệnh chẩn đoán | Bằng chứng kỳ vọng khi có lỗi | Hành động an toàn | Khi nào dừng & báo Quản trị viên (`root`/Owner) |
 |---:|---|---|---|---|---|
 | **1** | **AWS credentials hoặc phiên MFA hết hạn** | `aws sts get-caller-identity` *(WSL2)* | `ExpiredToken`, `AccessDenied`, hoặc `Unable to locate credentials` | Đăng nhập lại phiên AWS CLI có MFA (theo cấu hình cục bộ của bạn); không chia sẻ key/token. | Tài khoản IAM bị khóa, mất thiết bị MFA hoặc bị thu hồi policy `CNA-Project-Team`. |
-| **2** | **SSM target offline** | `aws ec2 describe-instances --region ap-southeast-1 --instance-ids i-0af4810ea7adb57f8 --query "Reservations[0].Instances[0].State.Name"` & `aws ssm describe-instance-information --region ap-southeast-1` *(WSL2)* | EC2 `stopped` hoặc SSM `PingStatus = ConnectionLost` | Nếu EC2 đang `stopped`, cân nhắc bật thủ công theo Mục 3.5 (chờ ~90s sau boot). Nếu EC2 `running` nhưng SSM `ConnectionLost`, chờ 1–2 phút thử lại. | EC2 `running` quá 5 phút nhưng SSM vẫn `ConnectionLost` (cần kiểm tra `amazon-ssm-agent` / IAM Instance Profile). |
+| **2** | **SSM target offline** | `aws ec2 describe-instances --region ap-southeast-1 --instance-ids <EC2_INSTANCE_ID> --query "Reservations[0].Instances[0].State.Name"` & `aws ssm describe-instance-information --region ap-southeast-1` *(WSL2)* | EC2 `stopped` hoặc SSM `PingStatus = ConnectionLost` | Nếu EC2 đang `stopped`, cân nhắc bật thủ công theo Mục 3.5 (chờ ~90s sau boot). Nếu EC2 `running` nhưng SSM `ConnectionLost`, chờ 1–2 phút thử lại. | EC2 `running` quá 5 phút nhưng SSM vẫn `ConnectionLost` (cần kiểm tra `amazon-ssm-agent` / IAM Instance Profile). |
 | **3** | **Lỗi SSM port forwarding** | `ss -tlnp \| grep -E ':(18080\|19870\|18088\|18180\|18090\|18091)'` *(WSL2)* và `which session-manager-plugin` | `address already in use`, `SessionManagerPlugin is not found`, hoặc `TargetNotConnected` | Đóng tiến trình đang chiếm cổng cục bộ hoặc đổi `localPortNumber` (ví dụ `18081`). Kiểm tra đã cài `session-manager-plugin`. | Cổng cục bộ trống và plugin đầy đủ nhưng SSM vẫn ngắt kết nối liên tục. |
 | **4** | **Web UI không truy cập được** | Trên EC2: `curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:<PORT>/` và `systemctl is-active <service>` | EC2 trả `000` (dịch vụ chết) hoặc EC2 trả `200`/`302` nhưng trình duyệt lỗi (đứt tunnel) | Nếu EC2 trả `200`/`302`: mở lại tab SSM port-forwarding (Mục 4). Nếu EC2 trả `000`: thu thập trạng thái bằng `systemctl status <service> --no-pager`. | Dịch vụ `systemd` ở trạng thái `failed`/`inactive` (tài khoản `duy` không có `sudo` để restart). |
 | **5** | **HDFS đang ở Safe Mode** | `hdfs dfsadmin -safemode get` và `hdfs dfsadmin -report \| head -n 25` *(EC2)* | `Safe mode is ON` | Chờ 30–60 giây nếu EC2 vừa khởi động xong rồi kiểm tra lại. Trong lúc demo vẫn có thể đọc (read-only) nhưng không ghi được. **Tuyệt đối không** tự ép tắt safe mode mù quáng hoặc format NameNode. | Safe mode vẫn `ON` quá 3 phút hoặc báo `Missing blocks > 0` / `Corrupt replicas > 0`. |
@@ -752,8 +752,8 @@ Kỳ vọng: Không còn tiến trình `dashboard` hay `http.server` nào chạy
 | Hạng mục | Giá trị xác minh | Nhãn bằng chứng |
 |---|---|---|
 | **Thời điểm xác minh Cloud** | `2026-12-10T08:24:46Z` – `2026-12-10T08:29:29Z` (`15:24–15:29` GMT+7) | `VERIFIED_LIVE` |
-| **EC2 Instance / Region** | `i-0af4810ea7adb57f8` (`Name=bigdata`, `m7i-flex.large`, `ap-southeast-1a`) | `VERIFIED_LIVE` |
-| **Hostname / Private IP** | `ip-172-31-37-189.ap-southeast-1.compute.internal` (`172.31.37.189`) | `VERIFIED_LIVE` |
+| **EC2 Instance / Region** | `<EC2_INSTANCE_ID>` (`Name=bigdata`, `m7i-flex.large`, `ap-southeast-1a`) | `VERIFIED_LIVE` |
+| **Hostname / Private IP** | `<EC2_PRIVATE_HOST>.ap-southeast-1.compute.internal` (`<EC2_PRIVATE_IP>`) | `VERIFIED_LIVE` |
 | **SSM Agent / Status** | `3.3.4793.0` · `Online` | `VERIFIED_LIVE` |
 | **Git `origin/main` SHA** | `243269c` (PR #54) | `VERIFIED_REPOSITORY` |
 | **EC2 Release App SHA** | `bac12cc` (`/opt/cna/releases/app/citation-network-analytics`) | `VERIFIED_LIVE` |

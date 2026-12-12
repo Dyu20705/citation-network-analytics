@@ -1,6 +1,6 @@
 [ {
   "id" : "1",
-  "hostPort" : "ip-172-31-37-189.ap-southeast-1.compute.internal:33581",
+  "hostPort" : "<EC2_PRIVATE_HOST>.ap-southeast-1.compute.internal:33581",
   "isActive" : true,
   "rddBlocks" : 0,
   "memoryUsed" : 0,
@@ -20,8 +20,8 @@
   "maxMemory" : 1099746508,
   "addTime" : "2026-12-07T06:40:56.728GMT",
   "executorLogs" : {
-    "stdout" : "http://ip-172-31-37-189.ap-southeast-1.compute.internal:8042/node/containerlogs/container_1796603992104_0007_01_000002/hieu/stdout?start=-4096",
-    "stderr" : "http://ip-172-31-37-189.ap-southeast-1.compute.internal:8042/node/containerlogs/container_1796603992104_0007_01_000002/hieu/stderr?start=-4096"
+    "stdout" : "http://<EC2_PRIVATE_HOST>.ap-southeast-1.compute.internal:8042/node/containerlogs/container_1796603992104_0007_01_000002/hieu/stdout?start=-4096",
+    "stderr" : "http://<EC2_PRIVATE_HOST>.ap-southeast-1.compute.internal:8042/node/containerlogs/container_1796603992104_0007_01_000002/hieu/stderr?start=-4096"
   },
   "memoryMetrics" : {
     "usedOnHeapStorageMemory" : 0,
@@ -54,14 +54,14 @@
     "TotalGCTime" : 4929
   },
   "attributes" : {
-    "NM_HTTP_ADDRESS" : "ip-172-31-37-189.ap-southeast-1.compute.internal:8042",
+    "NM_HTTP_ADDRESS" : "<EC2_PRIVATE_HOST>.ap-southeast-1.compute.internal:8042",
     "USER" : "hieu",
     "LOG_FILES" : "stderr,stdout",
     "NM_HTTP_PORT" : "8042",
     "CLUSTER_ID" : "",
     "NM_PORT" : "35167",
     "HTTP_SCHEME" : "http://",
-    "NM_HOST" : "ip-172-31-37-189.ap-southeast-1.compute.internal",
+    "NM_HOST" : "<EC2_PRIVATE_HOST>.ap-southeast-1.compute.internal",
     "CONTAINER_ID" : "container_1796603992104_0007_01_000002"
   },
   "resources" : { },

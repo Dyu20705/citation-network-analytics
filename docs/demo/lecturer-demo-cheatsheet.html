@@ -746,7 +746,7 @@
         <p>
           Tài liệu điều khiển trực tiếp (copy-paste 1 click) dành cho Project Lead (<code>duy</code>).
           Mọi lệnh, cổng, run ID và số liệu đều được xác minh trực tiếp từ <strong>GitHub <code>origin/main</code> (<code>243269c</code>)</strong>
-          và <strong>AWS EC2 <code>i-0af4810ea7adb57f8</code> (<code>ap-southeast-1</code>)</strong> lúc <code>2026-12-10T08:24Z–08:29Z</code>.
+          và <strong>AWS EC2 <code><EC2_INSTANCE_ID></code> (<code>ap-southeast-1</code>)</strong> lúc <code>2026-12-10T08:24Z–08:29Z</code>.
           Đây là <strong>máy chủ phát triển đơn nút</strong>, không phải cụm production / HA.
         </p>
 
@@ -761,7 +761,7 @@
         <div class="kpi-grid">
           <div class="kpi">
             <div class="kpi-label">EC2 Target (SSM Online)</div>
-            <div class="kpi-val">i-0af4810ea7adb57f8</div>
+            <div class="kpi-val"><EC2_INSTANCE_ID></div>
           </div>
           <div class="kpi">
             <div class="kpi-label">AMiner V10 Nodes / Edges</div>
@@ -807,11 +807,11 @@
                 <pre><code>aws sts get-caller-identity
 aws ssm describe-instance-information \
   --region ap-southeast-1 \
-  --filters "Key=InstanceIds,Values=i-0af4810ea7adb57f8" \
+  --filters "Key=InstanceIds,Values=<EC2_INSTANCE_ID>" \
   --query "InstanceInformationList[0].{Id:InstanceId,Ping:PingStatus,OS:PlatformName,Ver:PlatformVersion}" \
   --output table</code></pre>
               </div>
-              <small style="color:var(--text-muted);">Kỳ vọng: <code>Ping = Online</code>, <code>Id = i-0af4810ea7adb57f8</code>, <code>Ubuntu 24.04</code>.</small>
+              <small style="color:var(--text-muted);">Kỳ vọng: <code>Ping = Online</code>, <code>Id = <EC2_INSTANCE_ID></code>, <code>Ubuntu 24.04</code>.</small>
             </div>
           </div>
 
@@ -823,7 +823,7 @@ aws ssm describe-instance-information \
             <div class="check-body">
               <div class="code-wrap">
                 <button class="copy-btn">Copy</button>
-                <pre><code>aws ssm start-session --region ap-southeast-1 --target i-0af4810ea7adb57f8</code></pre>
+                <pre><code>aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID></code></pre>
               </div>
             </div>
           </div>
@@ -852,22 +852,22 @@ aws ssm describe-instance-information \
               <div class="code-wrap">
                 <button class="copy-btn">Copy</button>
                 <pre><code># Tab 2 — Airflow UI (http://127.0.0.1:18080)
-aws ssm start-session --region ap-southeast-1 --target i-0af4810ea7adb57f8 \
+aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["8080"],"localPortNumber":["18080"]}'
 
 # Tab 3 — HDFS NameNode UI (http://127.0.0.1:19870)
-aws ssm start-session --region ap-southeast-1 --target i-0af4810ea7adb57f8 \
+aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["9870"],"localPortNumber":["19870"]}'
 
 # Tab 4 — YARN ResourceManager UI (http://127.0.0.1:18088)
-aws ssm start-session --region ap-southeast-1 --target i-0af4810ea7adb57f8 \
+aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["8088"],"localPortNumber":["18088"]}'
 
 # Tab 5 — Spark History Server UI (http://127.0.0.1:18180)
-aws ssm start-session --region ap-southeast-1 --target i-0af4810ea7adb57f8 \
+aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["18080"],"localPortNumber":["18180"]}'</code></pre>
               </div>
@@ -911,7 +911,7 @@ python -m http.server 8091 --bind 127.0.0.1 --directory "$DEMO_DIR"</code></pre>
               <div class="code-wrap">
                 <button class="copy-btn">Copy</button>
                 <pre><code># Chạy ở Tab 7 WSL2 Debian cục bộ -> mở http://127.0.0.1:18091/citation-sample.svg
-aws ssm start-session --region ap-southeast-1 --target i-0af4810ea7adb57f8 \
+aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["8091"],"localPortNumber":["18091"]}'</code></pre>
               </div>
@@ -999,7 +999,7 @@ aws ssm describe-instance-information \
           <div class="code-wrap">
             <button class="copy-btn">Copy</button>
             <pre><code># Từ WSL2 cục bộ:
-aws ssm start-session --region ap-southeast-1 --target i-0af4810ea7adb57f8</code></pre>
+aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID></code></pre>
           </div>
           <div class="code-wrap">
             <button class="copy-btn">Copy</button>
@@ -1016,8 +1016,8 @@ exit</code></pre>
           Khởi động <code>m7i-flex.large</code> sẽ phát sinh chi phí compute trên AWS. Chỉ chạy khi cần bật máy trước buổi bảo vệ và chờ ~90 giây để 9 dịch vụ <code>systemd</code> khởi tạo:
           <div class="code-wrap">
             <button class="copy-btn">Copy</button>
-            <pre><code>aws ec2 start-instances --region ap-southeast-1 --instance-ids i-0af4810ea7adb57f8
-aws ec2 wait instance-running --region ap-southeast-1 --instance-ids i-0af4810ea7adb57f8</code></pre>
+            <pre><code>aws ec2 start-instances --region ap-southeast-1 --instance-ids <EC2_INSTANCE_ID>
+aws ec2 wait instance-running --region ap-southeast-1 --instance-ids <EC2_INSTANCE_ID></code></pre>
           </div>
         </div>
       </section>
@@ -1039,7 +1039,7 @@ aws ec2 wait instance-running --region ap-southeast-1 --instance-ids i-0af4810ea
             <div style="font-size:13px;color:var(--text-muted);">Trình diễn 2 DAG đã nạp (0 import errors), lịch sử chạy <code>cna_platform_smoke_test</code>. Đăng nhập user <code>duy</code> (mật khẩu out-of-band).</div>
             <div class="code-wrap">
               <button class="copy-btn">Copy</button>
-              <pre><code>aws ssm start-session --region ap-southeast-1 --target i-0af4810ea7adb57f8 \
+              <pre><code>aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["8080"],"localPortNumber":["18080"]}'</code></pre>
             </div>
@@ -1054,7 +1054,7 @@ aws ec2 wait instance-running --region ap-southeast-1 --instance-ids i-0af4810ea
             <div style="font-size:13px;color:var(--text-muted);">Overview dung lượng (<code>13.04 GB</code> DFS Used / <code>76.45 GB</code>), 1 Live DataNode, duyệt cây thư mục <code>/cna</code>.</div>
             <div class="code-wrap">
               <button class="copy-btn">Copy</button>
-              <pre><code>aws ssm start-session --region ap-southeast-1 --target i-0af4810ea7adb57f8 \
+              <pre><code>aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["9870"],"localPortNumber":["19870"]}'</code></pre>
             </div>
@@ -1069,7 +1069,7 @@ aws ec2 wait instance-running --region ap-southeast-1 --instance-ids i-0af4810ea
             <div style="font-size:13px;color:var(--text-muted);">1 Active NodeManager (<code>3072 MiB / 2 vcores</code>), Capacity Scheduler giới hạn tối đa 1 Spark job đồng thời.</div>
             <div class="code-wrap">
               <button class="copy-btn">Copy</button>
-              <pre><code>aws ssm start-session --region ap-southeast-1 --target i-0af4810ea7adb57f8 \
+              <pre><code>aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["8088"],"localPortNumber":["18088"]}'</code></pre>
             </div>
@@ -1084,7 +1084,7 @@ aws ec2 wait instance-running --region ap-southeast-1 --instance-ids i-0af4810ea
             <div style="font-size:13px;color:var(--text-muted);">Lịch sử Spark từ <code>hdfs:///spark-logs</code>: Stage C (<code>application_1796733313458_0004</code>, 360/360 jobs) &amp; Stage B (<code>..._0007</code>).</div>
             <div class="code-wrap">
               <button class="copy-btn">Copy</button>
-              <pre><code>aws ssm start-session --region ap-southeast-1 --target i-0af4810ea7adb57f8 \
+              <pre><code>aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["18080"],"localPortNumber":["18180"]}'</code></pre>
             </div>
@@ -1113,7 +1113,7 @@ python3 -m scripts.evolution.dashboard --port 18090</code></pre>
             <div style="font-size:13px;color:var(--text-muted);">Ảnh SVG <strong>mẫu 8 cạnh</strong> có hướng <code>citing_paper_id → cited_paper_id</code> từ Stage B HDFS thật.</div>
             <div class="code-wrap">
               <button class="copy-btn">Copy</button>
-              <pre><code>aws ssm start-session --region ap-southeast-1 --target i-0af4810ea7adb57f8 \
+              <pre><code>aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
   --document-name AWS-StartPortForwardingSession \
   --parameters '{"portNumber":["8091"],"localPortNumber":["18091"]}'</code></pre>
             </div>
@@ -1493,7 +1493,7 @@ sed -n '1,105p' "$ANALYTICS_DIR/ranking_comparison.md"</code></pre>
         <details class="qa searchable">
           <summary>"Tôi có thể xem nút Hadoop thực tế không?"</summary>
           <div class="qa-body">
-            Mở <a class="ui-url" href="http://127.0.0.1:19870" target="_blank">HDFS NameNode UI</a> (tab <em>Datanodes</em>: 1 Live Node) &amp; <a class="ui-url" href="http://127.0.0.1:18088" target="_blank">YARN UI</a> (tab <em>Nodes</em>: <code>ip-172-31-37-189:37955 RUNNING</code>), hoặc chạy trên EC2:
+            Mở <a class="ui-url" href="http://127.0.0.1:19870" target="_blank">HDFS NameNode UI</a> (tab <em>Datanodes</em>: 1 Live Node) &amp; <a class="ui-url" href="http://127.0.0.1:18088" target="_blank">YARN UI</a> (tab <em>Nodes</em>: <code><EC2_PRIVATE_HOST>:37955 RUNNING</code>), hoặc chạy trên EC2:
             <div class="code-wrap"><button class="copy-btn">Copy</button><pre><code>hdfs dfsadmin -report | head -n 20 &amp;&amp; yarn node -list</code></pre></div>
           </div>
         </details>
@@ -1638,7 +1638,7 @@ exit</code></pre>
             </thead>
             <tbody>
               <tr class="searchable"><td><strong>Thời điểm xác minh</strong></td><td><code>2026-12-10T08:24:46Z</code> – <code>2026-12-10T08:29:29Z</code> (15:24–15:29 GMT+7)</td><td><span class="badge b-live">VERIFIED_LIVE</span></td></tr>
-              <tr class="searchable"><td><strong>EC2 &amp; SSM</strong></td><td><code>i-0af4810ea7adb57f8</code> (<code>Name=bigdata</code>, <code>m7i-flex.large</code>, <code>ap-southeast-1a</code>, IP <code>172.31.37.189</code>, SSM <code>Online</code> <code>3.3.4793.0</code>)</td><td><span class="badge b-live">VERIFIED_LIVE</span></td></tr>
+              <tr class="searchable"><td><strong>EC2 &amp; SSM</strong></td><td><code><EC2_INSTANCE_ID></code> (<code>Name=bigdata</code>, <code>m7i-flex.large</code>, <code>ap-southeast-1a</code>, IP <code><EC2_PRIVATE_IP></code>, SSM <code>Online</code> <code>3.3.4793.0</code>)</td><td><span class="badge b-live">VERIFIED_LIVE</span></td></tr>
               <tr class="searchable"><td><strong>Phần cứng &amp; OS</strong></td><td>Ubuntu <code>24.04.5 LTS</code> (<code>7.0.0-1018-aws</code>), <code>2 vCPU</code> Xeon 8488C, RAM <code>7.6 GiB</code> (<code>5.0–5.1 GiB</code> avail), Swap <code>8.0 GiB</code>, Disk `/` <code>77G</code> (<code>39G</code> used / <code>38G</code> avail = <code>51%</code>)</td><td><span class="badge b-live">VERIFIED_LIVE</span></td></tr>
               <tr class="searchable"><td><strong>Phiên bản phần mềm</strong></td><td>OpenJDK <code>17.0.21.1</code> · Project Python <code>3.11.18</code> · Hadoop <code>3.5.0</code> (Spark client báo <code>3.3.4</code>) · Spark <code>3.5.10</code> (Scala <code>2.12.18</code>) · Airflow <code>3.4.0</code> · PostgreSQL <code>16.16</code></td><td><span class="badge b-live">VERIFIED_LIVE</span></td></tr>
               <tr class="searchable"><td><strong>Git Commit SHA</strong></td><td><code>origin/main</code> = <code>243269c</code> (PR #54) · EC2 <code>/opt/cna/releases/app/...</code> = <code>bac12cc</code></td><td><span class="badge b-repo">VERIFIED_REPOSITORY</span> <span class="badge b-live">VERIFIED_LIVE</span></td></tr>

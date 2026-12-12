@@ -1,7 +1,7 @@
 # Hồ sơ Minh chứng Thực thi trên Cloud AWS EC2: Câu lệnh Python (Tiền xử lý) & Apache Spark (Đồ thị hóa) kèm Log và Kết quả Chi tiết
 
 - **Ngày trích xuất & đóng gói minh chứng:** `2026-12-07` (`09:39Z` – `09:41Z` UTC / `16:39` – `16:41` GMT+7)
-- **Môi trường Cloud:** AWS EC2 `i-0af4810ea7adb57f8` (`ip-172-31-37-189.ap-southeast-1.compute.internal`, Public IP `13.229.63.54`, Region `ap-southeast-1`, Ubuntu `24.04`, Kernel `7.0.0-1018-aws`)
+- **Môi trường Cloud:** AWS EC2 `<EC2_INSTANCE_ID>` (`<EC2_PRIVATE_HOST>.ap-southeast-1.compute.internal`, Public IP `13.229.63.54`, Region `ap-southeast-1`, Ubuntu `24.04`, Kernel `7.0.0-1018-aws`)
 - **Commit mã nguồn chạy trên Cloud:** `bac12cc9ec48a8afde5ea86bb4d84674fc2e701d` (`/opt/cna/releases/app/citation-network-analytics`)
 - **Kênh clone minh chứng từ Cloud:** AWS SSM Session Manager (`user/duy`, `uid=1001`, group `cna-dev`), nén `tar.gz` trên EC2 và đối chiếu khớp **100% SHA-256 trên toàn bộ 30 tệp** tại [SHA256SUMS.txt](SHA256SUMS.txt).
 - **Trạng thái cụm nền tảng tại thời điểm trích xuất:** `OVERALL STATUS: HEALTHY` (đĩa `40G / 77G` = `53%`, 9/9 dịch vụ PostgreSQL, HDFS, YARN, Spark History Server, Airflow đang `active` — xem [cna-healthcheck.txt](00_cloud_environment/cna-healthcheck.txt)).
@@ -79,7 +79,7 @@ spark.yarn.historyServer.address http://127.0.0.1:18080
 
 ## Phần 2. Minh chứng Giai đoạn 1 — Tiền xử lý (Phân tích & Làm sạch Dữ liệu) bằng Python
 
-Dưới đây liệt kê **từng câu lệnh chi tiết tách rời (không gom)** đã thực thi trên EC2 `i-0af4810ea7adb57f8` cho toàn bộ bộ dữ liệu AMiner DBLP-Citation-network V10 (`4` tệp gốc = `4,381,343,395 bytes` / `3,079,007` dòng), theo sau bởi nhật ký thực thi và kết quả chi tiết đã clone trực tiếp từ Cloud.
+Dưới đây liệt kê **từng câu lệnh chi tiết tách rời (không gom)** đã thực thi trên EC2 `<EC2_INSTANCE_ID>` cho toàn bộ bộ dữ liệu AMiner DBLP-Citation-network V10 (`4` tệp gốc = `4,381,343,395 bytes` / `3,079,007` dòng), theo sau bởi nhật ký thực thi và kết quả chi tiết đã clone trực tiếp từ Cloud.
 
 ### 2.1. Danh sách chi tiết từng câu lệnh Python & hệ thống (tách riêng từng bước)
 
@@ -458,7 +458,7 @@ Application Report :
 	State : FINISHED
 	Final-State : SUCCEEDED
 	Tracking-URL : http://127.0.0.1:18080/history/application_1796603992104_0007/1
-	AM Host : 172.31.37.189
+	AM Host : <EC2_PRIVATE_IP>
 	Aggregate Resource Allocation : 2976208 MB-seconds, 2683 vcore-seconds
 	Aggregate Resource Preempted : 0 MB-seconds, 0 vcore-seconds
 	Log Aggregation Status : SUCCEEDED
@@ -486,7 +486,7 @@ Application Report :
 | `15` | `06:55:20.038` | `24.33s` | `42` | `23` | `966,153,498` | **`2,894,204,310`** | `0` | Ghi tập cạnh đã xác thực ra `23` file JSONL `edges/internal/part-00000..00022-...json` |
 
 - **Tổng hợp Executor YARN ([02_graph_construction_spark/spark_history_executors_application_1796603992104_0007.json](02_graph_construction_spark/spark_history_executors_application_1796603992104_0007.json)):**
-  - Executor `1` (`ip-172-31-37-189.ap-southeast-1.compute.internal:33581`, `2` vCores): hoàn tất **`681 / 681` tasks (`0` failed)**, tổng Input `20,699,981,187 bytes` (`~19.28 GiB`), tổng Shuffle Read/Write `6,096,508,308 bytes` (`~5.68 GiB`), tổng Output `6,411,299,962 bytes` (`28,246,001` bản ghi = `3,079,007` đỉnh + `25,166,994` cạnh), tổng GC time chỉ `9.71s` / `967.5s` executor task time (`~1.0%`).
+  - Executor `1` (`<EC2_PRIVATE_HOST>.ap-southeast-1.compute.internal:33581`, `2` vCores): hoàn tất **`681 / 681` tasks (`0` failed)**, tổng Input `20,699,981,187 bytes` (`~19.28 GiB`), tổng Shuffle Read/Write `6,096,508,308 bytes` (`~5.68 GiB`), tổng Output `6,411,299,962 bytes` (`28,246,001` bản ghi = `3,079,007` đỉnh + `25,166,994` cạnh), tổng GC time chỉ `9.71s` / `967.5s` executor task time (`~1.0%`).
   - Tổng cộng `43/43` Spark Jobs `SUCCEEDED`; `81` Stages (`43 COMPLETE`, `38 SKIPPED` do tái sử dụng shuffle của AQE, `0 FAILED`).
 
 ---
