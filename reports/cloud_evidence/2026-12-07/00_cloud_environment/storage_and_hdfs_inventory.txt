@@ -1,0 +1,130 @@
+=== LOCAL RAW FILES ===
+total 4278684
+drwxrwsr-x 2 bao cna-dev       4096 Dec  6 16:27 .
+drwxrwsr-x 3 bao cna-dev       4096 Dec  6 17:08 ..
+-rw-rw-r-- 1 bao cna-dev 1293823315 Nov 24 11:08 dblp-ref-0.json
+-rw-rw-r-- 1 bao cna-dev 1524492609 Nov 24 11:08 dblp-ref-1.json
+-rw-rw-r-- 1 bao cna-dev 1467129164 Nov 24 11:09 dblp-ref-2.json
+-rw-rw-r-- 1 bao cna-dev   95898307 Nov 24 11:09 dblp-ref-3.json
+
+=== LOCAL PROCESSED FILES ===
+   838538      4 drwxr-sr-x   5 root     cna-dev      4096 Dec  7 04:03 /opt/cna/shared/data/processed/aminer-dblp-v10-v1.0.0-20261207
+   838547 3492528 -rw-r--r--   1 root     cna-dev  3576344462 Dec  7 04:02 /opt/cna/shared/data/processed/aminer-dblp-v10-v1.0.0-20261207/papers_clean.jsonl
+   838546 2900108 -rw-r--r--   1 root     cna-dev  2969705292 Dec  7 04:02 /opt/cna/shared/data/processed/aminer-dblp-v10-v1.0.0-20261207/citation_edges_internal.jsonl
+   838544       4 -rw-r--r--   1 root     cna-dev        2948 Dec  7 04:03 /opt/cna/shared/data/processed/aminer-dblp-v10-v1.0.0-20261207/manifest.json
+   838561       4 -rw-r--r--   1 root     cna-dev        2058 Dec  7 04:03 /opt/cna/shared/data/processed/aminer-dblp-v10-v1.0.0-20261207/README_HANDOFF.md
+   838540       4 drwxr-sr-x   3 root     cna-dev        4096 Dec  7 04:02 /opt/cna/shared/data/processed/aminer-dblp-v10-v1.0.0-20261207/reports
+   838541       4 drwxr-sr-x   2 root     cna-dev        4096 Dec  7 04:02 /opt/cna/shared/data/processed/aminer-dblp-v10-v1.0.0-20261207/reports/data_quality
+   838545       4 -rw-r--r--   1 root     cna-dev        2241 Dec  7 04:02 /opt/cna/shared/data/processed/aminer-dblp-v10-v1.0.0-20261207/reports/data_quality/quality_summary.json
+   838552       4 -rw-r--r--   1 root     cna-dev        1881 Dec  7 04:02 /opt/cna/shared/data/processed/aminer-dblp-v10-v1.0.0-20261207/reports/reference_direction_evidence.json
+   838539       4 drwxr-sr-x   2 root     cna-dev        4096 Dec  7 03:56 /opt/cna/shared/data/processed/aminer-dblp-v10-v1.0.0-20261207/quarantine
+   838475       0 -rw-r--r--   1 root     cna-dev           0 Dec  7 03:54 /opt/cna/shared/data/processed/aminer-dblp-v10-v1.0.0-20261207/quarantine/records.jsonl
+   838549       0 -rw-r--r--   1 root     cna-dev           0 Dec  7 03:56 /opt/cna/shared/data/processed/aminer-dblp-v10-v1.0.0-20261207/quarantine/reference_entries.jsonl
+   838542       4 drwxr-sr-x   2 root     cna-dev        4096 Dec  7 03:54 /opt/cna/shared/data/processed/aminer-dblp-v10-v1.0.0-20261207/logs
+   838543      84 -rw-r--r--   1 root     cna-dev       78699 Dec  7 04:03 /opt/cna/shared/data/processed/aminer-dblp-v10-v1.0.0-20261207/logs/processing.log
+   838548       0 -rw-r--r--   1 root     cna-dev           0 Dec  7 03:56 /opt/cna/shared/data/processed/aminer-dblp-v10-v1.0.0-20261207/reference_targets_unresolved.jsonl
+
+=== LOCAL SHARED REPORTS ===
+   838535      4 drwxrwsr-x   7 root     cna-dev      4096 Dec  7 04:43 /opt/cna/shared/reports
+   838536      4 drwxrwsr-x   2 root     cna-dev      4096 Dec  7 03:54 /opt/cna/shared/reports/ingestion
+   838537     84 -rw-r--r--   1 root     cna-dev     79796 Dec  7 04:03 /opt/cna/shared/reports/ingestion/aminer-dblp-v10-v1.0.0-20261207.log
+   838653      4 drwxrwsr-x   2 root     cna-dev      4096 Dec  7 06:40 /opt/cna/shared/reports/graph
+   838476     44 -rw-rw-r--   1 hieu     cna-dev     37310 Dec  7 06:55 /opt/cna/shared/reports/graph/graph-full-20261207T064038Z.log
+   838656      4 drwxrwsr-x   2 root     cna-dev      4096 Dec  7 04:43 /opt/cna/shared/reports/orchestration
+   838655      4 drwxrwsr-x   2 root     cna-dev      4096 Dec  7 05:57 /opt/cna/shared/reports/evolution
+   838654      4 drwxrwsr-x   2 root     cna-dev      4096 Dec  7 05:57 /opt/cna/shared/reports/analytics
+
+=== HDFS DU SUMMARY ===
+2.0 K   2.0 K   /cna/processed/aminer-dblp-v10-v1.0.0-20261207/README_HANDOFF.md
+2.8 G   2.8 G   /cna/processed/aminer-dblp-v10-v1.0.0-20261207/citation_edges_internal.jsonl
+76.9 K  76.9 K  /cna/processed/aminer-dblp-v10-v1.0.0-20261207/logs
+2.9 K   2.9 K   /cna/processed/aminer-dblp-v10-v1.0.0-20261207/manifest.json
+3.3 G   3.3 G   /cna/processed/aminer-dblp-v10-v1.0.0-20261207/papers_clean.jsonl
+0       0       /cna/processed/aminer-dblp-v10-v1.0.0-20261207/quarantine
+0       0       /cna/processed/aminer-dblp-v10-v1.0.0-20261207/reference_targets_unresolved.jsonl
+4.0 K   4.0 K   /cna/processed/aminer-dblp-v10-v1.0.0-20261207/reports
+
+2.7 G   2.7 G   /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges
+10.6 K  10.6 K  /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/manifest
+3.3 G   3.3 G   /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes
+24.3 K  24.3 K  /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/reports
+
+=== HDFS LS PROCESSED ===
+-rw-r--r--   1 hadoop cna-dev       2058 2026-12-07 04:03 /cna/processed/aminer-dblp-v10-v1.0.0-20261207/README_HANDOFF.md
+-rw-r--r--   1 hadoop cna-dev 2969705292 2026-12-07 04:02 /cna/processed/aminer-dblp-v10-v1.0.0-20261207/citation_edges_internal.jsonl
+drwxr-xr-x   - hadoop cna-dev          0 2026-12-07 03:54 /cna/processed/aminer-dblp-v10-v1.0.0-20261207/logs
+-rw-r--r--   1 hadoop cna-dev      78699 2026-12-07 04:03 /cna/processed/aminer-dblp-v10-v1.0.0-20261207/logs/processing.log
+-rw-r--r--   1 hadoop cna-dev       2948 2026-12-07 04:03 /cna/processed/aminer-dblp-v10-v1.0.0-20261207/manifest.json
+-rw-r--r--   1 hadoop cna-dev 3576344462 2026-12-07 04:02 /cna/processed/aminer-dblp-v10-v1.0.0-20261207/papers_clean.jsonl
+drwxr-xr-x   - hadoop cna-dev          0 2026-12-07 03:56 /cna/processed/aminer-dblp-v10-v1.0.0-20261207/quarantine
+-rw-r--r--   1 hadoop cna-dev          0 2026-12-07 03:54 /cna/processed/aminer-dblp-v10-v1.0.0-20261207/quarantine/records.jsonl
+-rw-r--r--   1 hadoop cna-dev          0 2026-12-07 03:56 /cna/processed/aminer-dblp-v10-v1.0.0-20261207/quarantine/reference_entries.jsonl
+-rw-r--r--   1 hadoop cna-dev          0 2026-12-07 03:56 /cna/processed/aminer-dblp-v10-v1.0.0-20261207/reference_targets_unresolved.jsonl
+drwxr-xr-x   - hadoop cna-dev          0 2026-12-07 04:02 /cna/processed/aminer-dblp-v10-v1.0.0-20261207/reports
+drwxr-xr-x   - hadoop cna-dev          0 2026-12-07 04:02 /cna/processed/aminer-dblp-v10-v1.0.0-20261207/reports/data_quality
+-rw-r--r--   1 hadoop cna-dev       2241 2026-12-07 04:02 /cna/processed/aminer-dblp-v10-v1.0.0-20261207/reports/data_quality/quality_summary.json
+-rw-r--r--   1 hadoop cna-dev       1881 2026-12-07 04:02 /cna/processed/aminer-dblp-v10-v1.0.0-20261207/reports/reference_direction_evidence.json
+
+=== HDFS LS GRAPH RUN ===
+drwxr-xr-x   - hieu cna-dev          0 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges
+drwxr-xr-x   - hieu cna-dev          0 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal
+-rw-r--r--   1 hieu cna-dev          0 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/_SUCCESS
+-rw-r--r--   1 hieu cna-dev  130805485 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00000-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev  130805370 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00001-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev  130805485 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00002-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev  130805370 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00003-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev  130805370 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00004-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev  130805485 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00005-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev  130805370 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00006-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev  130805370 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00007-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev  130805485 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00008-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev  130805370 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00009-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev  130805485 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00010-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev  130805370 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00011-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev  130805370 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00012-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev  130805485 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00013-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev  130805370 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00014-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev  130805370 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00015-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev  130805485 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00016-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev  130805370 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00017-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev  130805485 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00018-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev  130805370 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00019-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev  130805370 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00020-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev  130805485 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00021-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+-rw-r--r--   1 hieu cna-dev   16485135 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/edges/internal/part-00022-c2d42dfd-f9a8-47b6-aad2-fa2076a7af0e-c000.json
+drwxr-xr-x   - hieu cna-dev          0 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/manifest
+-rw-r--r--   1 hieu cna-dev      10875 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/manifest/graph_manifest.json
+drwxr-xr-x   - hieu cna-dev          0 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes
+-rw-r--r--   1 hieu cna-dev          0 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/_SUCCESS
+-rw-r--r--   1 hieu cna-dev  130651104 2026-12-07 06:54 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00000-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  131660473 2026-12-07 06:54 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00001-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  131787276 2026-12-07 06:54 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00002-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  131846278 2026-12-07 06:54 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00003-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  132038783 2026-12-07 06:54 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00004-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  132157242 2026-12-07 06:54 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00005-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  132153279 2026-12-07 06:54 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00006-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  132153616 2026-12-07 06:54 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00007-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  132153899 2026-12-07 06:54 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00008-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  132155545 2026-12-07 06:54 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00009-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  132156570 2026-12-07 06:54 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00010-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  132152317 2026-12-07 06:54 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00011-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  132150417 2026-12-07 06:54 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00012-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  132153422 2026-12-07 06:54 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00013-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  132154701 2026-12-07 06:54 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00014-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  132204908 2026-12-07 06:54 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00015-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  132212895 2026-12-07 06:54 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00016-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  132208228 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00017-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  132211077 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00018-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  132211299 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00019-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  132209565 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00020-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  132206290 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00021-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  132113038 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00022-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  131961141 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00023-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  131221075 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00024-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev  131885167 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00025-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+-rw-r--r--   1 hieu cna-dev   84926047 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/nodes/part-00026-bd93e34a-3249-4c4c-a38b-18e1e4e8f0e4-c000.json
+drwxr-xr-x   - hieu cna-dev          0 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/reports
+-rw-r--r--   1 hieu cna-dev       1211 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/reports/graph_stats.json
+-rw-r--r--   1 hieu cna-dev      10782 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/reports/graph_validation.json
+-rw-r--r--   1 hieu cna-dev       2033 2026-12-07 06:54 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/reports/input_validation.json
+-rw-r--r--   1 hieu cna-dev      10828 2026-12-07 06:55 /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/reports/spark_materialization_summary.json

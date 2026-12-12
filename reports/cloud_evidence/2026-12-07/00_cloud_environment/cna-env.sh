@@ -1,0 +1,9 @@
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+export HADOOP_HOME=/home/hadoop/hadoop-3.5.0
+export HADOOP_CONF_DIR=/home/hadoop/hadoop-3.5.0/etc/hadoop
+export YARN_CONF_DIR=/home/hadoop/hadoop-3.5.0/etc/hadoop
+export SPARK_HOME=/opt/cna/releases/spark
+export CNA_PROJECT_VENV=/opt/cna/environments/project-py311
+export PYSPARK_PYTHON=/opt/cna/environments/project-py311/bin/python
+export PYSPARK_DRIVER_PYTHON=/opt/cna/environments/project-py311/bin/python
+export PATH="/opt/cna/scripts:${CNA_PROJECT_VENV}/bin:${SPARK_HOME}/bin:${HADOOP_HOME}/bin:${PATH}"

@@ -1,0 +1,11 @@
+/opt/cna/shared/reports/graph:
+total 52
+drwxrwsr-x 2 root cna-dev  4096 Dec  7 06:40 .
+drwxrwsr-x 7 root cna-dev  4096 Dec  7 04:43 ..
+-rw-rw-r-- 1 hieu cna-dev 37310 Dec  7 06:55 graph-full-20261207T064038Z.log
+
+/opt/cna/shared/reports/ingestion:
+total 92
+drwxrwsr-x 2 root cna-dev  4096 Dec  7 03:54 .
+drwxrwsr-x 7 root cna-dev  4096 Dec  7 04:43 ..
+-rw-r--r-- 1 root cna-dev 79796 Dec  7 04:03 aminer-dblp-v10-v1.0.0-20261207.log

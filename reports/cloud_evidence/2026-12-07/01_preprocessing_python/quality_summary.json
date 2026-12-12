@@ -1,0 +1,100 @@
+{
+  "total_physical_lines": 3079007,
+  "blank_lines": 0,
+  "valid_json_records": 3079007,
+  "malformed_json_records": 0,
+  "invalid_json_type_records": 0,
+  "accepted_unique_papers": 3079007,
+  "exact_duplicate_records": 0,
+  "conflicting_duplicate_ids": 0,
+  "conflicting_duplicate_records": 0,
+  "missing_or_invalid_paper_ids": {
+    "total": 0,
+    "breakdown": {}
+  },
+  "field_quality_counts": {
+    "title": {
+      "valid": 3079007,
+      "missing": 0,
+      "null": 0,
+      "empty": 0,
+      "invalid_type": 0
+    },
+    "authors": {
+      "valid": 3079003,
+      "missing": 4,
+      "null": 0,
+      "empty": 0,
+      "invalid_type": 0
+    },
+    "venue": {
+      "valid": 2572308,
+      "missing": 0,
+      "null": 0,
+      "empty": 506699,
+      "invalid_type": 0
+    },
+    "year": {
+      "valid": 3079007,
+      "missing": 0,
+      "null": 0,
+      "invalid_type": 0,
+      "out_of_range": 0
+    },
+    "n_citation": {
+      "valid": 3079007,
+      "missing": 0,
+      "null": 0,
+      "invalid_type": 0,
+      "negative": 0
+    },
+    "abstract": {
+      "valid": 2548532,
+      "missing": 530475,
+      "null": 0,
+      "empty": 0,
+      "invalid_type": 0
+    },
+    "references": {
+      "valid": 2504123,
+      "missing": 362865,
+      "null": 0,
+      "empty": 212019,
+      "invalid_type": 0
+    }
+  },
+  "metadata_quality_flags_counts": {
+    "EMPTY_REFERENCES": 212019,
+    "EMPTY_VENUE": 506699,
+    "MISSING_ABSTRACT": 530475,
+    "MISSING_AUTHORS": 4,
+    "MISSING_REFERENCES": 362865
+  },
+  "year_stats": {
+    "min": 1936,
+    "max": 2018
+  },
+  "n_citation_stats": {
+    "min": 0,
+    "max": 73362,
+    "zero_count": 718250
+  },
+  "invalid_year_count": 0,
+  "invalid_n_citation_count": 0,
+  "invalid_references_field_count": 0,
+  "reference_entry_counts": {
+    "total_reference_entries": 25166994,
+    "internal_reference_pairs": 25166994,
+    "unresolved_reference_pairs": 0,
+    "invalid_reference_entries": 0,
+    "duplicate_reference_occurrences": 0,
+    "self_reference_occurrences": 0
+  },
+  "invariants_check": {
+    "line_reconciliation_ok": true,
+    "valid_json_reconciliation_ok": true,
+    "reference_reconciliation_ok": true,
+    "emitted_papers_match_index_ok": true,
+    "all_passed": true
+  }
+}

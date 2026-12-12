@@ -1,0 +1,797 @@
+"""Citation Network Analytics orchestration DAG for Airflow 3.4.0.
+
+- Invokes member CLIs via BashOperator and Spark-on-YARN (control plane only).
+- Serializes Spark stages with `spark_pool` (1 slot) and limits runs/tasks to 1.
+- Passes immutable manifest paths and run IDs via small JSON XCom payloads.
+- Fails fast with `set -euo pipefail` and manifest/contract validation.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from textwrap import dedent
+
+from airflow.providers.standard.operators.bash import BashOperator
+from airflow.sdk import DAG, Param
+
+DEFAULT_APP_DIR = "/opt/cna/releases/app/citation-network-analytics"
+DEFAULT_RAW_DIR = "/opt/cna/shared/data/raw/aminer-v10-sample"
+DEFAULT_SHARED_ROOT = "/opt/cna/shared"
+DEFAULT_HDFS_ROOT = "/cna"
+
+COMMON_ENV_PREAMBLE = dedent(
+    """\
+    set -euo pipefail
+    source /opt/cna/config/cna-env.sh
+    APP_DIR="{{ params.app_dir }}"
+    if [ ! -d "${APP_DIR}" ]; then
+      echo "ERROR: Application directory not found: ${APP_DIR}" >&2
+      exit 1
+    fi
+    cd "${APP_DIR}"
+    export GIT_CONFIG_COUNT=1
+    export GIT_CONFIG_KEY_0=safe.directory
+    export GIT_CONFIG_VALUE_0="${APP_DIR}"
+    """
+)
+
+DEFAULT_ARGS = {
+    "owner": "duy",
+    "depends_on_past": False,
+    "email_on_failure": False,
+    "email_on_retry": False,
+    "retries": 0,
+    "retry_delay": timedelta(minutes=2),
+}
+
+with DAG(
+    dag_id="cna_citation_pipeline",
+    description=(
+        "End-to-end Citation Network Analytics pipeline on shared EC2: "
+        "preflight -> canonical data (Bao) -> HDFS handoff -> citation graph (Hieu) "
+        "-> graph analytics (Tuan) -> evolution trends & dashboard check (Phong)"
+    ),
+    start_date=datetime(2026, 1, 1),
+    schedule=None,
+    catchup=False,
+    max_active_runs=1,
+    max_active_tasks=1,
+    default_args=DEFAULT_ARGS,
+    tags=["cna", "citation-network", "orchestration", "or-01"],
+    params={
+        "app_dir": Param(
+            DEFAULT_APP_DIR,
+            type="string",
+            description="Reviewed repository checkout path on shared EC2.",
+        ),
+        "raw_dir": Param(
+            DEFAULT_RAW_DIR,
+            type="string",
+            description=(
+                "Bounded raw sample input directory on EC2 (used when "
+                "existing_handoff_manifest is empty)."
+            ),
+        ),
+        "handoff_id": Param(
+            "",
+            type="string",
+            description=(
+                "Optional immutable HANDOFF_ID. Leave empty to auto-generate "
+                "a unique ID from the Airflow run_id."
+            ),
+        ),
+        "existing_handoff_manifest": Param(
+            "",
+            type="string",
+            description=(
+                "Optional pinned HDFS manifest.json URI from an already published "
+                "DE handoff (skips local ingestion/upload when provided)."
+            ),
+        ),
+        "data_contract_version": Param(
+            "1.0.0",
+            type="string",
+            description="Approved Data Contract version enforced across all stages.",
+        ),
+        "hdfs_root": Param(
+            DEFAULT_HDFS_ROOT,
+            type="string",
+            description="Provisioned HDFS namespace root on shared EC2.",
+        ),
+        "shared_root": Param(
+            DEFAULT_SHARED_ROOT,
+            type="string",
+            description="Shared local workspace root for sample data and execution reports.",
+        ),
+        "driver_memory": Param(
+            "1g",
+            type="string",
+            description="Conservative Spark driver memory for single-node EC2.",
+        ),
+        "shuffle_partitions": Param(
+            4,
+            type="integer",
+            minimum=1,
+            maximum=64,
+            description="Spark SQL shuffle partitions for single-node sample runs.",
+        ),
+        "target_part_mib": Param(
+            128,
+            type="integer",
+            minimum=16,
+            maximum=512,
+            description="Target Parquet partition size in MiB for graph construction.",
+        ),
+        "progress_interval": Param(
+            10000,
+            type="integer",
+            minimum=100,
+            description="Progress logging interval for scripts/prepare_graph_data.py.",
+        ),
+        "pagerank_max_iter": Param(
+            100,
+            type="integer",
+            minimum=1,
+            maximum=200,
+            description="Maximum PageRank iterations for Stage C (Tuan); 100 ensures full V10 convergence.",
+        ),
+        "pagerank_tol": Param(
+            1e-6,
+            type="number",
+            description="PageRank L1 convergence tolerance for Stage C (Tuan).",
+        ),
+        "pagerank_strict_convergence": Param(
+            True,
+            type="boolean",
+            description="Enforce --strict-convergence in Stage C so unconverged PageRank fails fast.",
+        ),
+        "min_term_papers": Param(
+            20,
+            type="integer",
+            minimum=1,
+            description="Minimum supporting papers per term for Stage D (Phong).",
+        ),
+        "max_terms": Param(
+            20,
+            type="integer",
+            minimum=1,
+            maximum=500,
+            description="Maximum ranked terms included in Stage D dashboard bundle (keeps bundle under 16 MiB).",
+        ),
+        "top_k_papers": Param(
+            5,
+            type="integer",
+            minimum=1,
+            maximum=50,
+            description="Top-K representative papers per scope/year in Stage D dashboard bundle.",
+        ),
+        "max_disk_pct": Param(
+            80,
+            type="integer",
+            minimum=50,
+            maximum=95,
+            description="Root filesystem utilization percentage gate (fail-closed).",
+        ),
+    },
+) as dag:
+    t_preflight = BashOperator(
+        task_id="preflight_check",
+        retries=0,
+        execution_timeout=timedelta(minutes=5),
+        do_xcom_push=True,
+        bash_command=COMMON_ENV_PREAMBLE
+        + dedent(
+            """\
+            /opt/cna/scripts/cna-healthcheck >&2
+
+            DISK_PCT="$(df -P / | awk 'NR==2 {gsub(/%/, "", $5); print $5}')"
+            MAX_DISK_PCT="{{ params.max_disk_pct }}"
+            if [ -z "${DISK_PCT}" ] || [ "${DISK_PCT}" -ge "${MAX_DISK_PCT}" ]; then
+              echo "ERROR: Root disk usage ${DISK_PCT}% reached gate ${MAX_DISK_PCT}%." >&2
+              exit 1
+            fi
+
+            ACTIVE_APPS="$(yarn application -list -appStates ACCEPTED,RUNNING 2>/dev/null | awk '/^application_/ {c++} END {print c+0}')"
+            if [ "${ACTIVE_APPS}" -gt 0 ]; then
+              echo "ERROR: Found ${ACTIVE_APPS} active YARN application(s); refusing concurrent Spark run." >&2
+              exit 1
+            fi
+
+            HDFS_URI="$(hdfs getconf -confKey fs.defaultFS)"
+            HDFS_ROOT="{{ params.hdfs_root }}"
+            SHARED_ROOT="{{ params.shared_root }}"
+            RAW_DIR="{{ params.raw_dir }}"
+            EXISTING_MANIFEST="{{ params.existing_handoff_manifest }}"
+            CUSTOM_HANDOFF_ID="{{ params.handoff_id }}"
+
+            hdfs dfs -test -d "${HDFS_ROOT}"
+
+            SAFE_RUN_ID="$(printf '%s' '{{ run_id }}' | tr -c 'A-Za-z0-9_-' '_' | sed 's/__*/_/g; s/^_//; s/_$//')"
+            if [ -n "${CUSTOM_HANDOFF_ID}" ]; then
+              HANDOFF_ID="${CUSTOM_HANDOFF_ID}"
+            else
+              HANDOFF_ID="cna-${SAFE_RUN_ID}"
+            fi
+
+            if [ -n "${EXISTING_MANIFEST}" ]; then
+              hdfs dfs -test -e "${EXISTING_MANIFEST}"
+              INGEST_MODE="reuse_existing_manifest"
+            else
+              if [ ! -d "${RAW_DIR}" ]; then
+                echo "ERROR: Raw sample input directory does not exist: ${RAW_DIR}" >&2
+                exit 1
+              fi
+              RAW_FILES="$(find "${RAW_DIR}" -maxdepth 2 -type f \\( -name '*.json' -o -name '*.jsonl' \\) | wc -l)"
+              if [ "${RAW_FILES}" -lt 1 ]; then
+                echo "ERROR: No .json/.jsonl files found in raw_dir: ${RAW_DIR}" >&2
+                exit 1
+              fi
+              INGEST_MODE="prepare_from_raw"
+            fi
+
+            FULL_SHA="$(git rev-parse HEAD 2>/dev/null || echo '')"
+            if [ -z "${FULL_SHA}" ]; then
+              echo "ERROR: Could not resolve full git SHA in ${APP_DIR}" >&2
+              exit 1
+            fi
+            CODE_REV="${FULL_SHA:0:7}"
+            eval "$(python - <<'PY' "${FULL_SHA}"
+            from datetime import datetime, timezone
+            import shlex, sys, uuid
+            sha = sys.argv[1]
+            ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+            print(f"GRAPH_RUN_ID={shlex.quote(f'{ts}-{sha}-{uuid.uuid4()}')}")
+            print(f"ANALYTICS_RUN_ID={shlex.quote(f'{ts}-{sha[:12]}-{uuid.uuid4()}')}")
+            print(f"EVOLUTION_RUN_ID={shlex.quote(f'{ts}-{sha}-{uuid.uuid4()}')}")
+            PY
+            )"
+
+            mkdir -p "${SHARED_ROOT}/reports/orchestration/${SAFE_RUN_ID}"
+
+            python - <<'PY' "${SAFE_RUN_ID}" "${HANDOFF_ID}" "${GRAPH_RUN_ID}" "${ANALYTICS_RUN_ID}" "${EVOLUTION_RUN_ID}" "${HDFS_URI}" "${CODE_REV}" "${INGEST_MODE}" "${DISK_PCT}"
+            import json, sys
+            payload = {
+                "safe_run_id": sys.argv[1],
+                "handoff_id": sys.argv[2],
+                "graph_run_id": sys.argv[3],
+                "analytics_run_id": sys.argv[4],
+                "evolution_run_id": sys.argv[5],
+                "hdfs_uri": sys.argv[6],
+                "code_revision": sys.argv[7],
+                "ingest_mode": sys.argv[8],
+                "disk_pct": int(sys.argv[9]),
+            }
+            print(json.dumps(payload))
+            PY
+            """
+        ),
+    )
+
+    t_prepare_data = BashOperator(
+        task_id="prepare_canonical_data",
+        retries=1,
+        retry_delay=timedelta(minutes=2),
+        execution_timeout=timedelta(minutes=30),
+        do_xcom_push=True,
+        bash_command=COMMON_ENV_PREAMBLE
+        + dedent(
+            """\
+            PREFLIGHT_JSON='{{ ti.xcom_pull(task_ids="preflight_check") }}'
+            eval "$(python - <<'PY' "${PREFLIGHT_JSON}"
+            import json, shlex, sys
+            d = json.loads(sys.argv[1])
+            for k in ("safe_run_id", "handoff_id", "ingest_mode"):
+                print(f"{k.upper()}={shlex.quote(str(d[k]))}")
+            PY
+            )"
+
+            SHARED_ROOT="{{ params.shared_root }}"
+            RAW_DIR="{{ params.raw_dir }}"
+            CONTRACT_VER="{{ params.data_contract_version }}"
+            PROGRESS_INTERVAL="{{ params.progress_interval }}"
+            LOCAL_HANDOFF="${SHARED_ROOT}/data/processed/${HANDOFF_ID}"
+
+            if [ "${INGEST_MODE}" = "reuse_existing_manifest" ]; then
+              echo "Skipping local canonical processing; using existing_handoff_manifest." >&2
+              python - <<'PY' "${HANDOFF_ID}"
+            import json, sys
+            print(json.dumps({"handoff_id": sys.argv[1], "local_handoff": None, "skipped": True}))
+            PY
+              exit 0
+            fi
+
+            if [ -e "${LOCAL_HANDOFF}" ]; then
+              echo "ERROR: Local handoff path already exists (immutability enforced): ${LOCAL_HANDOFF}" >&2
+              exit 1
+            fi
+
+            mkdir -p "${SHARED_ROOT}/data/processed" "${SHARED_ROOT}/reports/ingestion"
+            LOG_FILE="${SHARED_ROOT}/reports/ingestion/${HANDOFF_ID}.log"
+
+            python scripts/prepare_graph_data.py \
+              --input-dir "${RAW_DIR}" \
+              --output-dir "${LOCAL_HANDOFF}" \
+              --contract-direction paper_to_ref \
+              --data-contract-version "${CONTRACT_VER}" \
+              --progress-interval "${PROGRESS_INTERVAL}" \
+              2>&1 | tee "${LOG_FILE}" >&2
+
+            python - <<'PY' "${HANDOFF_ID}" "${LOCAL_HANDOFF}" "${LOG_FILE}"
+            import json, sys
+            print(json.dumps({
+                "handoff_id": sys.argv[1],
+                "local_handoff": sys.argv[2],
+                "log_file": sys.argv[3],
+                "skipped": False,
+            }))
+            PY
+            """
+        ),
+    )
+
+    t_verify_publish_handoff = BashOperator(
+        task_id="verify_and_publish_handoff",
+        retries=0,
+        execution_timeout=timedelta(minutes=10),
+        do_xcom_push=True,
+        bash_command=COMMON_ENV_PREAMBLE
+        + dedent(
+            """\
+            PREFLIGHT_JSON='{{ ti.xcom_pull(task_ids="preflight_check") }}'
+            PREPARE_JSON='{{ ti.xcom_pull(task_ids="prepare_canonical_data") }}'
+            eval "$(python - <<'PY' "${PREFLIGHT_JSON}" "${PREPARE_JSON}"
+            import json, shlex, sys
+            pf = json.loads(sys.argv[1])
+            pr = json.loads(sys.argv[2])
+            print(f"HDFS_URI={shlex.quote(pf['hdfs_uri'])}")
+            print(f"HANDOFF_ID={shlex.quote(pf['handoff_id'])}")
+            print(f"INGEST_MODE={shlex.quote(pf['ingest_mode'])}")
+            print(f"LOCAL_HANDOFF={shlex.quote(pr.get('local_handoff') or '')}")
+            PY
+            )"
+
+            HDFS_ROOT="{{ params.hdfs_root }}"
+            CONTRACT_VER="{{ params.data_contract_version }}"
+            EXISTING_MANIFEST="{{ params.existing_handoff_manifest }}"
+
+            if [ "${INGEST_MODE}" = "reuse_existing_manifest" ]; then
+              HANDOFF_MANIFEST="${EXISTING_MANIFEST}"
+              MANIFEST_CONTENT="$(hdfs dfs -cat "${HANDOFF_MANIFEST}")"
+            else
+              LOCAL_MANIFEST="${LOCAL_HANDOFF}/manifest.json"
+              if [ ! -f "${LOCAL_MANIFEST}" ]; then
+                echo "ERROR: Missing local manifest: ${LOCAL_MANIFEST}" >&2
+                exit 1
+              fi
+              MANIFEST_CONTENT="$(cat "${LOCAL_MANIFEST}")"
+            fi
+
+            SUMMARY_JSON="$(python - <<'PY' "${MANIFEST_CONTENT}" "${CONTRACT_VER}"
+            import json, sys
+            m = json.loads(sys.argv[1])
+            expected_ver = sys.argv[2]
+
+            status = m.get("processing_status")
+            ver = m.get("data_contract_version")
+            dir_status = m.get("reference_direction_status")
+            dir_conv = m.get("reference_direction_convention")
+
+            errors = []
+            if status != "SUCCESS":
+                errors.append(f"processing_status={status!r} != 'SUCCESS'")
+            if ver != expected_ver:
+                errors.append(f"data_contract_version={ver!r} != {expected_ver!r}")
+            if dir_status != "RESOLVED":
+                errors.append(f"reference_direction_status={dir_status!r} != 'RESOLVED'")
+            if dir_conv != "citing_paper_id -> cited_paper_id":
+                errors.append(f"reference_direction_convention={dir_conv!r} unexpected")
+
+            files = m.get("output_files") or m.get("files") or m.get("outputs") or []
+            if not files:
+                errors.append("manifest missing output_files/files/outputs metadata")
+
+            if errors:
+                print("ERROR: Canonical handoff gate failed: " + "; ".join(errors), file=sys.stderr)
+                sys.exit(2)
+
+            print(json.dumps({
+                "processing_status": status,
+                "data_contract_version": ver,
+                "reference_direction_status": dir_status,
+                "counts": m.get("counts", {}),
+            }))
+            PY
+            )"
+
+            if [ "${INGEST_MODE}" != "reuse_existing_manifest" ]; then
+              HANDOFF_PARENT="${HDFS_ROOT}/processed"
+              HDFS_HANDOFF_DIR="${HANDOFF_PARENT}/${HANDOFF_ID}"
+              hdfs dfs -mkdir -p "${HANDOFF_PARENT}"
+              if hdfs dfs -test -e "${HDFS_HANDOFF_DIR}"; then
+                echo "ERROR: HDFS handoff already exists (immutability enforced): ${HDFS_HANDOFF_DIR}" >&2
+                exit 1
+              fi
+              hdfs dfs -put -p "${LOCAL_HANDOFF}" "${HANDOFF_PARENT}/" >&2
+              HANDOFF_MANIFEST="${HDFS_URI}${HDFS_HANDOFF_DIR}/manifest.json"
+            fi
+
+            hdfs dfs -test -e "${HANDOFF_MANIFEST}"
+
+            python - <<'PY' "${HANDOFF_ID}" "${HANDOFF_MANIFEST}" "${SUMMARY_JSON}"
+            import json, sys
+            out = json.loads(sys.argv[3])
+            out["handoff_id"] = sys.argv[1]
+            out["handoff_manifest"] = sys.argv[2]
+            print(json.dumps(out))
+            PY
+            """
+        ),
+    )
+
+    t_build_graph = BashOperator(
+        task_id="build_and_validate_graph",
+        pool="spark_pool",
+        retries=1,
+        retry_delay=timedelta(minutes=2),
+        execution_timeout=timedelta(minutes=45),
+        do_xcom_push=True,
+        bash_command=COMMON_ENV_PREAMBLE
+        + dedent(
+            """\
+            PREFLIGHT_JSON='{{ ti.xcom_pull(task_ids="preflight_check") }}'
+            HANDOFF_JSON='{{ ti.xcom_pull(task_ids="verify_and_publish_handoff") }}'
+            eval "$(python - <<'PY' "${PREFLIGHT_JSON}" "${HANDOFF_JSON}"
+            import json, shlex, sys
+            pf = json.loads(sys.argv[1])
+            ho = json.loads(sys.argv[2])
+            print(f"HDFS_URI={shlex.quote(pf['hdfs_uri'])}")
+            print(f"GRAPH_RUN_ID={shlex.quote(pf['graph_run_id'])}")
+            print(f"HANDOFF_MANIFEST={shlex.quote(ho['handoff_manifest'])}")
+            PY
+            )"
+
+            HDFS_ROOT="{{ params.hdfs_root }}"
+            SHARED_ROOT="{{ params.shared_root }}"
+            CONTRACT_VER="{{ params.data_contract_version }}"
+            TARGET_PART_MIB="{{ params.target_part_mib }}"
+            GRAPH_ROOT="${HDFS_URI}${HDFS_ROOT}/graph/v1"
+
+            mkdir -p "${SHARED_ROOT}/reports/graph"
+            LOG_FILE="${SHARED_ROOT}/reports/graph/${GRAPH_RUN_ID}.log"
+
+            python -m scripts.graph.pipeline \
+              --source-manifest "${HANDOFF_MANIFEST}" \
+              --output-root "${GRAPH_ROOT}" \
+              --run-id "${GRAPH_RUN_ID}" \
+              --data-contract-version "${CONTRACT_VER}" \
+              --target-part-mib "${TARGET_PART_MIB}" \
+              2>&1 | tee "${LOG_FILE}" >&2
+
+            GRAPH_MANIFEST="${GRAPH_ROOT}/runs/run_id=${GRAPH_RUN_ID}/manifest/graph_manifest.json"
+            hdfs dfs -test -e "${GRAPH_MANIFEST}"
+            GRAPH_MANIFEST_CONTENT="$(hdfs dfs -cat "${GRAPH_MANIFEST}")"
+
+            python - <<'PY' "${GRAPH_MANIFEST_CONTENT}" "${GRAPH_RUN_ID}" "${GRAPH_MANIFEST}" "${CONTRACT_VER}" "${LOG_FILE}"
+            import json, sys
+            m = json.loads(sys.argv[1])
+            expected_run_id, manifest_path, expected_ver, log_file = sys.argv[2:6]
+
+            status = m.get("validation_status") or m.get("status")
+            allowed = {"SUCCESS", "PASS_WITH_WARNINGS"}
+            if status not in allowed:
+                print(f"ERROR: Graph manifest status {status!r} not in {sorted(allowed)}", file=sys.stderr)
+                sys.exit(2)
+
+            ver = m.get("data_contract_version")
+            if ver and ver != expected_ver:
+                print(f"ERROR: Graph manifest contract version {ver!r} != {expected_ver!r}", file=sys.stderr)
+                sys.exit(2)
+
+            run_id = m.get("run_id") or expected_run_id
+            counts = m.get("counts") or {}
+            node_count = m.get("node_count", counts.get("node_count", counts.get("nodes")))
+            edge_count = m.get("edge_count", counts.get("edge_count", counts.get("edges")))
+
+            print(json.dumps({
+                "graph_run_id": run_id,
+                "graph_manifest": manifest_path,
+                "validation_status": status,
+                "node_count": node_count,
+                "edge_count": edge_count,
+                "log_file": log_file,
+            }))
+            PY
+            """
+        ),
+    )
+
+    t_graph_analytics = BashOperator(
+        task_id="compute_graph_metrics",
+        pool="spark_pool",
+        retries=1,
+        retry_delay=timedelta(minutes=2),
+        execution_timeout=timedelta(minutes=45),
+        do_xcom_push=True,
+        bash_command=COMMON_ENV_PREAMBLE
+        + dedent(
+            """\
+            PREFLIGHT_JSON='{{ ti.xcom_pull(task_ids="preflight_check") }}'
+            GRAPH_JSON='{{ ti.xcom_pull(task_ids="build_and_validate_graph") }}'
+            eval "$(python - <<'PY' "${PREFLIGHT_JSON}" "${GRAPH_JSON}"
+            import json, shlex, sys
+            pf = json.loads(sys.argv[1])
+            gr = json.loads(sys.argv[2])
+            print(f"HDFS_URI={shlex.quote(pf['hdfs_uri'])}")
+            print(f"ANALYTICS_RUN_ID={shlex.quote(pf['analytics_run_id'])}")
+            print(f"GRAPH_RUN_ID={shlex.quote(gr['graph_run_id'])}")
+            print(f"GRAPH_MANIFEST={shlex.quote(gr['graph_manifest'])}")
+            print(f"GRAPH_NODE_COUNT={shlex.quote('' if gr.get('node_count') is None else str(gr['node_count']))}")
+            PY
+            )"
+
+            HDFS_ROOT="{{ params.hdfs_root }}"
+            SHARED_ROOT="{{ params.shared_root }}"
+            DRIVER_MEMORY="{{ params.driver_memory }}"
+            SHUFFLE_PARTITIONS="{{ params.shuffle_partitions }}"
+            PAGERANK_MAX_ITER="{{ params.pagerank_max_iter }}"
+            PAGERANK_TOL="{{ params.pagerank_tol }}"
+            PAGERANK_STRICT="{{ params.pagerank_strict_convergence }}"
+
+            ANALYTICS_ROOT="${HDFS_URI}${HDFS_ROOT}/analytics"
+            ANALYTICS_REPORTS="${SHARED_ROOT}/reports/analytics/${GRAPH_RUN_ID}"
+            mkdir -p "${ANALYTICS_REPORTS}"
+            LOG_FILE="${ANALYTICS_REPORTS}/${ANALYTICS_RUN_ID}.log"
+
+            STRICT_FLAG=()
+            if [ "${PAGERANK_STRICT}" = "True" ] || [ "${PAGERANK_STRICT}" = "true" ]; then
+              STRICT_FLAG+=(--strict-convergence)
+            fi
+
+            python -m scripts.analytics.pipeline \
+              --master yarn \
+              --manifest "${GRAPH_MANIFEST}" \
+              --output-root "${ANALYTICS_ROOT}" \
+              --reports-dir "${ANALYTICS_REPORTS}" \
+              --output-format parquet \
+              --driver-memory "${DRIVER_MEMORY}" \
+              --shuffle-partitions "${SHUFFLE_PARTITIONS}" \
+              --max-iter "${PAGERANK_MAX_ITER}" \
+              --tol "${PAGERANK_TOL}" \
+              "${STRICT_FLAG[@]}" \
+              --run-id "${ANALYTICS_RUN_ID}" \
+              2>&1 | tee "${LOG_FILE}" >&2
+
+            ANALYTICS_LATEST="${ANALYTICS_ROOT}/latest.json"
+            hdfs dfs -test -e "${ANALYTICS_LATEST}"
+            LATEST_CONTENT="$(hdfs dfs -cat "${ANALYTICS_LATEST}")"
+
+            python - <<'PY' "${LATEST_CONTENT}" "${GRAPH_RUN_ID}" "${ANALYTICS_LATEST}" "${GRAPH_NODE_COUNT}" "${LOG_FILE}"
+            import json, sys
+            ptr = json.loads(sys.argv[1])
+            expected_graph_run, latest_path, expected_nodes, log_file = sys.argv[2:6]
+
+            if ptr.get("source_run_id") != expected_graph_run:
+                print(
+                    f"ERROR: Analytics latest.json source_run_id={ptr.get('source_run_id')!r} "
+                    f"!= graph_run_id={expected_graph_run!r}",
+                    file=sys.stderr,
+                )
+                sys.exit(2)
+
+            if expected_nodes and ptr.get("node_count") is not None:
+                if int(ptr["node_count"]) != int(expected_nodes):
+                    print(
+                        f"ERROR: Analytics node_count={ptr['node_count']} != graph node_count={expected_nodes}",
+                        file=sys.stderr,
+                    )
+                    sys.exit(2)
+
+            print(json.dumps({
+                "analytics_run_id": ptr.get("run_id"),
+                "analytics_latest": latest_path,
+                "paper_metrics_path": ptr.get("paper_metrics_path"),
+                "status": ptr.get("status"),
+                "pagerank_convergence_status": ptr.get("pagerank_convergence_status"),
+                "node_count": ptr.get("node_count"),
+                "edge_count": ptr.get("edge_count"),
+                "source_run_id": ptr.get("source_run_id"),
+                "log_file": log_file,
+            }))
+            PY
+            """
+        ),
+    )
+
+    t_evolution = BashOperator(
+        task_id="build_evolution_outputs",
+        pool="spark_pool",
+        retries=1,
+        retry_delay=timedelta(minutes=2),
+        execution_timeout=timedelta(minutes=45),
+        do_xcom_push=True,
+        bash_command=COMMON_ENV_PREAMBLE
+        + dedent(
+            """\
+            PREFLIGHT_JSON='{{ ti.xcom_pull(task_ids="preflight_check") }}'
+            GRAPH_JSON='{{ ti.xcom_pull(task_ids="build_and_validate_graph") }}'
+            ANALYTICS_JSON='{{ ti.xcom_pull(task_ids="compute_graph_metrics") }}'
+            eval "$(python - <<'PY' "${PREFLIGHT_JSON}" "${GRAPH_JSON}" "${ANALYTICS_JSON}"
+            import json, shlex, sys
+            pf = json.loads(sys.argv[1])
+            gr = json.loads(sys.argv[2])
+            an = json.loads(sys.argv[3])
+            print(f"HDFS_URI={shlex.quote(pf['hdfs_uri'])}")
+            print(f"EVOLUTION_RUN_ID={shlex.quote(pf['evolution_run_id'])}")
+            print(f"GRAPH_RUN_ID={shlex.quote(gr['graph_run_id'])}")
+            print(f"GRAPH_MANIFEST={shlex.quote(gr['graph_manifest'])}")
+            print(f"ANALYTICS_RUN_ID={shlex.quote(an['analytics_run_id'])}")
+            print(f"ANALYTICS_LATEST={shlex.quote(an['analytics_latest'])}")
+            PY
+            )"
+
+            HDFS_ROOT="{{ params.hdfs_root }}"
+            SHARED_ROOT="{{ params.shared_root }}"
+            DRIVER_MEMORY="{{ params.driver_memory }}"
+            SHUFFLE_PARTITIONS="{{ params.shuffle_partitions }}"
+            MIN_TERM_PAPERS="{{ params.min_term_papers }}"
+            MAX_TERMS="{{ params.max_terms }}"
+            TOP_K_PAPERS="{{ params.top_k_papers }}"
+
+            EVOLUTION_ROOT="${HDFS_URI}${HDFS_ROOT}/evolution"
+            EVOLUTION_REPORTS="${SHARED_ROOT}/reports/evolution/${GRAPH_RUN_ID}"
+            mkdir -p "${EVOLUTION_REPORTS}"
+            LOG_FILE="${EVOLUTION_REPORTS}/${EVOLUTION_RUN_ID}.log"
+
+            EVOLUTION_MANIFEST="$(
+              python -m scripts.evolution.pipeline \
+                --graph-manifest "${GRAPH_MANIFEST}" \
+                --analytics-latest "${ANALYTICS_LATEST}" \
+                --output-root "${EVOLUTION_ROOT}" \
+                --reports-dir "${EVOLUTION_REPORTS}" \
+                --output-format parquet \
+                --master yarn \
+                --driver-memory "${DRIVER_MEMORY}" \
+                --shuffle-partitions "${SHUFFLE_PARTITIONS}" \
+                --min-term-papers "${MIN_TERM_PAPERS}" \
+                --max-terms "${MAX_TERMS}" \
+                --top-k-papers "${TOP_K_PAPERS}" \
+                --run-id "${EVOLUTION_RUN_ID}" \
+                2> "${LOG_FILE}"
+            )"
+
+            if [ -z "${EVOLUTION_MANIFEST}" ]; then
+              echo "ERROR: Evolution CLI returned empty manifest path. Check ${LOG_FILE}" >&2
+              tail -n 40 "${LOG_FILE}" >&2 || true
+              exit 1
+            fi
+
+            hdfs dfs -test -e "${EVOLUTION_MANIFEST}"
+            EVO_CONTENT="$(hdfs dfs -cat "${EVOLUTION_MANIFEST}")"
+
+            python - <<'PY' "${EVO_CONTENT}" "${EVOLUTION_MANIFEST}" "${GRAPH_RUN_ID}" "${ANALYTICS_RUN_ID}" "${LOG_FILE}"
+            import json, sys
+            m = json.loads(sys.argv[1])
+            manifest_path, expected_graph_run, expected_analytics_run, log_file = sys.argv[2:6]
+
+            allowed = {"SUCCESS", "SUCCESS_WITH_WARNINGS"}
+            if m.get("status") not in allowed:
+                print(f"ERROR: Evolution manifest status {m.get('status')!r} not in {sorted(allowed)}", file=sys.stderr)
+                sys.exit(2)
+            if m.get("graph_run_id") != expected_graph_run:
+                print(
+                    f"ERROR: Evolution graph_run_id={m.get('graph_run_id')!r} != {expected_graph_run!r}",
+                    file=sys.stderr,
+                )
+                sys.exit(2)
+            if m.get("analytics_run_id") != expected_analytics_run:
+                print(
+                    f"ERROR: Evolution analytics_run_id={m.get('analytics_run_id')!r} != {expected_analytics_run!r}",
+                    file=sys.stderr,
+                )
+                sys.exit(2)
+
+            print(json.dumps({
+                "evolution_run_id": m.get("run_id"),
+                "evolution_manifest": manifest_path,
+                "status": m.get("status"),
+                "graph_run_id": m.get("graph_run_id"),
+                "analytics_run_id": m.get("analytics_run_id"),
+                "counts": m.get("counts", {}),
+                "year_min": m.get("year_min"),
+                "year_max": m.get("year_max"),
+                "log_file": log_file,
+            }))
+            PY
+            """
+        ),
+    )
+
+    t_dashboard_check = BashOperator(
+        task_id="dashboard_readiness_check",
+        retries=0,
+        execution_timeout=timedelta(minutes=5),
+        do_xcom_push=True,
+        bash_command=COMMON_ENV_PREAMBLE
+        + dedent(
+            """\
+            EVOLUTION_JSON='{{ ti.xcom_pull(task_ids="build_evolution_outputs") }}'
+            EVOLUTION_MANIFEST="$(python - <<'PY' "${EVOLUTION_JSON}"
+            import json, sys
+            print(json.loads(sys.argv[1])["evolution_manifest"])
+            PY
+            )"
+
+            python -m scripts.evolution.dashboard \
+              --check \
+              --manifest "${EVOLUTION_MANIFEST}" >&2
+
+            python - <<'PY' "${EVOLUTION_MANIFEST}"
+            import json, sys
+            print(json.dumps({"dashboard_check": "PASS", "evolution_manifest": sys.argv[1]}))
+            PY
+            """
+        ),
+    )
+
+    t_lineage_summary = BashOperator(
+        task_id="publish_run_lineage_summary",
+        retries=0,
+        execution_timeout=timedelta(minutes=5),
+        do_xcom_push=True,
+        bash_command=COMMON_ENV_PREAMBLE
+        + dedent(
+            """\
+            SHARED_ROOT="{{ params.shared_root }}"
+            PREFLIGHT_JSON='{{ ti.xcom_pull(task_ids="preflight_check") }}'
+            HANDOFF_JSON='{{ ti.xcom_pull(task_ids="verify_and_publish_handoff") }}'
+            GRAPH_JSON='{{ ti.xcom_pull(task_ids="build_and_validate_graph") }}'
+            ANALYTICS_JSON='{{ ti.xcom_pull(task_ids="compute_graph_metrics") }}'
+            EVOLUTION_JSON='{{ ti.xcom_pull(task_ids="build_evolution_outputs") }}'
+            DASHBOARD_JSON='{{ ti.xcom_pull(task_ids="dashboard_readiness_check") }}'
+
+            python - <<'PY' "${SHARED_ROOT}" "{{ dag.dag_id }}" "{{ run_id }}" \
+              "${PREFLIGHT_JSON}" "${HANDOFF_JSON}" "${GRAPH_JSON}" \
+              "${ANALYTICS_JSON}" "${EVOLUTION_JSON}" "${DASHBOARD_JSON}"
+            import json, os, sys
+            from datetime import datetime, timezone
+
+            shared_root, dag_id, dag_run_id = sys.argv[1:4]
+            preflight, handoff, graph, analytics, evolution, dashboard = [
+                json.loads(x) for x in sys.argv[4:10]
+            ]
+
+            summary = {
+                "dag_id": dag_id,
+                "dag_run_id": dag_run_id,
+                "completed_at_utc": datetime.now(timezone.utc).isoformat(),
+                "code_revision": preflight.get("code_revision"),
+                "preflight": preflight,
+                "handoff": handoff,
+                "graph": graph,
+                "analytics": analytics,
+                "evolution": evolution,
+                "dashboard": dashboard,
+            }
+
+            out_dir = os.path.join(shared_root, "reports", "orchestration", preflight["safe_run_id"])
+            os.makedirs(out_dir, exist_ok=True)
+            out_path = os.path.join(out_dir, "lineage_summary.json")
+            with open(out_path, "w", encoding="utf-8") as fh:
+                json.dump(summary, fh, indent=2, ensure_ascii=False)
+
+            print(json.dumps({"lineage_summary_path": out_path, "status": "SUCCESS"}))
+            PY
+            """
+        ),
+    )
+
+    (
+        t_preflight
+        >> t_prepare_data
+        >> t_verify_publish_handoff
+        >> t_build_graph
+        >> t_graph_analytics
+        >> t_evolution
+        >> t_dashboard_check
+        >> t_lineage_summary
+    )

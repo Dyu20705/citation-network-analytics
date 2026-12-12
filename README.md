@@ -1,12 +1,22 @@
 # Citation Network Analytics
 
-> **Pipeline kỹ thuật dữ liệu và xây dựng đồ thị có khả năng tái lập cho mạng trích dẫn khoa học.**
+> **Pipeline kỹ thuật dữ liệu, xây dựng đồ thị, phân tích ảnh hưởng và tiến hóa công nghệ có khả năng tái lập cho mạng trích dẫn khoa học.**
 
-Citation Network Analytics xử lý bộ dữ liệu **AMiner DBLP-Citation-network V10**, chuẩn hóa siêu dữ liệu (metadata) bài báo và quan hệ trích dẫn thành dữ liệu chuẩn (canonical), sau đó xây dựng đồ thị trích dẫn có hướng (directed citation graph) bằng **PySpark + Hadoop FileSystem/HDFS**.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) · **Bộ dữ liệu:** AMiner DBLP-Citation-network V10 (`3,079,007` bài báo · `25,166,994` cạnh nội bộ) · **Data Contract:** `v1.0.0` · **Kiến trúc:** HDFS + YARN + Apache Spark ([ADR-0001](docs/adr/0001-standardize-on-hdfs-yarn-spark-drop-java-mapreduce.md))
 
-Mục tiêu là tạo ra dữ liệu đồ thị có **schema tường minh, nguồn gốc dữ liệu (provenance), kiểm định (validation) và khả năng tái lập**. Tầng hạ lưu hiện có phân tích đồ thị (graph analytics) và [phân tích tiến hóa theo năm xuất bản / dashboard](docs/evolution/dashboard_guide.md). Kết quả kiểm chứng cục bộ và phạm vi HDFS/YARN chưa xác minh được ghi tách biệt trong báo cáo của từng module.
+Citation Network Analytics xử lý bộ dữ liệu **AMiner DBLP-Citation-network V10**, chuẩn hóa siêu dữ liệu (metadata) bài báo và quan hệ trích dẫn thành dữ liệu chuẩn (canonical), xây dựng đồ thị trích dẫn có hướng bằng **PySpark + HDFS/YARN**, tính toán phân bố bậc và **PageRank hội tụ**, sau đó tổng hợp xu hướng tiến hóa theo năm xuất bản cùng [giao diện Dashboard không phụ thuộc thư viện ngoài](docs/evolution/dashboard_guide.md).
 
-[Trung tâm tài liệu](docs/README.md) · [Bắt đầu nhanh](docs/getting-started.md) · [Xử lý sự cố](docs/troubleshooting.md) · [Hướng dẫn đóng góp](CONTRIBUTING.md)
+[Trung tâm tài liệu](docs/README.md) · [Bắt đầu nhanh](docs/getting-started.md) · [Kết quả Cloud](results/cloud_snapshot_20261210/CLOUD_RESULTS_SUMMARY.md) · [Chốt dự án & Hướng dẫn chụp ảnh](docs/release/project-closure-and-evidence-guide.md) · [Xử lý sự cố](docs/troubleshooting.md) · [Đóng góp](CONTRIBUTING.md)
+
+---
+
+## Xem trước Dashboard (Dashboard Preview)
+
+> **Vị trí ảnh minh chứng cho Owner:** sau khi chụp ảnh Dashboard hoàn thiện theo [Hướng dẫn chụp ảnh minh chứng](docs/release/project-closure-and-evidence-guide.md), hãy lưu tệp ảnh đúng đường dẫn `docs/assets/dashboard-overview.png` — ảnh sẽ tự động hiển thị ngay tại khung bên dưới trên GitHub.
+
+![Citation Network Analytics — Dashboard Tổng quan](docs/assets/dashboard-overview.png)
+
+*Hình 1: Giao diện tổng quan Citation Network Analytics Dashboard (KPI toàn kho `3,079,007` bài báo / `25,166,994` cạnh nội bộ, phân phối bậc / tiến hóa theo năm, xếp hạng ảnh hưởng và bảng truy vết nguồn gốc).*
 
 ---
 
@@ -16,22 +26,24 @@ Mục tiêu là tạo ra dữ liệu đồ thị có **schema tường minh, ngu
 - [Cách hệ thống hoạt động](#cách-hệ-thống-hoạt-động)
 - [Khởi chạy nhanh](#khởi-chạy-nhanh)
 - [Cấu trúc repository](#cấu-trúc-repository)
-- [Trạng thái triển khai](#trạng-thái-triển-khai)
+- [Trạng thái triển khai & Bằng chứng thực thi](#trạng-thái-triển-khai--bằng-chứng-thực-thi)
+- [Chốt dự án, Phát hành & Lưu trữ](#chốt-dự-án-phát-hành--lưu-trữ)
 - [Đóng góp](#đóng-góp)
 - [Tài liệu](#tài-liệu)
 - [Dữ liệu và khả năng tái lập](#dữ-liệu-và-khả-năng-tái-lập)
+- [Giấy phép (License)](#giấy-phép-license)
 
 ## Tổng quan 30 giây
 
 | Câu hỏi | Trả lời |
 |---|---|
-| **Miền bài toán** | Mạng trích dẫn bài báo khoa học |
-| **Bộ dữ liệu** | AMiner DBLP-Citation-network V10 |
-| **Đầu vào** | Siêu dữ liệu bài báo thô và danh sách tham chiếu ở định dạng JSONL |
-| **Xử lý dữ liệu** | Pipeline Python streaming + chỉ mục lưu trên đĩa bằng SQLite |
-| **Tầng đồ thị** | Kiểm định bằng PySpark và hiện thực hóa trên Hadoop FileSystem / HDFS |
-| **Đầu ra** | Bản ghi bài báo chuẩn, cạnh trích dẫn có hướng, lượt chạy đồ thị (graph runs), manifest và báo cáo kiểm định |
-| **Phạm vi hiện tại** | Các module kỹ thuật dữ liệu, dựng đồ thị, phân tích đồ thị và tiến hóa/dashboard; mức độ xác minh triển khai phụ thuộc từng lượt chạy |
+| **Miền bài toán** | Phân tích mạng trích dẫn bài báo khoa học quy mô lớn |
+| **Bộ dữ liệu** | AMiner DBLP-Citation-network V10 (`3,079,007` bài báo, `25,166,994` cạnh trích dẫn nội bộ) |
+| **Stage A — Xử lý dữ liệu** | Pipeline Python 3.11+ streaming + chỉ mục lưu đĩa bằng SQLite (`scripts/prepare_graph_data.py`) |
+| **Stage B — Xây dựng đồ thị** | Kiểm định & hiện thực hóa bằng PySpark trên Hadoop FileSystem / HDFS (`scripts/graph/`) |
+| **Stage C — Phân tích đồ thị** | Bậc nút (in/out/total), PageRank lặp hội tụ (`tol=1e-6`), so sánh xếp hạng, cộng đồng tùy chọn (`scripts/analytics/`) |
+| **Stage D — Tiến hóa & Dashboard** | Tổng hợp cohort theo năm, xu hướng thuật ngữ/chủ đề trên PySpark + Dashboard HTTP thuần Python (`scripts/evolution/`) |
+| **Chốt dự án & Phát hành** | Cổng kiểm định fail-closed (`scripts/release/`) + GitHub Actions Release & Archival Deployment (`.github/workflows/release-closure.yml`) |
 
 **Toàn cảnh pipeline**
 
@@ -39,25 +51,19 @@ Mục tiêu là tạo ra dữ liệu đồ thị có **schema tường minh, ngu
 AMiner V10 raw JSONL
         |
         v
-Python streaming parser + normalizer
-        |
+[Stage A] Python streaming parser + normalizer + chỉ mục SQLite
+        |   -> JSONL chuẩn (Data Contract v1.0.0) + manifest + SHA-256
         v
-Chỉ mục SQLite phân giải tham chiếu
-        |
+[Stage B] PySpark preflight + kiểm định bất biến + hiện thực hóa đồ thị trên HDFS
+        |   -> Lượt chạy bất biến (_staging -> runs / failed) + graph_manifest.json
         v
-JSONL chuẩn (Data Contract v1.0.0)
-        |
+[Stage C] PySpark Graph Analytics trên YARN (Degree, PageRank hội tụ, Ranking Comparison)
+        |   -> paper_metrics Parquet + latest.json + báo cáo phân tích
         v
-PySpark preflight + kiểm định đồ thị
-        |
+[Stage D] PySpark Evolution Analytics + Dashboard HTTP (cohort theo năm, thuật ngữ/chủ đề)
+        |   -> evolution_manifest.json + dashboard_bundle.json + giao diện web
         v
-Hiện thực hóa đồ thị trên Hadoop FileSystem / HDFS
-        |
-        v
-Lượt chạy bất biến + manifest + báo cáo
-        |
-        v
-Graph analytics → Bảng tiến hóa / dashboard
+[Closure] Kiểm định đủ Stage A-D & Airflow -> Tag (v1.0.0 / project-final) -> GitHub Release & Deployment
 ~~~
 
 **Ngữ nghĩa đồ thị:** mỗi cạnh hướng từ bài báo đi trích dẫn tới bài báo được trích dẫn.
@@ -69,36 +75,44 @@ citing_paper_id  ─────>  cited_paper_id
 
 ## Cách hệ thống hoạt động
 
-Phần triển khai cốt lõi gồm hai giai đoạn xử lý chính (trước tầng phân tích và tiến hóa).
-
-### 1. Kỹ thuật dữ liệu (Data Engineering)
+### 1. Stage A — Kỹ thuật dữ liệu (Data Engineering)
 
 Điểm vào: `scripts/prepare_graph_data.py`
 
-- Đọc tệp JSONL AMiner theo luồng (streaming), không nạp toàn bộ bộ dữ liệu vào RAM.
-- Chuẩn hóa siêu dữ liệu bài báo theo Data Contract v1.0.0.
-- Dùng SQLite làm chỉ mục trên đĩa để tra cứu bài báo/tham chiếu và phát hiện trùng lặp.
-- Sinh bản ghi bài báo chuẩn (`papers_clean.jsonl`) và cạnh trích dẫn nội bộ (`citation_edges_internal.jsonl`).
-- Lưu giữ bản ghi lỗi cú pháp, trùng lặp xung đột và mục tham chiếu không hợp lệ vào vùng cách ly (`quarantine/`).
-- Tách riêng các đích tham chiếu chưa phân giải (`reference_targets_unresolved.jsonl`) để đối soát.
-- Xuất báo cáo chất lượng dữ liệu, checksum SHA-256, số lượng bản ghi và tệp `manifest.json`.
+- Đọc tệp JSONL AMiner theo luồng (streaming), không nạp toàn bộ bộ dữ liệu nhiều GB vào RAM.
+- Chuẩn hóa siêu dữ liệu bài báo theo [Data Contract v1.0.0](docs/data/data-contract-v1.md).
+- Dùng SQLite làm chỉ mục trên đĩa để tra cứu bài báo/tham chiếu và phát hiện trùng lặp xung đột.
+- Sinh `papers_clean.jsonl`, `citation_edges_internal.jsonl`, cách ly bản ghi lỗi vào `quarantine/` và tách riêng đích chưa phân giải (`reference_targets_unresolved.jsonl`).
+- Xuất báo cáo chất lượng dữ liệu, checksum SHA-256, số lượng bản ghi và `manifest.json`.
 
-### 2. Xây dựng đồ thị (Graph Construction)
+### 2. Stage B — Xây dựng đồ thị (Graph Construction)
 
 Điểm vào: `python -m scripts.graph.pipeline`
 
-- Phân giải danh sách tệp đầu vào từ manifest bàn giao chuẩn.
-- Kiểm tra danh tính đầu vào, kích thước byte, checksum SHA-256, số lượng bản ghi, schema và mã hóa ký tự (UTF-8, LF).
-- Dùng schema Spark tường minh để đọc nút và cạnh.
-- Kiểm định tính duy nhất của nút, tính hợp lệ của hai đầu mút, cạnh trùng lặp, vòng lặp tự thân (self-loop) và các bất biến đồ thị.
-- Ghi dữ liệu đồ thị và báo cáo theo vòng đời `_staging/` → `runs/` (công bố bất biến) hoặc `failed/`.
-- Gán `run_id` duy nhất và bảo toàn báo cáo chẩn đoán cho các lượt chạy thất bại hoặc bị chặn.
+- Phân giải đầu vào từ `manifest.json` bàn giao chuẩn và kiểm tra tiền điều kiện (checksum SHA-256, byte size, số dòng, UTF-8/LF, schema).
+- Dùng schema Spark tường minh để kiểm định tính duy nhất của nút, tính hợp lệ của hai đầu mút, cạnh trùng lặp và self-loop.
+- Công bố lượt chạy nguyên tử theo vòng đời `_staging/` → `runs/` (bất biến) hoặc `failed/` (lưu đầy đủ chẩn đoán).
+
+### 3. Stage C — Phân tích đồ thị phân tán (Graph Analytics)
+
+Điểm vào: `python -m scripts.analytics.pipeline`
+
+- Tính `in_degree`, `out_degree`, `total_degree`, nút cô lập, nút dangling và phân vị bậc trên PySpark/YARN.
+- Chạy PageRank lặp tối ưu bằng ánh xạ ID nội bộ `int64`, hỗ trợ `--strict-convergence` (đã xác minh hội tụ trên toàn bộ đồ thị full V10 ở vòng `50` với `L1 = 8.840672e-07 < 1e-6`).
+- So sánh xếp hạng giữa `n_citation_source`, `in_degree`, `pagerank` và hỗ trợ tùy chọn Label Propagation.
+
+### 4. Stage D — Tiến hóa công nghệ & Dashboard
+
+Điểm vào: `python -m scripts.evolution.pipeline` và `python -m scripts.evolution.dashboard`
+
+- Tổng hợp thống kê theo năm xuất bản (`yearly_metrics`), xu hướng thuật ngữ (`term_yearly_trends`, `term_summary`), chủ đề (`topic_yearly_trends`) và bài báo tiêu biểu (`top_papers`) kèm kiểm soát kích thước bundle an toàn (fail-closed).
+- Cung cấp Dashboard HTTP dùng thư viện chuẩn Python: hỗ trợ cả chế độ đọc trực tiếp báo cáo đã commit trên Git (`python -m scripts.evolution.dashboard`) và chế độ đọc bundle đầy đủ từ Stage D (`--manifest` / `--latest`).
 
 Các đặc tả có hiệu lực cao nhất là [Data Contract v1.0.0](docs/data/data-contract-v1.md), [Graph Data Contract](docs/graph/graph_data_contract.md) và [Graph Storage Layout](docs/graph/graph_storage_layout.md).
 
 ## Khởi chạy nhanh
 
-Hướng dẫn này chuẩn bị môi trường Python phát triển cục bộ và chạy nhóm kiểm thử nhẹ. Bước này **không** cài đặt Hadoop, HDFS, dịch vụ Spark hay Airflow.
+Hướng dẫn này chuẩn bị môi trường Python phát triển cục bộ và chạy bộ kiểm thử nhẹ (không cài đặt Hadoop, HDFS, Spark hay Airflow).
 
 **Yêu cầu:** Git và Python 3.11+.
 
@@ -123,73 +137,111 @@ source .venv/bin/activate
 .\.venv\Scripts\Activate.ps1
 ~~~
 
-Chạy nhóm kiểm thử Python thuần:
+Chạy toàn bộ kiểm thử Python thuần:
 
 ~~~bash
 python -m pytest -v \
   tests/test_prepare_graph_data.py \
   tests/graph/test_run_manager.py \
-  tests/graph/test_preview.py
+  tests/graph/test_preview.py \
+  tests/evolution/test_dashboard.py \
+  tests/evolution/test_repository_reports.py \
+  tests/release/test_closure_readiness.py
 ~~~
 
-Để chạy kiểm thử Spark cục bộ, cài đặt nhóm dependency PySpark của repository và cấu hình Java:
+Khởi chạy nhanh Dashboard chế độ báo cáo đã commit (chỉ cần Python 3.11+ & Git):
+
+~~~bash
+python -m scripts.evolution.dashboard --check
+python -m scripts.evolution.dashboard
+# Mở http://127.0.0.1:8080 trên trình duyệt
+~~~
+
+Để chạy thêm bộ kiểm thử PySpark cục bộ (yêu cầu Java 17):
 
 ~~~bash
 python scripts/setup_env.py --with-spark
-java -version
-python -c "import pyspark; print(pyspark.__version__)"
+python -m pytest -v \
+  tests/graph/test_validation.py \
+  tests/graph/test_stats.py \
+  tests/graph/test_pipeline_integration.py \
+  tests/analytics/test_analytics.py \
+  tests/evolution/test_spark_transformations.py
 ~~~
 
-Để xem hướng dẫn cài đặt đầy đủ, chuẩn bị bộ dữ liệu, xử lý dữ liệu và chạy đồ thị trên HDFS, đọc [Hướng dẫn bắt đầu](docs/getting-started.md). Khi gặp lỗi, tham khảo [Hướng dẫn xử lý sự cố](docs/troubleshooting.md).
+Xem hướng dẫn đầy đủ tại [Hướng dẫn bắt đầu](docs/getting-started.md) và [Hướng dẫn xử lý sự cố](docs/troubleshooting.md).
 
 ## Cấu trúc repository
 
 | Đường dẫn | Vai trò |
 |---|---|
-| [`.github/`](.github/CONFIGURATION.md) | GitHub Actions CI, mẫu PR và cấu hình tự động hóa repository |
-| [`data/`](data/README.md) | Siêu dữ liệu bộ dữ liệu, nguồn gốc (provenance), manifest và checksum |
-| [`docs/`](docs/README.md) | Trung tâm tài liệu, contract, hướng dẫn cài đặt và runbook vận hành |
-| [`ops/ec2/`](docs/cloud/ec2-operations-runbook.md) | Script kiểm tra sức khỏe và xác minh dịch vụ trên máy chủ EC2 dùng chung |
-| [`reports/`](reports/README.md) | Quyết định contract, kiểm toán dữ liệu và bằng chứng thực thi |
-| [`results/`](results/README.md) | Ảnh chụp kết quả chạy cloud đã chọn lọc và vùng đầu ra runtime bị gitignore (`results/generated/`) |
-| [`scripts/`](scripts/README.md) | CLI Python và mã nguồn các tầng data / graph / analytics / evolution |
-| [`tests/`](tests/README.md) | Kiểm thử đơn vị, kiểm thử đồ thị/phân tích/tiến hóa và bộ dữ liệu fixture tổng hợp |
+| [`.github/`](.github/CONFIGURATION.md) | GitHub Actions CI (`ci.yml`), workflow chốt dự án (`release-closure.yml`), `CODEOWNERS` và mẫu PR |
+| [`data/`](data/README.md) | Siêu dữ liệu bộ dữ liệu, nguồn gốc (provenance), manifest và checksum SHA-256 |
+| [`docs/`](docs/README.md) | Trung tâm tài liệu, contract, ADR, runbook cloud, hướng dẫn chốt dự án & chụp ảnh |
+| [`docs/assets/`](docs/assets/README.md) | Thư mục lưu ảnh minh chứng Dashboard / Airflow / Spark hiển thị trên README |
+| [`ops/ec2/`](docs/cloud/ec2-operations-runbook.md) | Script kiểm tra sức khỏe và xác minh dịch vụ HDFS/YARN/Spark/Airflow trên EC2 |
+| [`reports/`](reports/README.md) | Ma trận quyết định contract, kiểm toán dữ liệu, báo cáo đồ thị/phân tích/tiến hóa |
+| [`results/`](results/README.md) | Ảnh chụp kết quả chạy cloud đã chọn lọc và vùng đầu ra tạm (`results/generated/`) |
+| [`scripts/`](scripts/README.md) | CLI và mã nguồn các tầng `aminer_v10`, `graph`, `analytics`, `evolution` và `release` |
+| [`tests/`](tests/README.md) | Bộ kiểm thử Python thuần, PySpark, cổng chốt dự án và fixture tổng hợp |
 
 Các tệp quan trọng ở thư mục gốc:
 
 | Tệp | Mục đích |
 |---|---|
-| `README.md` | Giới thiệu 30 giây và điểm vào chính của dự án |
+| `README.md` | Tổng quan dự án, ảnh xem trước Dashboard và điểm vào chính |
+| `LICENSE` | Giấy phép mã nguồn mở MIT License |
+| `CHANGELOG.md` | Lịch sử các mốc thay đổi theo chuẩn Keep a Changelog |
+| `CITATION.cff` | Siêu dữ liệu trích dẫn học thuật cho nút *Cite this repository* trên GitHub |
+| `SECURITY.md` | Chính sách bảo mật, quy tắc ẩn định danh cloud và cách báo cáo lỗ hổng |
 | `CONTRIBUTING.md` | Quy trình tạo nhánh, commit, kiểm thử và mở PR |
 | `AGENTS.md` | Quy tắc kỹ thuật và thứ tự nguồn chân lý cho thành viên & AI agent |
-| `requirements-test.txt` | Danh sách dependency gọn nhẹ cho kiểm thử Python |
-| `requirements-spark.txt` | Nhóm dependency cho kiểm thử PySpark |
+| `requirements-test.txt` | Dependency gọn nhẹ cho kiểm thử Python thuần |
+| `requirements-spark.txt` | Dependency cho kiểm thử PySpark cục bộ |
 | `.gitignore` | Loại trừ bộ dữ liệu runtime, môi trường ảo và đầu ra tự sinh khỏi Git |
 
-Mỗi thư mục chính đều có tệp README cục bộ mô tả trách nhiệm và trạng thái hiện tại.
+Mỗi thư mục chính đều có tệp `README.md` cục bộ mô tả trách nhiệm và trạng thái hiện hành.
 
-## Trạng thái triển khai
+## Trạng thái triển khai & Bằng chứng thực thi
 
-Bảng này mô tả mã nguồn và báo cáo đang được theo dõi trong repository. Đây **không phải** trạng thái trực tiếp (live) của EC2, HDFS hay hệ thống Airflow bên ngoài.
+Bảng này phản ánh mã nguồn và bằng chứng hiện đang được theo dõi trong repository (không phải trạng thái trực tiếp của máy chủ EC2 bên ngoài):
 
-| Hạng mục | Trạng thái |
-|---|---|
-| Nguồn gốc bộ dữ liệu (provenance) | Đã lưu manifest và SHA-256 cho gói dữ liệu thô |
-| Canonical Data Contract | Data Contract v1.0.0 đã được phê duyệt |
-| Kỹ thuật dữ liệu (DE) | Đã triển khai parser streaming, normalizer, chỉ mục SQLite, báo cáo chất lượng và quarantine |
-| Dữ liệu bàn giao chuẩn | Báo cáo ghi nhận đã hoàn tất bàn giao v1.0.0; tệp dữ liệu lớn nằm ngoài Git |
-| Xây dựng đồ thị (Graph) | Đã triển khai PySpark preflight, kiểm định, hiện thực hóa, quản lý lượt chạy và thống kê đồ thị |
-| Kiểm thử tự động | Đã có bộ test Python/PySpark và fixture tổng hợp chạy trên CI |
-| Hadoop MapReduce / Java | Đã ngừng sử dụng theo [ADR-0001](docs/adr/0001-standardize-on-hdfs-yarn-spark-drop-java-mapreduce.md); tầng Hadoop chuẩn hóa trên HDFS + YARN + Apache Spark (đã gỡ `pom.xml` và `src/`) |
-| Degree / PageRank / xếp hạng / cộng đồng | `scripts/analytics/` triển khai degree, PageRank hội tụ và P1 Label Propagation tùy chọn; xem [schema và runbook](docs/graph/graph_analytics_schema.md) |
-| Tiến hóa công nghệ / phân tích xu hướng | Đã có bảng cohort/term/topic trên PySpark và dashboard Python; xem [hướng dẫn chạy](docs/evolution/dashboard_guide.md) và [giới hạn kiểm chứng](reports/evolution/limitations.md) |
-| Điều phối bằng Airflow | Chưa có DAG Airflow nào được commit trong repository |
+| Hạng mục | Trạng thái | Bằng chứng / Tài liệu |
+|---|---|---|
+| Nguồn gốc bộ dữ liệu (provenance) | Hoàn tất | [data/manifests/](data/manifests/README.md) · [provenance.md](docs/data/provenance.md) |
+| Canonical Data Contract | Đã phê duyệt (`v1.0.0`) | [data-contract-v1.md](docs/data/data-contract-v1.md) |
+| Stage A — Data Engineering | Đã xác minh trên cloud (`3,079,007` bài báo, `25,166,994` cạnh, `0` lỗi) | [CLOUD_RESULTS_SUMMARY.md](results/cloud_snapshot_20261210/CLOUD_RESULTS_SUMMARY.md) |
+| Stage B — Spark Graph Construction | Đã xác minh trên cloud (`SUCCESS` / `PASS`, 27 node + 23 edge parts) | [CLOUD_RESULTS_SUMMARY.md](results/cloud_snapshot_20261210/CLOUD_RESULTS_SUMMARY.md) · [reports/graph/](reports/graph/README.md) |
+| Stage C — PySpark Graph Analytics | Đã xác minh trên cloud (**`CONVERGED`** tại iter `50`, `L1=8.84e-7`, `warnings=[]`) | [stage_c_analytics_execution_report.md](results/cloud_snapshot_20261210/stage_c_analytics_execution_report.md) |
+| Stage D — Evolution & Dashboard | Mã nguồn + kiểm thử đã sẵn sàng; **chờ bằng chứng full-cloud** trong snapshot mới nhất | [dashboard_guide.md](docs/evolution/dashboard_guide.md) · [limitations.md](reports/evolution/limitations.md) |
+| Điều phối Apache Airflow | Chưa có bằng chứng chạy DAG hoàn tất trong snapshot commit (`2026-12-10`) | Cổng chặn bắt buộc trong `scripts/release/check_closure_readiness.py` |
+| Hadoop MapReduce / Java thuần | Đã ngừng sử dụng (gỡ `pom.xml`, `src/`) | [ADR-0001](docs/adr/0001-standardize-on-hdfs-yarn-spark-drop-java-mapreduce.md) |
+| Tự động hóa CI & Chốt dự án | Đã có CI (`ci.yml`), cổng chốt fail-closed và workflow `release-closure.yml` | [.github/workflows/](.github/workflows/README.md) · [scripts/release/](scripts/release/README.md) |
 
-Báo cáo thực thi toàn bộ dữ liệu trước đây ghi nhận **3.079.007 nút** và **25.166.994 cạnh nội bộ** trong môi trường thử nghiệm WSL/Spark/HDFS (xem [Spark Execution Report](reports/graph/spark_execution_report.md)), cùng bản chụp thực thi cloud đã xác minh tại [results/cloud_snapshot_20261210/CLOUD_RESULTS_SUMMARY.md](results/cloud_snapshot_20261210/CLOUD_RESULTS_SUMMARY.md). Luôn xem các báo cáo này như bằng chứng gắn với ngữ cảnh lượt chạy cụ thể, không mặc nhiên suy diễn cho trạng thái hạ tầng hiện tại.
+## Chốt dự án, Phát hành & Lưu trữ
+
+Quy trình tạo **Tag → GitHub Release → Deployment lưu trữ → Dừng dự án vĩnh viễn** được thiết kế theo cơ chế **fail-closed** và chỉ do **Repository Owner** tự thực thi **sau khi xác nhận Stage D đã hoàn tất và Airflow chạy ổn định không lỗi**:
+
+1. Cập nhật snapshot cloud cuối cùng (bao gồm Stage D `SUCCESS` + `dashboard_check: PASS` và Airflow `dag_run_state: success`, `failed_tasks: 0`) cùng ảnh minh chứng `docs/assets/dashboard-overview.png`.
+2. Kiểm tra cổng chốt ở chế độ chỉ đọc (`dry-run`):
+   ~~~bash
+   python -m scripts.release.finalize_project --tag v1.0.0 --final-tag project-final
+   ~~~
+3. Khi toàn bộ cổng báo **`PASS`**, Owner chạy lệnh tạo & đẩy tag chốt dự án để kích hoạt `.github/workflows/release-closure.yml`:
+   ~~~bash
+   python -m scripts.release.finalize_project \
+     --tag v1.0.0 \
+     --final-tag project-final \
+     --execute \
+     --confirm-project-closure \
+     --push
+   ~~~
+
+Chi tiết từng bước (mẫu JSON lineage cho Stage D & Airflow, hướng dẫn chụp ảnh minh chứng, khóa/archive repository và tắt tài nguyên AWS) được trình bày đầy đủ tại [Hướng dẫn Chốt dự án & Chụp ảnh Minh chứng](docs/release/project-closure-and-evidence-guide.md).
 
 ## Đóng góp
 
-Mọi đóng góp nên gắn với một GitHub Issue được giao rõ phạm vi và tiêu chí nghiệm thu.
+Mọi đóng góp nên gắn với một GitHub Issue rõ phạm vi và tiêu chí nghiệm thu. Đọc đầy đủ [CONTRIBUTING.md](CONTRIBUTING.md) và [AGENTS.md](AGENTS.md) trước khi mở Pull Request.
 
 ~~~bash
 git switch main
@@ -197,13 +249,9 @@ git pull --ff-only origin main
 git switch -c feat/short-description
 ~~~
 
-Chạy các kiểm thử liên quan, giữ phạm vi thay đổi gọn gàng, tôn trọng các contract đã phê duyệt và mở Pull Request vào `main`. Sử dụng [mẫu PR](.github/pull_request_template.md) của repository và chỉ báo cáo các lệnh/kết quả kiểm thử thực tế đã quan sát được.
-
-Đọc đầy đủ [Hướng dẫn đóng góp](CONTRIBUTING.md) trước khi gửi PR.
-
 ## Tài liệu
 
-Sử dụng [Trung tâm tài liệu](docs/README.md) để tra cứu theo chủ đề hoặc theo câu hỏi cần giải đáp.
+Sử dụng [Trung tâm tài liệu](docs/README.md) để tra cứu theo chủ đề:
 
 | Tôi muốn tìm hiểu... | Bắt đầu từ |
 |---|---|
@@ -212,19 +260,20 @@ Sử dụng [Trung tâm tài liệu](docs/README.md) để tra cứu theo chủ 
 | Quy trình xử lý dữ liệu thô sang dữ liệu chuẩn | [Hướng dẫn sử dụng bộ xử lý](docs/data/processing_usage.md) |
 | Nút, cạnh và bất biến của đồ thị | [Graph Data Contract](docs/graph/graph_data_contract.md) |
 | Bố cục HDFS và vòng đời lượt chạy | [Graph Storage Layout](docs/graph/graph_storage_layout.md) |
-| Cách chạy và tái lập hiện thực hóa đồ thị | [Graph Pipeline Runbook](docs/graph/graph_pipeline_runbook.md) |
-| Cài đặt và thực hành end-to-end | [Hướng dẫn bắt đầu](docs/getting-started.md) |
-| Các lỗi môi trường và thực thi thường gặp | [Hướng dẫn xử lý sự cố](docs/troubleshooting.md) |
-| Những gì thực sự đã được kiểm chứng | [Danh mục báo cáo](reports/README.md) |
+| Chạy và tái lập pipeline đồ thị & phân tích | [Graph Pipeline Runbook](docs/graph/graph_pipeline_runbook.md) · [Graph Analytics Schema](docs/graph/graph_analytics_schema.md) |
+| Chạy phân tích tiến hóa và Dashboard | [Hướng dẫn Evolution & Dashboard](docs/evolution/dashboard_guide.md) |
+| Chốt dự án, tạo tag/release và chụp ảnh minh chứng | [Hướng dẫn Chốt dự án & Chụp ảnh](docs/release/project-closure-and-evidence-guide.md) |
+| Cài đặt cục bộ và xử lý sự cố | [Hướng dẫn bắt đầu](docs/getting-started.md) · [Xử lý sự cố](docs/troubleshooting.md) |
+| Những gì thực sự đã được kiểm chứng | [Danh mục báo cáo](reports/README.md) · [Kết quả Cloud](results/README.md) |
 
 ## Dữ liệu và khả năng tái lập
 
-Tuyệt đối không commit lên Git các gói dữ liệu thô, tệp JSONL đã giải nén, tập dữ liệu đã xử lý, thông tin xác thực (credentials), khóa SSH, môi trường ảo cục bộ hay đầu ra sinh ra khi chạy.
+Tuyệt đối không commit lên Git các gói dữ liệu thô, tệp JSONL/Parquet dung lượng lớn, thông tin xác thực (credentials), khóa SSH, môi trường ảo cục bộ hay định danh hạ tầng nhạy cảm. Repository chỉ lưu mã nguồn, tài liệu, manifest dung lượng nhỏ, checksum SHA-256, báo cáo đã ẩn thông tin nhạy cảm và fixture tổng hợp phục vụ kiểm thử.
 
-Repository chỉ lưu mã nguồn, tài liệu, manifest dung lượng nhỏ, checksum, báo cáo và fixture tổng hợp phục vụ kiểm thử. Với mỗi lượt xử lý hoặc dựng đồ thị, luôn bảo toàn source manifest, phiên bản contract, checksum, số lượng bản ghi, mã commit Git (`code_revision`), `run_id` và các báo cáo kiểm định theo đúng contract tương ứng.
+## Giấy phép (License)
 
-Kiểm tra [data/README.md](data/README.md), [Data Contract v1.0.0](docs/data/data-contract-v1.md) và [Graph Storage Layout](docs/graph/graph_storage_layout.md) trước khi thêm hoặc chuyển giao dữ liệu.
+Dự án được phát hành theo giấy phép **MIT License** — xem chi tiết tại tệp [LICENSE](LICENSE).
 
 ---
 
-**Bộ dữ liệu:** AMiner DBLP-Citation-network V10 · **Data Contract:** v1.0.0 · **Chiều trích dẫn:** citing_paper_id → cited_paper_id
+**Bộ dữ liệu:** AMiner DBLP-Citation-network V10 · **Data Contract:** v1.0.0 · **Chiều trích dẫn:** citing_paper_id → cited_paper_id · **Giấy phép:** MIT

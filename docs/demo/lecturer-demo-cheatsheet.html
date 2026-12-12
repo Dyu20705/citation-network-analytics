@@ -1,0 +1,1836 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CNA — Sổ tay Thao tác Demo Giảng viên (Verified Cloud &amp; Repo)</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --bg-elev: #111a2e;
+      --bg-card: #15213a;
+      --bg-code: #080f1d;
+      --border: #253659;
+      --border-soft: #1d2c4a;
+      --text: #e6eefb;
+      --text-muted: #9ab0d1;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.15);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.16);
+      --purple: #a78bfa;
+      --purple-soft: rgba(167, 139, 250, 0.16);
+      --cyan: #06b6d4;
+      --cyan-soft: rgba(6, 182, 212, 0.16);
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      --radius: 12px;
+      --mono: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    body.light {
+      --bg: #f3f6fb;
+      --bg-elev: #ffffff;
+      --bg-card: #ffffff;
+      --bg-code: #0f172a;
+      --border: #d5dfee;
+      --border-soft: #e6edf7;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --accent: #0284c7;
+      --accent-soft: rgba(2, 132, 199, 0.10);
+      --green: #15803d;
+      --green-soft: rgba(21, 128, 61, 0.12);
+      --amber: #b45309;
+      --amber-soft: rgba(180, 83, 9, 0.12);
+      --red: #b91c1c;
+      --red-soft: rgba(185, 28, 28, 0.12);
+      --purple: #6d28d9;
+      --purple-soft: rgba(109, 40, 217, 0.12);
+      --cyan: #0e7490;
+      --cyan-soft: rgba(14, 116, 144, 0.12);
+      --shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.58;
+      font-size: 15px;
+    }
+
+    /* Layout */
+    .layout {
+      display: grid;
+      grid-template-columns: 280px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    aside.sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--bg-elev);
+      border-right: 1px solid var(--border);
+      padding: 20px 16px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .brand-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .status-pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .search-box {
+      position: relative;
+    }
+    .search-box input {
+      width: 100%;
+      padding: 9px 32px 9px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13.5px;
+      outline: none;
+    }
+    .search-box input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .search-clear {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 15px;
+      display: none;
+    }
+
+    nav.toc {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    nav.toc a {
+      text-decoration: none;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      transition: background 0.15s, color 0.15s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    nav.toc a:hover, nav.toc a.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    nav.toc .toc-num {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      opacity: 0.75;
+      min-width: 20px;
+    }
+
+    .sidebar-tools {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .timer-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .timer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .timer-display {
+      font-family: var(--mono);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .timer-btns {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.08s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      text-decoration: none;
+    }
+    .btn:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #061322;
+    }
+    .btn-primary:hover {
+      background: #7dd3fc;
+      border-color: #7dd3fc;
+      color: #061322;
+    }
+    .btn-sm { padding: 4px 8px; font-size: 12px; }
+
+    /* Main Content */
+    main.content {
+      padding: 28px 36px 72px;
+      max-width: 1180px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, var(--bg-card), var(--bg-elev));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 26px;
+      box-shadow: var(--shadow);
+      margin-bottom: 24px;
+    }
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: 26px;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0 0 14px;
+      color: var(--text-muted);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .kpi {
+      background: var(--bg);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .kpi-label {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .kpi-val {
+      font-family: var(--mono);
+      font-size: 15px;
+      font-weight: 700;
+      margin-top: 3px;
+      word-break: break-all;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--mono);
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+    .b-live { background: var(--green-soft); color: var(--green); border: 1px solid rgba(34,197,94,0.35); }
+    .b-repo { background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(56,189,248,0.35); }
+    .b-hist { background: var(--amber-soft); color: var(--amber); border: 1px solid rgba(245,158,11,0.35); }
+    .b-no   { background: var(--red-soft); color: var(--red); border: 1px solid rgba(239,68,68,0.35); }
+    .b-unv  { background: var(--purple-soft); color: var(--purple); border: 1px solid rgba(167,139,250,0.35); }
+    .b-wsl  { background: var(--cyan-soft); color: var(--cyan); border: 1px solid rgba(6,182,212,0.35); }
+    .b-ec2  { background: var(--amber-soft); color: var(--amber); border: 1px solid rgba(245,158,11,0.35); }
+
+    /* Callouts */
+    .callout {
+      border-radius: var(--radius);
+      padding: 13px 16px;
+      margin: 14px 0;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      font-size: 14px;
+    }
+    .callout-danger {
+      border-color: rgba(239, 68, 68, 0.45);
+      background: var(--red-soft);
+    }
+    .callout-warn {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: var(--amber-soft);
+    }
+    .callout-info {
+      border-color: rgba(56, 189, 248, 0.4);
+      background: var(--accent-soft);
+    }
+    .callout-ok {
+      border-color: rgba(34, 197, 94, 0.4);
+      background: var(--green-soft);
+    }
+    .callout strong.title {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    /* Sections */
+    section.block {
+      margin-top: 32px;
+      scroll-margin-top: 20px;
+    }
+    section.block > h2 {
+      font-size: 21px;
+      margin: 0 0 14px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    section.block > h3 {
+      font-size: 16.5px;
+      margin: 22px 0 10px;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Cards */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      font-weight: 700;
+      font-size: 15px;
+      margin: 0;
+    }
+    .card-meta {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    /* Command Cards */
+    .cmd-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 15px 17px;
+      margin-bottom: 14px;
+    }
+    .cmd-desc {
+      font-size: 13.8px;
+      color: var(--text-muted);
+      margin: 4px 0 10px;
+    }
+    .cmd-foot {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-soft);
+      font-size: 13.2px;
+    }
+    .cmd-foot-box {
+      background: var(--bg);
+      border: 1px solid var(--border-soft);
+      border-radius: 8px;
+      padding: 9px 11px;
+    }
+    .cmd-foot-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    /* Code Blocks with Copy Button */
+    .code-wrap {
+      position: relative;
+      margin: 8px 0;
+    }
+    pre {
+      margin: 0;
+      padding: 13px 82px 13px 14px;
+      background: var(--bg-code);
+      color: #e2e8f0;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 12.8px;
+      line-height: 1.5;
+    }
+    code {
+      font-family: var(--mono);
+      font-size: 0.9em;
+      background: var(--accent-soft);
+      color: var(--accent);
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+    pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+      font-size: inherit;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #e2e8f0;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .copy-btn:hover {
+      background: #38bdf8;
+      border-color: #38bdf8;
+      color: #061322;
+    }
+    .copy-btn.copied {
+      background: #22c55e;
+      border-color: #22c55e;
+      color: #052e16;
+    }
+
+    /* Architecture Diagram */
+    .arch-diagram {
+      padding: 16px;
+      background: var(--bg-code);
+      color: #cbd5e1;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 12.6px;
+      line-height: 1.52;
+      white-space: pre;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg-card);
+      margin: 12px 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-soft);
+      vertical-align: top;
+    }
+    th {
+      background: var(--bg-elev);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    /* Checklists */
+    .checklist {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .check-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px 15px;
+      transition: border-color 0.15s, opacity 0.15s;
+    }
+    .check-item.done {
+      border-color: rgba(34, 197, 94, 0.45);
+      opacity: 0.82;
+    }
+    .check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .check-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      accent-color: var(--green);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .check-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-weight: 700;
+      font-size: 14.5px;
+    }
+    .check-body {
+      margin-top: 8px;
+      padding-left: 28px;
+    }
+
+    /* Tabs for Command Deck */
+    .tab-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      padding: 7px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #061322;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Accordion Q&A */
+    details.qa {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+    details.qa summary {
+      padding: 13px 16px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 14.5px;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    details.qa summary::-webkit-details-marker { display: none; }
+    details.qa summary::after {
+      content: "+";
+      font-family: var(--mono);
+      font-size: 18px;
+      color: var(--accent);
+    }
+    details.qa[open] summary::after { content: "−"; }
+    details.qa[open] summary {
+      border-bottom: 1px solid var(--border-soft);
+      background: var(--accent-soft);
+    }
+    .qa-body {
+      padding: 13px 16px;
+      font-size: 14px;
+    }
+
+    /* UI Launcher Cards */
+    .ui-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .ui-url {
+      font-family: var(--mono);
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .ui-url:hover { text-decoration: underline; }
+
+    .hidden-by-search { display: none !important; }
+    .search-status {
+      font-size: 12.5px;
+      color: var(--accent);
+      margin-bottom: 10px;
+      display: none;
+    }
+
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+      aside.sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+      main.content { padding: 18px 16px 56px; }
+      .cmd-foot { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      aside.sidebar, .copy-btn, .tab-bar { display: none !important; }
+      .layout { grid-template-columns: 1fr; }
+      .tab-panel { display: block !important; }
+      body { background: #fff; color: #000; }
+      .card, .cmd-card, .hero, .check-item, details.qa { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-title">CNA Demo Cockpit</div>
+        <div class="brand-sub">Citation Network Analytics · AWS EC2 + HDFS + YARN + Spark + Airflow</div>
+        <div class="status-pill-row">
+          <span class="badge b-live">9/9 HEALTHY</span>
+          <span class="badge b-live">PageRank CONVERGED</span>
+          <span class="badge b-no">LOCAL ONLY</span>
+        </div>
+      </div>
+
+      <div class="search-box">
+        <input id="globalSearch" type="text" placeholder="Tìm nhanh: pagerank, safe mode, airflow..." autocomplete="off" />
+        <button id="searchClear" class="search-clear" title="Xóa tìm kiếm">&times;</button>
+      </div>
+
+      <nav class="toc" id="toc">
+        <a href="#sec-1"><span class="toc-num">01</span> Quick Start (2 phút)</a>
+        <a href="#sec-2"><span class="toc-num">02</span> Tổng quan hệ thống</a>
+        <a href="#sec-3"><span class="toc-num">03</span> Kết nối Cloud (SSM)</a>
+        <a href="#sec-4"><span class="toc-num">04</span> Trình khởi chạy Web UI</a>
+        <a href="#sec-5"><span class="toc-num">05</span> Bộ lệnh Demo trực tiếp</a>
+        <a href="#sec-6"><span class="toc-num">06</span> Kịch bản 5–10 phút</a>
+        <a href="#sec-7"><span class="toc-num">07</span> Nếu giảng viên hỏi...</a>
+        <a href="#sec-8"><span class="toc-num">08</span> Xử lý sự cố</a>
+        <a href="#sec-9"><span class="toc-num">09</span> Dừng &amp; Dọn dẹp</a>
+        <a href="#sec-10"><span class="toc-num">10</span> Bằng chứng &amp; Giới hạn</a>
+      </nav>
+
+      <div class="sidebar-tools">
+        <div class="timer-box">
+          <div class="timer-top">
+            <span>Đồng hồ Demo (mục tiêu 5–10p)</span>
+            <span id="demoProgress">0/8 bước</span>
+          </div>
+          <div class="timer-display" id="timerDisplay">00:00</div>
+          <div class="timer-btns">
+            <button class="btn btn-sm btn-primary" id="timerToggle">Bắt đầu</button>
+            <button class="btn btn-sm" id="timerReset">Đặt lại</button>
+          </div>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-sm" id="themeToggle" style="flex:1;">Đổi Sáng / Tối</button>
+          <button class="btn btn-sm" id="resetChecks" style="flex:1;">Bỏ tick</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="content">
+      <div class="hero">
+        <h1>Sổ tay Thao tác Demo Giảng viên (Verified Live Cloud)</h1>
+        <p>
+          Tài liệu điều khiển trực tiếp (copy-paste 1 click) dành cho Project Lead (<code>duy</code>).
+          Mọi lệnh, cổng, run ID và số liệu đều được xác minh trực tiếp từ <strong>GitHub <code>origin/main</code> (<code>243269c</code>)</strong>
+          và <strong>AWS EC2 <code><EC2_INSTANCE_ID></code> (<code>ap-southeast-1</code>)</strong> lúc <code>2026-12-10T08:24Z–08:29Z</code>.
+          Đây là <strong>máy chủ phát triển đơn nút</strong>, không phải cụm production / HA.
+        </p>
+
+        <div class="status-pill-row" style="margin-bottom: 10px;">
+          <span class="badge b-live">VERIFIED_LIVE = Quan sát trực tiếp trên EC2</span>
+          <span class="badge b-repo">VERIFIED_REPOSITORY = Xác nhận từ Git/test</span>
+          <span class="badge b-hist">HISTORICAL_EVIDENCE = Báo cáo lịch sử</span>
+          <span class="badge b-no">NOT_IMPLEMENTED = Chưa chạy/chưa có</span>
+          <span class="badge b-unv">NOT_VERIFIED = Chưa kiểm thử live</span>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">EC2 Target (SSM Online)</div>
+            <div class="kpi-val"><EC2_INSTANCE_ID></div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">AMiner V10 Nodes / Edges</div>
+            <div class="kpi-val">3,079,007 / 25,166,994</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Stage C PageRank</div>
+            <div class="kpi-val" style="color:var(--green);">CONVERGED (iter 50)</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Disk `/` · RAM Avail</div>
+            <div class="kpi-val">39G/77G (51%) · 5.1Gi</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Spark History Stage C</div>
+            <div class="kpi-val">360/360 Jobs OK</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout callout-danger">
+        <strong class="title">Quy tắc an toàn bắt buộc trong buổi demo (Read-Only Demo Policy)</strong>
+        Chỉ đọc dữ liệu, mở SSM port-forwarding, và chạy/dừng tiến trình tạm phía user-space (Dashboard / HTTP server xem SVG).
+        <strong>TUYỆT ĐỐI KHÔNG CHẠY:</strong>
+        <code>hdfs namenode -format</code>, <code>start-dfs.sh</code>, <code>start-yarn.sh</code>, <code>airflow standalone</code>, <code>airflow db migrate</code>;
+        không restart dịch vụ <code>systemd</code> đang khỏe mạnh; không chạy lại Stage A/B/C full V10 trong giờ demo; không đọc/in tệp trong <code>/opt/cna/config/secrets/</code>.
+      </div>
+
+      <div id="searchStatus" class="search-status"></div>
+
+      <!-- SECTION 1: QUICK START -->
+      <section class="block" id="sec-1">
+        <h2>01. Quick Start — 2 phút trước buổi demo</h2>
+        <div class="checklist">
+          <div class="check-item searchable">
+            <label class="check-row">
+              <input type="checkbox" class="qs-check" />
+              <span class="check-head">Bước 1 — Kiểm tra AWS CLI &amp; SSM Online <span class="badge b-wsl">WSL2 Debian</span> <span class="badge b-live">VERIFIED_LIVE</span></span>
+            </label>
+            <div class="check-body">
+              <div class="code-wrap">
+                <button class="copy-btn">Copy</button>
+                <pre><code>aws sts get-caller-identity
+aws ssm describe-instance-information \
+  --region ap-southeast-1 \
+  --filters "Key=InstanceIds,Values=<EC2_INSTANCE_ID>" \
+  --query "InstanceInformationList[0].{Id:InstanceId,Ping:PingStatus,OS:PlatformName,Ver:PlatformVersion}" \
+  --output table</code></pre>
+              </div>
+              <small style="color:var(--text-muted);">Kỳ vọng: <code>Ping = Online</code>, <code>Id = <EC2_INSTANCE_ID></code>, <code>Ubuntu 24.04</code>.</small>
+            </div>
+          </div>
+
+          <div class="check-item searchable">
+            <label class="check-row">
+              <input type="checkbox" class="qs-check" />
+              <span class="check-head">Bước 2 — Mở terminal điều khiển EC2 qua SSM <span class="badge b-wsl">WSL2 Debian — Tab 1</span></span>
+            </label>
+            <div class="check-body">
+              <div class="code-wrap">
+                <button class="copy-btn">Copy</button>
+                <pre><code>aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID></code></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="check-item searchable">
+            <label class="check-row">
+              <input type="checkbox" class="qs-check" />
+              <span class="check-head">Bước 3 — Kiểm tra sức khỏe toàn bộ 9 dịch vụ <span class="badge b-ec2">EC2 SSM Shell</span> <span class="badge b-live">VERIFIED_LIVE</span></span>
+            </label>
+            <div class="check-body">
+              <div class="code-wrap">
+                <button class="copy-btn">Copy</button>
+                <pre><code>whoami &amp;&amp; id
+/opt/cna/scripts/cna-healthcheck</code></pre>
+              </div>
+              <small style="color:var(--text-muted);">Kỳ vọng: <code>OVERALL STATUS: HEALTHY</code> (9/9 active, đĩa `/` 51% &lt; 80%, HDFS safe mode OFF, 1 YARN NM RUNNING).</small>
+            </div>
+          </div>
+
+          <div class="check-item searchable">
+            <label class="check-row">
+              <input type="checkbox" class="qs-check" />
+              <span class="check-head">Bước 4 — Mở 4 tab SSM port-forwarding cho Web UI nền tảng <span class="badge b-wsl">WSL2 Debian — Tab 2..5</span></span>
+            </label>
+            <div class="check-body">
+              <div class="code-wrap">
+                <button class="copy-btn">Copy</button>
+                <pre><code># Tab 2 — Airflow UI (http://127.0.0.1:18080)
+aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
+  --document-name AWS-StartPortForwardingSession \
+  --parameters '{"portNumber":["8080"],"localPortNumber":["18080"]}'
+
+# Tab 3 — HDFS NameNode UI (http://127.0.0.1:19870)
+aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
+  --document-name AWS-StartPortForwardingSession \
+  --parameters '{"portNumber":["9870"],"localPortNumber":["19870"]}'
+
+# Tab 4 — YARN ResourceManager UI (http://127.0.0.1:18088)
+aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
+  --document-name AWS-StartPortForwardingSession \
+  --parameters '{"portNumber":["8088"],"localPortNumber":["18088"]}'
+
+# Tab 5 — Spark History Server UI (http://127.0.0.1:18180)
+aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
+  --document-name AWS-StartPortForwardingSession \
+  --parameters '{"portNumber":["18080"],"localPortNumber":["18180"]}'</code></pre>
+              </div>
+            </div>
+          </div>
+
+          <div class="check-item searchable">
+            <label class="check-row">
+              <input type="checkbox" class="qs-check" />
+              <span class="check-head">Bước 5 — Bật Project Dashboard (chế độ báo cáo Git cục bộ, cổng 18090) <span class="badge b-wsl">WSL2 Debian — Tab 6</span> <span class="badge b-repo">VERIFIED_REPOSITORY</span></span>
+            </label>
+            <div class="check-body">
+              <div class="code-wrap">
+                <button class="copy-btn">Copy</button>
+                <pre><code>cd /mnt/d/Src/citation-network-analytics
+python3 -m scripts.evolution.dashboard --check
+python3 -m scripts.evolution.dashboard --port 18090</code></pre>
+              </div>
+              <small style="color:var(--text-muted);">Mở <a class="ui-url" href="http://127.0.0.1:18090" target="_blank">http://127.0.0.1:18090</a>. <em>(Vì Stage D trên HDFS chưa chạy và release snapshot <code>bac12cc</code> trên EC2 không có blob báo cáo.)</em></small>
+            </div>
+          </div>
+
+          <div class="check-item searchable">
+            <label class="check-row">
+              <input type="checkbox" class="qs-check" />
+              <span class="check-head">Bước 6 — Sinh sẵn ảnh SVG mẫu đồ thị 8 cạnh từ HDFS thật &amp; mở tunnel 18091 <span class="badge b-ec2">EC2</span> + <span class="badge b-wsl">WSL2 — Tab 7</span> <span class="badge b-live">VERIFIED_LIVE</span></span>
+            </label>
+            <div class="check-body">
+              <div class="code-wrap">
+                <button class="copy-btn">Copy</button>
+                <pre><code># Chạy trong EC2 SSM shell:
+DEMO_DIR=$(mktemp -d /tmp/cna-demo-svg-XXXXXX)
+echo "DEMO_DIR=$DEMO_DIR"
+cd /opt/cna/releases/app/citation-network-analytics
+python -m scripts.graph.preview \
+  --run-dir 'hdfs://localhost:9000/cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd' \
+  --output "$DEMO_DIR/citation-sample.svg" \
+  --limit 8
+python -m http.server 8091 --bind 127.0.0.1 --directory "$DEMO_DIR"</code></pre>
+              </div>
+              <div class="code-wrap">
+                <button class="copy-btn">Copy</button>
+                <pre><code># Chạy ở Tab 7 WSL2 Debian cục bộ -> mở http://127.0.0.1:18091/citation-sample.svg
+aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
+  --document-name AWS-StartPortForwardingSession \
+  --parameters '{"portNumber":["8091"],"localPortNumber":["18091"]}'</code></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2: SYSTEM OVERVIEW -->
+      <section class="block" id="sec-2">
+        <h2>02. Tổng quan hệ thống (Thực tế đã triển khai &amp; thực thi)</h2>
+        <p style="color:var(--text-muted); margin-top:0;">
+          Chuẩn hóa theo <strong>ADR-0001</strong>: Python streaming + SQLite, HDFS 3.5.0, YARN, Apache Spark 3.5.10, Airflow 3.4.0 (PostgreSQL 16.16) và Dashboard HTTP thuần Python. Đã gỡ bỏ hoàn toàn Java MapReduce; không dùng Docker hay Oozie.
+        </p>
+        <div class="arch-diagram">AMiner DBLP-Citation-network V10 (Full Dataset)
+        │
+        ▼
+[Stage A — Data Engineering]  (VERIFIED_LIVE trên EC2: 2026-12-07)
+  Python 3.11.18 streaming + chỉ mục SQLite (scripts/prepare_graph_data.py)
+  → 3,079,007 papers · 25,166,994 internal edges · 0 lỗi parse · 0 quarantine
+        │
+        ▼
+[HDFS — Hadoop 3.5.0]  (VERIFIED_LIVE trên EC2: hdfs://localhost:9000)
+  /cna/processed/aminer-dblp-v10-v1.0.0-20261207/ (papers 3.3G + edges 2.8G + manifest.json)
+        │
+        ▼
+[Stage B — Spark Graph Construction trên YARN]  (VERIFIED_LIVE trên EC2: 2026-12-07)
+  PySpark 3.5.10 · app: application_1796603992104_0007 (905.6s · SUCCESS / PASS)
+  → /cna/graph/v1/runs/run_id=20261207T064038Z-...-0182f2f00cfd/ (27 node + 23 edge parts)
+  → Chiều trích dẫn đã phê duyệt: citing_paper_id  ──▶  cited_paper_id
+        │
+        ▼
+[Stage C — PySpark Graph Analytics trên YARN]  (VERIFIED_LIVE trên EC2: 2026-12-10)
+  PySpark 3.5.10 · app: application_1796733313458_0004 (1,619.2s · 360/360 jobs SUCCEEDED)
+  → Degree (353,474 isolated) + PageRank CONVERGED (iter=50, L1=8.84e-7 &lt; 1e-6)
+  → /cna/analytics/latest.json → .../paper_metrics (64 Snappy Parquet parts + _SUCCESS)
+        │
+        ├──────────────────────────────────────────────────────────────┐
+        ▼                                                              ▼
+[Stage D — Evolution trên Cloud]                              [Trực quan hóa &amp; Dashboard hiện có]
+  Mã nguồn + test đã có (VERIFIED_REPOSITORY)                  • Graph Preview SVG mẫu 8 cạnh (VERIFIED_LIVE)
+  NHƯNG CHƯA CHẠY FULL CLOUD (NOT_IMPLEMENTED / NOT_YET_RUN)     scripts.graph.preview đọc trực tiếp từ HDFS
+  (/cna/evolution/runs rỗng; latest.json chưa tồn tại)         • Project Dashboard (VERIFIED_REPOSITORY)
+                                                                 scripts.evolution.dashboard (chế độ Git reports)
+
+[Lớp Điều phối — Apache Airflow 3.4.0 + PostgreSQL 16.16]  (VERIFIED_LIVE trên EC2)
+  • Nền tảng khỏe mạnh (apiserver, scheduler, dag-processor active · 0 import errors)
+  • cna_platform_smoke_test: DAG kiểm thử nền tảng (1 run success ngày 2026-12-03)
+  • cna_citation_pipeline: đã đặt tệp trên EC2 (/opt/cna/releases/dags/) nhưng 0 run &amp; CHƯA lên origin/main</div>
+      </section>
+
+      <!-- SECTION 3: CLOUD ACCESS -->
+      <section class="block" id="sec-3">
+        <h2>03. Kết nối Cloud (AWS EC2 &amp; SSM)</h2>
+
+        <div class="cmd-card searchable">
+          <div class="card-header">
+            <h4 class="card-title">3.1. Xác định EC2 target tự động (không cần nhớ Instance ID)</h4>
+            <div class="card-meta"><span class="badge b-wsl">WSL2 Debian</span><span class="badge b-live">VERIFIED_LIVE</span></div>
+          </div>
+          <div class="code-wrap">
+            <button class="copy-btn">Copy</button>
+            <pre><code>aws sts get-caller-identity
+
+export CNA_EC2_ID=$(aws ec2 describe-instances \
+  --region ap-southeast-1 \
+  --filters "Name=tag:Name,Values=bigdata" "Name=instance-state-name,Values=running" \
+  --query "Reservations[].Instances[].InstanceId" \
+  --output text)
+echo "CNA_EC2_ID=$CNA_EC2_ID"
+
+aws ssm describe-instance-information \
+  --region ap-southeast-1 \
+  --filters "Key=InstanceIds,Values=${CNA_EC2_ID}" \
+  --query "InstanceInformationList[].{Id:InstanceId,Ping:PingStatus,IP:IPAddress,OS:PlatformName,Ver:PlatformVersion,Agent:AgentVersion}" \
+  --output table</code></pre>
+          </div>
+        </div>
+
+        <div class="cmd-card searchable">
+          <div class="card-header">
+            <h4 class="card-title">3.2. Mở phiên SSM, kiểm tra danh tính Linux, chạy healthcheck &amp; thoát an toàn</h4>
+            <div class="card-meta"><span class="badge b-wsl">WSL2</span><span class="badge b-ec2">EC2 SSM Shell</span></div>
+          </div>
+          <div class="code-wrap">
+            <button class="copy-btn">Copy</button>
+            <pre><code># Từ WSL2 cục bộ:
+aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID></code></pre>
+          </div>
+          <div class="code-wrap">
+            <button class="copy-btn">Copy</button>
+            <pre><code># Bên trong EC2 SSM shell:
+whoami &amp;&amp; id &amp;&amp; umask
+/opt/cna/scripts/cna-healthcheck
+# Thoát phiên SSM an toàn (không làm dừng dịch vụ trên EC2):
+exit</code></pre>
+          </div>
+        </div>
+
+        <div class="callout callout-warn searchable">
+          <strong class="title">Tùy chọn (CHỈ dùng nếu EC2 đang <code>stopped</code> — Cảnh báo chi phí AWS)</strong>
+          Khởi động <code>m7i-flex.large</code> sẽ phát sinh chi phí compute trên AWS. Chỉ chạy khi cần bật máy trước buổi bảo vệ và chờ ~90 giây để 9 dịch vụ <code>systemd</code> khởi tạo:
+          <div class="code-wrap">
+            <button class="copy-btn">Copy</button>
+            <pre><code>aws ec2 start-instances --region ap-southeast-1 --instance-ids <EC2_INSTANCE_ID>
+aws ec2 wait instance-running --region ap-southeast-1 --instance-ids <EC2_INSTANCE_ID></code></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 4: UI LAUNCHER -->
+      <section class="block" id="sec-4">
+        <h2>04. Trình khởi chạy Web UI (UI Launcher — Không xung đột cổng)</h2>
+        <p style="color:var(--text-muted); margin-top:0;">
+          Toàn bộ Web UI trên EC2 chỉ lắng nghe trên <code>127.0.0.1</code> <span class="badge b-live">VERIFIED_LIVE</span>. Mở mỗi đường hầm SSM trên một tab terminal WSL2 riêng; nhấn <code>Ctrl+C</code> để đóng tunnel mà <strong>không ảnh hưởng</strong> dịch vụ EC2.
+        </p>
+
+        <div class="card-grid">
+          <div class="ui-card searchable">
+            <div class="card-header">
+              <div class="card-title">Airflow 3.4.0 UI</div>
+              <span class="badge b-live">HTTP 200</span>
+            </div>
+            <div>Remote <code>8080</code> → Local <code>18080</code> · <a class="ui-url" href="http://127.0.0.1:18080" target="_blank">http://127.0.0.1:18080</a></div>
+            <div style="font-size:13px;color:var(--text-muted);">Trình diễn 2 DAG đã nạp (0 import errors), lịch sử chạy <code>cna_platform_smoke_test</code>. Đăng nhập user <code>duy</code> (mật khẩu out-of-band).</div>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code>aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
+  --document-name AWS-StartPortForwardingSession \
+  --parameters '{"portNumber":["8080"],"localPortNumber":["18080"]}'</code></pre>
+            </div>
+          </div>
+
+          <div class="ui-card searchable">
+            <div class="card-header">
+              <div class="card-title">HDFS NameNode UI</div>
+              <span class="badge b-live">HTTP 302</span>
+            </div>
+            <div>Remote <code>9870</code> → Local <code>19870</code> · <a class="ui-url" href="http://127.0.0.1:19870" target="_blank">http://127.0.0.1:19870</a></div>
+            <div style="font-size:13px;color:var(--text-muted);">Overview dung lượng (<code>13.04 GB</code> DFS Used / <code>76.45 GB</code>), 1 Live DataNode, duyệt cây thư mục <code>/cna</code>.</div>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code>aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
+  --document-name AWS-StartPortForwardingSession \
+  --parameters '{"portNumber":["9870"],"localPortNumber":["19870"]}'</code></pre>
+            </div>
+          </div>
+
+          <div class="ui-card searchable">
+            <div class="card-header">
+              <div class="card-title">YARN ResourceManager UI</div>
+              <span class="badge b-live">HTTP 302</span>
+            </div>
+            <div>Remote <code>8088</code> → Local <code>18088</code> · <a class="ui-url" href="http://127.0.0.1:18088" target="_blank">http://127.0.0.1:18088</a></div>
+            <div style="font-size:13px;color:var(--text-muted);">1 Active NodeManager (<code>3072 MiB / 2 vcores</code>), Capacity Scheduler giới hạn tối đa 1 Spark job đồng thời.</div>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code>aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
+  --document-name AWS-StartPortForwardingSession \
+  --parameters '{"portNumber":["8088"],"localPortNumber":["18088"]}'</code></pre>
+            </div>
+          </div>
+
+          <div class="ui-card searchable">
+            <div class="card-header">
+              <div class="card-title">Spark History Server UI</div>
+              <span class="badge b-live">HTTP 200</span>
+            </div>
+            <div>Remote <code>18080</code> → Local <code>18180</code> · <a class="ui-url" href="http://127.0.0.1:18180" target="_blank">http://127.0.0.1:18180</a></div>
+            <div style="font-size:13px;color:var(--text-muted);">Lịch sử Spark từ <code>hdfs:///spark-logs</code>: Stage C (<code>application_1796733313458_0004</code>, 360/360 jobs) &amp; Stage B (<code>..._0007</code>).</div>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code>aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
+  --document-name AWS-StartPortForwardingSession \
+  --parameters '{"portNumber":["18080"],"localPortNumber":["18180"]}'</code></pre>
+            </div>
+          </div>
+
+          <div class="ui-card searchable">
+            <div class="card-header">
+              <div class="card-title">Project Dashboard (Git Reports)</div>
+              <span class="badge b-repo">HTTP 200 Local</span>
+            </div>
+            <div>Local <code>18090</code> (không cần tunnel) · <a class="ui-url" href="http://127.0.0.1:18090" target="_blank">http://127.0.0.1:18090</a></div>
+            <div style="font-size:13px;color:var(--text-muted);">KPI toàn kho, histogram bậc, Top 20 (<code>n_citation_source</code>, <code>in_degree</code>, <code>pagerank</code>), bảng provenance SHA-256.</div>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code>cd /mnt/d/Src/citation-network-analytics
+python3 -m scripts.evolution.dashboard --port 18090</code></pre>
+            </div>
+          </div>
+
+          <div class="ui-card searchable">
+            <div class="card-header">
+              <div class="card-title">Citation Graph Preview SVG</div>
+              <span class="badge b-live">4.7K SVG Sample</span>
+            </div>
+            <div>Remote <code>8091</code> → Local <code>18091</code> · <a class="ui-url" href="http://127.0.0.1:18091/citation-sample.svg" target="_blank">http://127.0.0.1:18091/citation-sample.svg</a></div>
+            <div style="font-size:13px;color:var(--text-muted);">Ảnh SVG <strong>mẫu 8 cạnh</strong> có hướng <code>citing_paper_id → cited_paper_id</code> từ Stage B HDFS thật.</div>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code>aws ssm start-session --region ap-southeast-1 --target <EC2_INSTANCE_ID> \
+  --document-name AWS-StartPortForwardingSession \
+  --parameters '{"portNumber":["8091"],"localPortNumber":["18091"]}'</code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 5: LIVE DEMO COMMAND DECK -->
+      <section class="block" id="sec-5">
+        <h2>05. Bộ lệnh Demo trực tiếp (Live Demo Command Deck)</h2>
+
+        <div class="tab-bar" id="cmdTabs">
+          <button class="tab-btn active" data-tab="tab-all">Tất cả</button>
+          <button class="tab-btn" data-tab="tab-health">Sức khỏe</button>
+          <button class="tab-btn" data-tab="tab-hdfs">Hadoop / HDFS</button>
+          <button class="tab-btn" data-tab="tab-yarn">YARN &amp; Spark</button>
+          <button class="tab-btn" data-tab="tab-airflow">Airflow</button>
+          <button class="tab-btn" data-tab="tab-dash">Dashboard</button>
+          <button class="tab-btn" data-tab="tab-graph">Đồ thị SVG</button>
+          <button class="tab-btn" data-tab="tab-analytics">PageRank &amp; Kết quả</button>
+        </div>
+
+        <!-- HEALTH -->
+        <div class="cmd-group" data-group="tab-health">
+          <h3>5.1. Sức khỏe hệ thống (System Health)</h3>
+          <div class="cmd-card searchable">
+            <div class="card-header">
+              <h4 class="card-title">Kiểm tra sức khỏe tổng hợp toàn nền tảng</h4>
+              <div class="card-meta"><span class="badge b-ec2">EC2 SSM Shell</span><span class="badge b-live">VERIFIED_LIVE</span></div>
+            </div>
+            <div class="cmd-desc">Chứng minh 9/9 dịch vụ systemd, RAM/đĩa, HDFS, YARN, Spark History và Airflow đều đang khỏe mạnh.</div>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code>/opt/cna/scripts/cna-healthcheck</code></pre>
+            </div>
+            <div class="cmd-foot">
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Kết quả kỳ vọng</div>
+                <code>OVERALL STATUS: HEALTHY</code> · Đĩa `/` ở <code>51% (&lt; 80%)</code> · 9/9 dịch vụ <code>active</code> · HDFS safe mode <code>OFF</code> · 1 YARN NodeManager <code>RUNNING</code>.
+              </div>
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Giải thích cho giảng viên</div>
+                "Nhóm xây dựng script healthcheck hợp nhất kiểm tra tự động toàn bộ tầng OS, PostgreSQL, HDFS, YARN, Spark History và Airflow API chỉ trong một lệnh."
+              </div>
+            </div>
+          </div>
+
+          <div class="cmd-card searchable">
+            <div class="card-header">
+              <h4 class="card-title">Kiểm tra 9 systemd units, loopback binding &amp; HTTP status 4 Web UI</h4>
+              <div class="card-meta"><span class="badge b-ec2">EC2 SSM Shell</span><span class="badge b-live">VERIFIED_LIVE</span></div>
+            </div>
+            <div class="cmd-desc">Chứng minh dịch vụ chạy native qua <code>systemd</code> và toàn bộ cổng quản trị chỉ bind <code>127.0.0.1</code>.</div>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code>systemctl status postgresql cna-hdfs-namenode cna-hdfs-datanode \
+  cna-yarn-resourcemanager cna-yarn-nodemanager cna-spark-history \
+  cna-airflow-apiserver cna-airflow-scheduler cna-airflow-dag-processor --no-pager
+
+ss -tulnp | grep -E ':(5432|8042|8080|8088|9000|9870|18080)\b'
+
+printf "Airflow: %s | HDFS NN: %s | YARN RM: %s | Spark HS: %s\n" \
+  "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/)" \
+  "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:9870/)" \
+  "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:8088/)" \
+  "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/)"</code></pre>
+            </div>
+            <div class="cmd-foot">
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Kết quả kỳ vọng</div>
+                Tất cả cổng chỉ lắng nghe trên <code>127.0.0.1</code>; HTTP code lần lượt là <code>200 | 302 | 302 | 200</code>.
+              </div>
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Giải thích cho giảng viên</div>
+                "Không mở port quản trị ra Internet công khai; mọi UI đi qua đường hầm mã hóa AWS SSM và dịch vụ tự phục hồi nhờ systemd."
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- HDFS -->
+        <div class="cmd-group" data-group="tab-hdfs">
+          <h3>5.2. Hadoop / HDFS</h3>
+          <div class="cmd-card searchable">
+            <div class="card-header">
+              <h4 class="card-title">Kiểm tra Safe Mode, báo cáo DataNode và duyệt thư mục dự án <code>/cna</code></h4>
+              <div class="card-meta"><span class="badge b-ec2">EC2 SSM Shell</span><span class="badge b-live">VERIFIED_LIVE</span></div>
+            </div>
+            <div class="cmd-desc">Chứng minh HDFS 3.5.0 không có block lỗi và hiển thị rõ từng tầng dữ liệu Stage A → B → C → D.</div>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code>hdfs dfsadmin -safemode get
+hdfs dfsadmin -report | head -n 25
+hdfs dfs -ls -h /cna
+hdfs dfs -ls -h /cna/processed/aminer-dblp-v10-v1.0.0-20261207
+hdfs dfs -ls -h /cna/graph/v1/runs
+hdfs dfs -ls -h /cna/analytics /cna/analytics/runs /cna/evolution/runs</code></pre>
+            </div>
+            <div class="cmd-foot">
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Kết quả kỳ vọng</div>
+                <code>Safe mode is OFF</code> · <code>DFS Used: 13.04 GB (25.75%)</code> · <code>0</code> corrupt/missing blocks. <code>/cna/processed/...</code> chứa <code>3.3 G</code> papers + <code>2.8 G</code> edges; <code>/cna/evolution/runs</code> đang trống.
+              </div>
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Giải thích cho giảng viên</div>
+                "Mỗi giai đoạn lưu ở vùng bất biến riêng trên HDFS và bàn giao bằng manifest JSON kèm SHA-256, không bao giờ ghi đè dữ liệu cũ."
+              </div>
+            </div>
+          </div>
+
+          <div class="cmd-card searchable">
+            <div class="card-header">
+              <h4 class="card-title">Đọc trực tiếp Graph Stats &amp; Graph Validation của lượt chạy Stage B</h4>
+              <div class="card-meta"><span class="badge b-ec2">EC2 SSM Shell</span><span class="badge b-live">VERIFIED_LIVE</span></div>
+            </div>
+            <div class="cmd-desc">Chứng minh toàn bộ 3,079,007 nút và 25,166,994 cạnh vượt qua đủ 11 kiểm tra toàn vẹn với 0 lỗi.</div>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code>GRAPH_RUN="hdfs://localhost:9000/cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd"
+hdfs dfs -cat "$GRAPH_RUN/reports/graph_stats.json"
+hdfs dfs -cat "$GRAPH_RUN/reports/graph_validation.json"</code></pre>
+            </div>
+            <div class="cmd-foot">
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Kết quả kỳ vọng</div>
+                <code>validation_status: "SUCCESS"</code>, <code>integrity_status: "PASS"</code>, <code>node_count: 3079007</code>, <code>published_edge_count: 25166994</code>, <code>density: 2.6547e-06</code>, 11 bộ đếm lỗi = <code>0</code>.
+              </div>
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Giải thích cho giảng viên</div>
+                "PySpark kiểm tra toàn bộ tự khuyên, cạnh trùng, đầu mút treo trước khi đổi tên nguyên tử từ <code>_staging/</code> sang <code>runs/</code>."
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- YARN & SPARK -->
+        <div class="cmd-group" data-group="tab-yarn">
+          <h3>5.3 &amp; 5.4. YARN và Spark History</h3>
+          <div class="cmd-card searchable">
+            <div class="card-header">
+              <h4 class="card-title">Kiểm tra YARN NodeManager, ứng dụng đang chạy &amp; HDFS Spark event logs</h4>
+              <div class="card-meta"><span class="badge b-ec2">EC2 SSM Shell</span><span class="badge b-live">VERIFIED_LIVE</span></div>
+            </div>
+            <div class="cmd-desc">Cho thấy YARN đang rảnh (0 job chạy ngầm) và 32 event log bền vững nằm tại <code>/spark-logs</code>.</div>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code>yarn node -list
+yarn application -list
+hdfs dfs -ls -h /spark-logs | tail -n 12</code></pre>
+            </div>
+            <div class="cmd-foot">
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Kết quả kỳ vọng</div>
+                <code>Total Nodes:1</code> (<code>RUNNING</code>, 0 containers), <code>0</code> active apps. <code>/spark-logs</code> có <code>application_1796733313458_0004</code> (<code>76.0 M</code>) &amp; <code>application_1796603992104_0007</code> (<code>5.8 M</code>).
+              </div>
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Giải thích cho giảng viên</div>
+                "YARN RM không bật Timeline Server nên lịch sử job cũ xem bền vững qua Spark History Server đọc từ <code>hdfs:///spark-logs</code>."
+              </div>
+            </div>
+          </div>
+
+          <div class="cmd-card searchable">
+            <div class="card-header">
+              <h4 class="card-title">Tra cứu chi tiết ứng dụng Spark Stage C &amp; Stage B qua Spark History API</h4>
+              <div class="card-meta"><span class="badge b-ec2">EC2 SSM Shell</span><span class="badge b-live">VERIFIED_LIVE</span></div>
+            </div>
+            <div class="cmd-desc">Xác nhận Stage C hoàn tất 360/360 Spark jobs không lỗi và Stage B hoàn tất trong 904s.</div>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code>curl -sS http://127.0.0.1:18080/api/v1/applications/application_1796733313458_0004 | python -m json.tool
+
+curl -sS http://127.0.0.1:18080/api/v1/applications/application_1796733313458_0004/jobs \
+  | python -c "import json,sys; j=json.load(sys.stdin); print('total_jobs:', len(j), 'succeeded:', sum(x['status']=='SUCCEEDED' for x in j), 'failed:', sum(x['status']!='SUCCEEDED' for x in j))"
+
+curl -sS http://127.0.0.1:18080/api/v1/applications/application_1796603992104_0007 | python -m json.tool</code></pre>
+            </div>
+            <div class="cmd-foot">
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Kết quả kỳ vọng</div>
+                Stage C: <code>sparkUser: "tuan"</code>, <code>completed: true</code>, <code>1617810 ms</code> (~27p), <strong><code>total_jobs: 360 succeeded: 360 failed: 0</code></strong>. Stage B: <code>hieu</code>, <code>903964 ms</code> (~15p).
+              </div>
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Giải thích cho giảng viên</div>
+                "Mở Spark History UI (<code>http://127.0.0.1:18180</code>) để xem trực quan DAG, Stage và Timeline của 360 Spark jobs thuộc 50 vòng PageRank."
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- AIRFLOW -->
+        <div class="cmd-group" data-group="tab-airflow">
+          <h3>5.5. Apache Airflow (Trạng thái trung thực)</h3>
+          <div class="callout callout-info searchable">
+            <strong class="title">Phân biệt trung thực khi trình bày với giảng viên <span class="badge b-live">VERIFIED_LIVE</span></strong>
+            • <code>cna_platform_smoke_test</code>: DAG kiểm thử hạ tầng (4 task) — đã chạy <strong>1 lần <code>success</code></strong> ngày <code>2026-12-03</code> (chứng minh Airflow→HDFS→Spark→YARN thông suốt). <strong>Không phải</strong> pipeline nghiên cứu.<br />
+            • <code>cna_citation_pipeline</code>: DAG điều phối 8 task đã đặt tệp lên EC2 ngày <code>2026-12-10</code>, parse sạch (<strong>0 import errors</strong>), nhưng có <strong>0 lượt chạy</strong> và <strong>chưa commit lên <code>origin/main</code></strong>.<br />
+            • Không chạy <code>airflow dags list</code> dưới user <code>duy</code> (thiếu quyền đọc <code>airflow.env</code> sẽ báo <code>Database migration required</code>) — xem danh sách DAG/Runs trực tiếp trên <strong>Airflow UI</strong> (<code>http://127.0.0.1:18080</code>).
+          </div>
+
+          <div class="cmd-card searchable">
+            <div class="card-header">
+              <h4 class="card-title">Kiểm tra Airflow Health API v2 &amp; liệt kê tệp DAG triển khai</h4>
+              <div class="card-meta"><span class="badge b-ec2">EC2 SSM Shell</span><span class="badge b-live">VERIFIED_LIVE</span></div>
+            </div>
+            <div class="cmd-desc">Xác nhận <code>metadatabase</code>, <code>scheduler</code>, <code>dag_processor</code> đều <code>healthy</code> và kiểm tra cấu trúc 2 tệp DAG trên đĩa.</div>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code>curl -sS http://127.0.0.1:8080/api/v2/monitor/health | python -m json.tool
+ls -la /opt/cna/releases/dags
+grep -nE 'dag_id=|task_id=' /opt/cna/releases/dags/*.py</code></pre>
+            </div>
+            <div class="cmd-foot">
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Kết quả kỳ vọng</div>
+                <code>metadatabase</code>, <code>scheduler</code>, <code>dag_processor</code> = <code>healthy</code> (<code>triggerer = down</code> là bình thường để tiết kiệm ~200 MiB RAM). Hai tệp DAG có quyền <code>root:cna-dev 0644</code>.
+              </div>
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Giải thích cho giảng viên</div>
+                "Airflow 3.4.0 + PostgreSQL 16.16 đang khỏe mạnh, thư mục DAG khóa quyền ghi để bắt buộc qua PR review. Smoke DAG đã pass; DAG pipeline chính đã nạp 0 lỗi và đang chờ lượt chạy nghiệm thu."
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- DASHBOARD -->
+        <div class="cmd-group" data-group="tab-dash">
+          <h3>5.6. Project Dashboard</h3>
+          <div class="callout callout-warn searchable">
+            <strong class="title">Nguồn dữ liệu Dashboard hiện tại <span class="badge b-live">VERIFIED_LIVE</span> <span class="badge b-repo">VERIFIED_REPOSITORY</span></strong>
+            • Chế độ Cloud Stage D Evolution (<code>--latest hdfs://localhost:9000/cna/evolution/latest.json</code>): <strong>CHƯA KHẢ DỤNG</strong> vì <code>/cna/evolution/runs</code> đang trống.<br />
+            • Chế độ Báo cáo đã commit (<code>RepositoryReportStore</code>): <strong>HOẠT ĐỘNG TỐT</strong> trên bản checkout Git cục bộ (cổng <code>18090</code>). Không chạy trong <code>/opt/cna/releases/app/citation-network-analytics</code> trên EC2 vì snapshot <code>bac12cc</code> thiếu blob <code>reports/analytics/degree_distribution.json</code>.<br />
+            • Lưu ý minh bạch: trên <code>origin/main</code> (<code>243269c</code>), 4 Git blob trong <code>reports/analytics/*</code> là mốc Local Spark <code>2026-12-01</code> (<code>NOT_CONVERGED</code>, 10 vòng); còn kết quả PageRank hội tụ trên cloud (<code>2026-12-10</code>, <code>CONVERGED</code>, 50 vòng) xem tại Mục 5.8 và <code>results/cloud_snapshot_20261210/</code>.
+          </div>
+
+          <div class="cmd-card searchable">
+            <div class="card-header">
+              <h4 class="card-title">Kiểm tra, khởi chạy và xác minh HTTP Dashboard (Chế độ báo cáo Git)</h4>
+              <div class="card-meta"><span class="badge b-wsl">WSL2 Debian</span><span class="badge b-repo">VERIFIED_REPOSITORY</span></div>
+            </div>
+            <div class="cmd-desc">Phục vụ web dashboard thuần thư viện chuẩn Python trên <code>http://127.0.0.1:18090</code> (dừng bằng <code>Ctrl+C</code>).</div>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code>cd /mnt/d/Src/citation-network-analytics
+python3 -m scripts.evolution.dashboard --check
+python3 -m scripts.evolution.dashboard --port 18090</code></pre>
+            </div>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code># Kiểm tra ở tab WSL2 khác:
+curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:18090/
+curl -sS http://127.0.0.1:18090/api/meta | python3 -m json.tool | head -n 25</code></pre>
+            </div>
+            <div class="cmd-foot">
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Kết quả kỳ vọng</div>
+                <code>--check</code> in <code>Ready: ...</code> (exit 0); HTTP <code>200</code> tại <code>/</code> và <code>/api/meta</code>; giao diện hiển thị KPI, histogram và Top 20.
+              </div>
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Giải thích cho giảng viên</div>
+                "Dashboard không cần Spark khi phục vụ web. Hiện đang chạy chế độ đọc báo cáo đã commit kèm mã băm SHA-256 minh bạch do Stage D trên HDFS chưa chạy bản full."
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- GRAPH PREVIEW -->
+        <div class="cmd-group" data-group="tab-graph">
+          <h3>5.7. Trực quan hóa đồ thị trích dẫn (Sample SVG)</h3>
+          <div class="cmd-card searchable">
+            <div class="card-header">
+              <h4 class="card-title">Sinh ảnh SVG mẫu 8 cạnh trực tiếp từ HDFS &amp; phục vụ nội bộ qua cổng 8091</h4>
+              <div class="card-meta"><span class="badge b-ec2">EC2 SSM Shell</span><span class="badge b-live">VERIFIED_LIVE</span></div>
+            </div>
+            <div class="cmd-desc">Chạy mất ~2 giây (streaming, không khởi chạy Spark). <strong>Nhãn rõ ràng: đây là ảnh mẫu 8 cạnh, KHÔNG phải toàn bộ 25.17M cạnh.</strong></div>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code>DEMO_DIR=$(mktemp -d /tmp/cna-demo-svg-XXXXXX)
+echo "DEMO_DIR=$DEMO_DIR"
+cd /opt/cna/releases/app/citation-network-analytics
+python -m scripts.graph.preview \
+  --run-dir 'hdfs://localhost:9000/cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd' \
+  --output "$DEMO_DIR/citation-sample.svg" \
+  --limit 8
+ls -lh "$DEMO_DIR/citation-sample.svg"
+python -m http.server 8091 --bind 127.0.0.1 --directory "$DEMO_DIR"</code></pre>
+            </div>
+            <div class="cmd-foot">
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Kết quả kỳ vọng</div>
+                <code>Saved graph preview: .../citation-sample.svg</code> (~<code>4.7K</code>). Mở qua tunnel <code>18091</code> tại <code>http://127.0.0.1:18091/citation-sample.svg</code>.
+              </div>
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Giải thích cho giảng viên</div>
+                "Ảnh trích mẫu 8 cạnh có hướng trực tiếp từ part file Spark trên HDFS, kèm tổng số cạnh 25.166.994 từ manifest. Mũi tên <code>A → B</code> nghĩa là paper A trích dẫn paper B."
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ANALYTICS -->
+        <div class="cmd-group" data-group="tab-analytics">
+          <h3>5.8. Kết quả Phân tích đồ thị &amp; PageRank hội tụ</h3>
+          <div class="cmd-card searchable">
+            <div class="card-header">
+              <h4 class="card-title">Đọc con trỏ authoritative <code>/cna/analytics/latest.json</code> &amp; kiểm tra Parquet</h4>
+              <div class="card-meta"><span class="badge b-ec2">EC2 SSM Shell</span><span class="badge b-live">VERIFIED_LIVE</span></div>
+            </div>
+            <div class="cmd-desc">Chứng minh lượt chạy Stage C mới nhất đã <code>CONVERGED</code> trên toàn bộ 3,079,007 bài báo.</div>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code>hdfs dfs -cat /cna/analytics/latest.json
+hdfs dfs -ls -h /cna/analytics/runs/20261210T061206Z-bac12cc9ec48-4728fa80-bb7a-493b-a6d4-8ed88761ad5e/paper_metrics | head -n 10</code></pre>
+            </div>
+            <div class="cmd-foot">
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Kết quả kỳ vọng</div>
+                <code>status: "SUCCESS"</code>, <code>pagerank_convergence_status: "CONVERGED"</code>, <code>warnings: []</code>, 64 tệp <code>.snappy.parquet</code> + <code>_SUCCESS</code>.
+              </div>
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Giải thích cho giảng viên</div>
+                "Con trỏ <code>latest.json</code> ghim chính xác <code>source_run_id</code> của Stage B và trỏ tới bộ kết quả Parquet nén Snappy đầy đủ 3,079,007 dòng."
+              </div>
+            </div>
+          </div>
+
+          <div class="cmd-card searchable">
+            <div class="card-header">
+              <h4 class="card-title">Xem báo cáo hội tụ PageRank, thống kê bậc &amp; Top 20 bài báo có ảnh hưởng nhất</h4>
+              <div class="card-meta"><span class="badge b-ec2">EC2 SSM Shell</span><span class="badge b-live">VERIFIED_LIVE</span></div>
+            </div>
+            <div class="cmd-desc">Trình bày số liệu học thuật: bất biến bậc, hội tụ iter 50, tương quan Pearson và bảng Top 20 theo 3 chỉ số.</div>
+            <div class="code-wrap">
+              <button class="copy-btn">Copy</button>
+              <pre><code>ANALYTICS_DIR="/opt/cna/shared/reports/analytics/20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd"
+
+cat "$ANALYTICS_DIR/analytics_execution_report.md"
+
+python -c "import json; d=json.load(open('$ANALYTICS_DIR/degree_distribution.json')); print(json.dumps({'counts': d['counts'], 'invariants': d['invariants'], 'in_degree': d['distributions']['in_degree']['summary'], 'out_degree': d['distributions']['out_degree']['summary']}, indent=2))"
+
+sed -n '1,105p' "$ANALYTICS_DIR/ranking_comparison.md"</code></pre>
+            </div>
+            <div class="cmd-foot">
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Kết quả kỳ vọng</div>
+                <code>sum(in)=sum(out)=25,166,994</code>, <code>isolated=353,474 (11.48%)</code>, <code>dangling=574,884</code>. PageRank <code>CONVERGED</code> vòng <code>50</code> (<code>L1=8.84e-7</code>, <code>rank_sum=1.0</code>). Top #1 PR: <em>Finite automata and their decision problems</em> (1959).
+              </div>
+              <div class="cmd-foot-box">
+                <div class="cmd-foot-label">Giải thích cho giảng viên</div>
+                "Pearson <code>in_degree vs pagerank = 0.5055</code> cho thấy <code>in_degree</code> đếm ngang hàng mọi trích dẫn, còn PageRank tôn vinh công trình nền tảng được các bài uy tín trích dẫn."
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 6: 5-10 MIN WALKTHROUGH -->
+      <section class="block" id="sec-6">
+        <h2>06. Kịch bản trình diễn khuyến nghị (5–10 phút)</h2>
+        <p style="color:var(--text-muted); margin-top:0;">Tick từng bước khi trình bày; tiến độ tự cập nhật ở thanh đồng hồ bên trái.</p>
+        <div class="checklist">
+          <div class="check-item searchable"><label class="check-row"><input type="checkbox" class="demo-check" /><span class="check-head"><span>0:00 – 1:00</span> · 1. Môi trường Cloud EC2</span></label><div class="check-body">Mở EC2 SSM shell, chạy <code>whoami</code> &amp; <code>/opt/cna/scripts/cna-healthcheck</code> → chứng minh 9/9 dịch vụ healthy trên AWS EC2 <code>ap-southeast-1</code>, kết nối qua SSM không mở port public.</div></div>
+          <div class="check-item searchable"><label class="check-row"><input type="checkbox" class="demo-check" /><span class="check-head"><span>1:00 – 2:15</span> · 2. Hadoop / HDFS</span></label><div class="check-body">Mở <a class="ui-url" href="http://127.0.0.1:19870" target="_blank">HDFS NameNode UI</a> (Overview + Browse <code>/cna</code>) + chạy <code>hdfs dfs -ls -h /cna/processed/aminer-dblp-v10-v1.0.0-20261207</code> → chỉ ra <code>3.3G</code> papers, <code>2.8G</code> edges, <code>13.04 GB</code> DFS Used, 0 block lỗi.</div></div>
+          <div class="check-item searchable"><label class="check-row"><input type="checkbox" class="demo-check" /><span class="check-head"><span>2:15 – 3:00</span> · 3. YARN ResourceManager</span></label><div class="check-body">Mở <a class="ui-url" href="http://127.0.0.1:18088" target="_blank">YARN UI</a> (tab <em>Nodes</em>) + chạy <code>yarn node -list</code> → giải thích cơ chế cấp phát <code>3072 MiB / 2 vcores</code>, tối đa 1 Spark job đồng thời.</div></div>
+          <div class="check-item searchable"><label class="check-row"><input type="checkbox" class="demo-check" /><span class="check-head"><span>3:00 – 4:15</span> · 4. Spark Execution History</span></label><div class="check-body">Mở <a class="ui-url" href="http://127.0.0.1:18180" target="_blank">Spark History UI</a> → bấm <code>application_1796733313458_0004</code> (Stage C, <strong>360/360 jobs</strong>, 27p) và <code>application_1796603992104_0007</code> (Stage B, 15p).</div></div>
+          <div class="check-item searchable"><label class="check-row"><input type="checkbox" class="demo-check" /><span class="check-head"><span>4:15 – 5:45</span> · 5. Graph Analytics &amp; PageRank</span></label><div class="check-body">Chạy <code>hdfs dfs -cat /cna/analytics/latest.json</code> và xem <code>analytics_execution_report.md</code> + <code>ranking_comparison.md</code> → nhấn mạnh PageRank <strong><code>CONVERGED</code></strong> vòng 50 (<code>L1=8.84e-7</code>) và khác biệt 3 bảng Top 20.</div></div>
+          <div class="check-item searchable"><label class="check-row"><input type="checkbox" class="demo-check" /><span class="check-head"><span>5:45 – 6:45</span> · 6. Đồ thị trích dẫn (SVG mẫu)</span></label><div class="check-body">Mở <a class="ui-url" href="http://127.0.0.1:18091/citation-sample.svg" target="_blank">citation-sample.svg</a> → rê chuột xem <code>paper_id</code> &amp; chiều mũi tên <code>citing_paper_id → cited_paper_id</code>; <strong>nêu rõ là mẫu 8 cạnh</strong> từ lượt chạy 25.17M cạnh.</div></div>
+          <div class="check-item searchable"><label class="check-row"><input type="checkbox" class="demo-check" /><span class="check-head"><span>6:45 – 7:45</span> · 7. Apache Airflow (trung thực)</span></label><div class="check-body">Mở <a class="ui-url" href="http://127.0.0.1:18080" target="_blank">Airflow UI</a> + Health API → nói rõ: nền tảng khỏe mạnh, <code>cna_platform_smoke_test</code> đã chạy <code>success</code>; <code>cna_citation_pipeline</code> đã nạp 0 lỗi nhưng chưa chạy thực thi &amp; chưa merge lên <code>main</code>.</div></div>
+          <div class="check-item searchable"><label class="check-row"><input type="checkbox" class="demo-check" /><span class="check-head"><span>7:45 – 9:00</span> · 8. Project Dashboard</span></label><div class="check-body">Mở <a class="ui-url" href="http://127.0.0.1:18090" target="_blank">Project Dashboard</a> → tương tác histogram bậc (linear/log), lọc Top 20, bảng Provenance; nói rõ đang chạy chế độ Git reports vì Stage D chưa chạy bản full trên HDFS.</div></div>
+        </div>
+      </section>
+
+      <!-- SECTION 7: IF THE LECTURER ASKS -->
+      <section class="block" id="sec-7">
+        <h2>07. Nếu giảng viên hỏi... (Q&amp;A Phản xạ nhanh)</h2>
+
+        <details class="qa searchable">
+          <summary>"Tôi có thể xem nút Hadoop thực tế không?"</summary>
+          <div class="qa-body">
+            Mở <a class="ui-url" href="http://127.0.0.1:19870" target="_blank">HDFS NameNode UI</a> (tab <em>Datanodes</em>: 1 Live Node) &amp; <a class="ui-url" href="http://127.0.0.1:18088" target="_blank">YARN UI</a> (tab <em>Nodes</em>: <code><EC2_PRIVATE_HOST>:37955 RUNNING</code>), hoặc chạy trên EC2:
+            <div class="code-wrap"><button class="copy-btn">Copy</button><pre><code>hdfs dfsadmin -report | head -n 20 &amp;&amp; yarn node -list</code></pre></div>
+          </div>
+        </details>
+
+        <details class="qa searchable">
+          <summary>"Tôi có thể xem dữ liệu thực trong HDFS không?"</summary>
+          <div class="qa-body">
+            Mở <a class="ui-url" href="http://127.0.0.1:19870/explorer.html#/cna" target="_blank">HDFS File Explorer (/cna)</a> hoặc đọc 2 bản ghi thật từ <code>papers_clean.jsonl</code> trên EC2:
+            <div class="code-wrap"><button class="copy-btn">Copy</button><pre><code>hdfs dfs -ls -h /cna/processed/aminer-dblp-v10-v1.0.0-20261207
+hdfs dfs -cat /cna/processed/aminer-dblp-v10-v1.0.0-20261207/papers_clean.jsonl | head -n 2</code></pre></div>
+          </div>
+        </details>
+
+        <details class="qa searchable">
+          <summary>"Tôi có thể xem một Spark job không?"</summary>
+          <div class="qa-body">
+            Mở <a class="ui-url" href="http://127.0.0.1:18180" target="_blank">Spark History Server UI</a> → bấm <code>application_1796733313458_0004</code> (Stage C: 360/360 jobs <code>SUCCEEDED</code>, 27 phút) hoặc <code>application_1796603992104_0007</code> (Stage B: 15 phút).
+            <div class="code-wrap"><button class="copy-btn">Copy</button><pre><code>curl -sS http://127.0.0.1:18080/api/v1/applications/application_1796733313458_0004 | python -m json.tool</code></pre></div>
+          </div>
+        </details>
+
+        <details class="qa searchable">
+          <summary>"Tôi có thể xem Airflow DAG không?"</summary>
+          <div class="qa-body">
+            Mở <a class="ui-url" href="http://127.0.0.1:18080" target="_blank">Airflow UI</a> (đăng nhập <code>duy</code>) để xem <code>cna_platform_smoke_test</code> (1 lần <code>success</code> ngày <code>2026-12-03</code>) và <code>cna_citation_pipeline</code> (8 task, 0 lỗi import, 0 lượt chạy). Trên EC2:
+            <div class="code-wrap"><button class="copy-btn">Copy</button><pre><code>ls -la /opt/cna/releases/dags &amp;&amp; grep -nE 'dag_id=|task_id=' /opt/cna/releases/dags/*.py</code></pre></div>
+          </div>
+        </details>
+
+        <details class="qa searchable">
+          <summary>"Tôi có thể kiểm tra đồ thị không?"</summary>
+          <div class="qa-body">
+            1) Mở ảnh mẫu 8 cạnh <a class="ui-url" href="http://127.0.0.1:18091/citation-sample.svg" target="_blank">citation-sample.svg</a> (nêu rõ là mẫu streaming).<br />
+            2) Xem báo cáo kiểm định toàn bộ 3,079,007 nút / 25,166,994 cạnh (0 lỗi):
+            <div class="code-wrap"><button class="copy-btn">Copy</button><pre><code>hdfs dfs -cat /cna/graph/v1/runs/run_id=20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/reports/graph_validation.json</code></pre></div>
+          </div>
+        </details>
+
+        <details class="qa searchable">
+          <summary>"Tôi có thể xem các bài báo có ảnh hưởng nhất không?"</summary>
+          <div class="qa-body">
+            Xem trực tiếp trên <a class="ui-url" href="http://127.0.0.1:18090" target="_blank">Project Dashboard</a> hoặc in bảng Top 20 hội tụ trực tiếp từ EC2:
+            <div class="code-wrap"><button class="copy-btn">Copy</button><pre><code>sed -n '27,101p' /opt/cna/shared/reports/analytics/20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd/ranking_comparison.md</code></pre></div>
+          </div>
+        </details>
+
+        <details class="qa searchable">
+          <summary>"Hệ thống xếp hạng bài báo như thế nào?"</summary>
+          <div class="qa-body">
+            Đối chiếu độc lập 3 chỉ số trên cùng <code>3,079,007</code> bài báo:
+            (1) <code>n_citation_source</code> (số trích dẫn thô từ AMiner, gồm cả trích dẫn ngoài bộ V10),
+            (2) <code>in_degree</code> (đếm chính xác cạnh nội bộ <code>citing_paper_id → cited_paper_id</code>),
+            (3) <strong>PageRank lặp có hướng</strong> (<code>damping=0.85</code>, phân phối đều khối lượng của <code>574,884</code> nút treo, hội tụ <code>L1 = 8.84e-7 &lt; 1e-6</code> tại vòng <code>50</code>, <code>rank_sum = 1.0</code>).
+            Tương quan Pearson: <code>n_citation_source vs in_degree = 0.8692</code>, <code>in_degree vs pagerank = 0.5055</code>.
+          </div>
+        </details>
+
+        <details class="qa searchable">
+          <summary>"Tôi có thể xem dashboard xu hướng phát triển không?"</summary>
+          <div class="qa-body">
+            Mở <a class="ui-url" href="http://127.0.0.1:18090" target="_blank">Project Dashboard</a> để xem phân phối bậc &amp; bảng Top 20 đang chạy thật (chế độ báo cáo đã commit).
+            <strong>Trả lời trung thực:</strong> mã nguồn pipeline Stage D (<code>scripts/evolution/pipeline.py</code>, cohort theo năm &amp; xu hướng thuật ngữ/chủ đề) cùng bộ test Spark đã có sẵn trong repo, nhưng lượt chạy full trên HDFS (<code>/cna/evolution/runs</code>) chưa thực thi nên phần biểu đồ xu hướng theo năm chưa có dữ liệu live trên cloud.
+          </div>
+        </details>
+
+        <details class="qa searchable">
+          <summary>"Điều gì xảy ra nếu một dịch vụ hoặc job bị lỗi/dừng?"</summary>
+          <div class="qa-body">
+            • <strong>Mức dịch vụ:</strong> 9 unit <code>systemd</code> cấu hình <code>Restart=on-failure</code>, <code>RestartSec=10</code> để tự phục hồi; <code>/opt/cna/scripts/cna-healthcheck</code> phát hiện tức thì (exit code <code>1</code>).<br />
+            • <strong>Mức dữ liệu/job:</strong> Stage B/C/D ghi vào <code>_staging/</code> và chỉ đổi tên nguyên tử sang <code>runs/</code> khi mọi kiểm định đạt; nếu lỗi sẽ chuyển sang <code>failed/run_id=.../failure.json</code> kèm chẩn đoán và <strong>tuyệt đối không ghi đè hay làm hỏng lượt chạy đã công bố</strong>.
+          </div>
+        </details>
+      </section>
+
+      <!-- SECTION 8: TROUBLESHOOTING -->
+      <section class="block" id="sec-8">
+        <h2>08. Xử lý sự cố (Troubleshooting — 11 tình huống)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Sự cố</th>
+                <th>Lệnh chẩn đoán</th>
+                <th>Bằng chứng lỗi</th>
+                <th>Hành động an toàn</th>
+                <th>Khi nào báo Quản trị viên</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="searchable"><td>1</td><td><strong>AWS creds / MFA hết hạn</strong></td><td><code>aws sts get-caller-identity</code> <span class="badge b-wsl">WSL2</span></td><td><code>ExpiredToken</code> / <code>AccessDenied</code></td><td>Đăng nhập lại phiên AWS CLI có MFA; không chia sẻ key/token.</td><td>Tài khoản IAM bị khóa, mất MFA hoặc thu hồi policy.</td></tr>
+              <tr class="searchable"><td>2</td><td><strong>SSM target offline</strong></td><td><code>aws ec2 describe-instances ...</code> &amp; <code>aws ssm describe-instance-information</code></td><td>EC2 <code>stopped</code> hoặc SSM <code>ConnectionLost</code></td><td>Nếu <code>stopped</code>: bật thủ công theo Mục 3.5 (chờ ~90s). Nếu <code>running</code>: đợi 1–2 phút thử lại.</td><td>EC2 <code>running</code> &gt; 5 phút nhưng SSM vẫn <code>ConnectionLost</code>.</td></tr>
+              <tr class="searchable"><td>3</td><td><strong>Lỗi SSM port forwarding</strong></td><td><code>ss -tlnp | grep -E ':(18080|19870|18088|18180|18090|18091)'</code></td><td><code>address already in use</code> hoặc thiếu <code>session-manager-plugin</code></td><td>Đóng tiến trình chiếm cổng hoặc đổi <code>localPortNumber</code>; kiểm tra plugin.</td><td>Cổng trống &amp; có plugin nhưng SSM ngắt liên tục.</td></tr>
+              <tr class="searchable"><td>4</td><td><strong>Web UI không mở được</strong></td><td><code>curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:&lt;PORT&gt;/</code> <span class="badge b-ec2">EC2</span></td><td>EC2 trả <code>000</code> (service chết) hoặc trả <code>200/302</code> (đứt tunnel)</td><td>Nếu <code>200/302</code>: mở lại SSM tunnel. Nếu <code>000</code>: ghi nhận <code>systemctl status</code>.</td><td>Unit <code>systemd</code> bị <code>failed</code>/<code>inactive</code> (<code>duy</code> không có <code>sudo</code>).</td></tr>
+              <tr class="searchable"><td>5</td><td><strong>HDFS ở Safe Mode</strong></td><td><code>hdfs dfsadmin -safemode get</code> <span class="badge b-ec2">EC2</span></td><td><code>Safe mode is ON</code></td><td>Chờ 30–60s nếu mới boot; vẫn đọc được. <strong>Không</strong> tự tắt safe mode mù quáng / format.</td><td>Safe mode ON &gt; 3 phút hoặc có missing/corrupt blocks.</td></tr>
+              <tr class="searchable"><td>6</td><td><strong>YARN không có NodeManager</strong></td><td><code>yarn node -list</code> &amp; <code>systemctl status cna-yarn-nodemanager</code></td><td><code>Total Nodes:0</code></td><td>Kiểm tra <code>df -h /</code> (ngưỡng YARN &lt; 85%) và ghi lại log trạng thái.</td><td><code>cna-yarn-nodemanager</code> dừng hoặc đĩa vượt 85%.</td></tr>
+              <tr class="searchable"><td>7</td><td><strong>Spark kẹt <code>ACCEPTED</code></strong></td><td><code>yarn application -list -appStates ACCEPTED,RUNNING</code></td><td>Có 1 job khác đang <code>RUNNING</code></td><td>Chờ job đó hoàn tất (chính sách tối đa 1 Spark job đồng thời).</td><td>Job khác bị treo vô thời hạn (cần chủ job/admin xử lý).</td></tr>
+              <tr class="searchable"><td>8</td><td><strong>Airflow không khỏe mạnh</strong></td><td><code>curl -sS http://127.0.0.1:8080/api/v2/monitor/health</code></td><td><code>metadatabase</code>/<code>scheduler</code>/<code>dag_processor</code> ≠ <code>healthy</code> (<em>triggerer down là bình thường</em>)</td><td>Kiểm tra <code>systemctl is-active postgresql cna-airflow-*</code>. Không chạy <code>airflow standalone</code> / <code>db migrate</code>.</td><td>PostgreSQL hoặc 1 trong 3 unit Airflow ngừng chạy.</td></tr>
+              <tr class="searchable"><td>9</td><td><strong>Dashboard lỗi manifest / Git blob</strong></td><td><code>python3 -m scripts.evolution.dashboard --check</code> <span class="badge b-wsl">WSL2</span></td><td><code>git cat-file</code> exit <code>128</code> (chạy nhầm trong release EC2) hoặc thiếu <code>latest.json</code></td><td>Chạy chế độ Git reports từ thư mục repo cục bộ WSL2 (<code>--port 18090</code>).</td><td>Báo cáo đã commit lỗi checksum hoặc fail <code>pytest</code>.</td></tr>
+              <tr class="searchable"><td>10</td><td><strong>Thiếu dung lượng đĩa</strong></td><td><code>df -h /</code> &amp; <code>du -sh /tmp/cna-demo-*</code> <span class="badge b-ec2">EC2</span></td><td>Phân vùng <code>/</code> ≥ <code>80%</code></td><td>Chỉ xóa thư mục tạm <code>/tmp/cna-demo-*</code> của bạn. Không xóa dữ liệu <code>/cna/*</code>.</td><td>Đĩa `/` vẫn ≥ 80% sau khi dọn `/tmp` của bạn.</td></tr>
+              <tr class="searchable"><td>11</td><td><strong>Lỗi tạo ảnh Graph Preview</strong></td><td><code>hdfs dfs -test -e '&lt;RUN_DIR&gt;/manifest/graph_manifest.json'</code></td><td><code>File exists</code> (chế độ <code>xb</code>) hoặc <code>Unable to read HDFS part</code></td><td>Dùng đường dẫn <code>.svg</code> mới (<code>mktemp -d</code>) và chạy đúng trong thư mục app.</td><td>HDFS không đọc được part file hoặc mất quyền đọc.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- SECTION 9: SHUTDOWN & CLEANUP -->
+      <section class="block" id="sec-9">
+        <h2>09. Dừng demo và dọn dẹp (Shutdown &amp; Cleanup)</h2>
+        <div class="callout callout-ok">
+          <strong>Lưu ý:</strong> Chỉ tắt tiến trình tạm phía user-space và các đường hầm SSM. <strong>KHÔNG dừng</strong> 9 dịch vụ <code>systemd</code> nền tảng.
+        </div>
+        <div class="cmd-card searchable">
+          <div class="card-header">
+            <h4 class="card-title">Dọn tiến trình tạm, xóa thư mục SVG tạm &amp; xác nhận sạch sẽ</h4>
+            <div class="card-meta"><span class="badge b-ec2">EC2 SSM Shell</span><span class="badge b-wsl">WSL2 Debian</span></div>
+          </div>
+          <ol style="margin:6px 0 10px 18px; padding:0; font-size:14px;">
+            <li>Nhấn <code>Ctrl+C</code> dừng HTTP server SVG (cổng <code>8091</code> trên EC2), dừng Project Dashboard (cổng <code>18090</code>) và đóng toàn bộ tab SSM port-forwarding.</li>
+            <li>Chạy lệnh kiểm tra cuối cùng trong EC2 SSM shell rồi <code>exit</code>:</li>
+          </ol>
+          <div class="code-wrap">
+            <button class="copy-btn">Copy</button>
+            <pre><code>rm -rf /tmp/cna-demo-svg-*
+ps -u "$(whoami)" -f | grep -E 'scripts\.evolution\.dashboard|http\.server' | grep -v grep || echo "OK: No demo web processes running"
+yarn application -list
+df -h /
+exit</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 10: EVIDENCE & LIMITATIONS -->
+      <section class="block" id="sec-10">
+        <h2>10. Bằng chứng xác minh &amp; Giới hạn (Evidence and Limitations)</h2>
+
+        <h3>10.1. Bảng bằng chứng xác minh Cloud &amp; Repository</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Hạng mục</th><th>Giá trị xác minh</th><th>Trạng thái</th></tr>
+            </thead>
+            <tbody>
+              <tr class="searchable"><td><strong>Thời điểm xác minh</strong></td><td><code>2026-12-10T08:24:46Z</code> – <code>2026-12-10T08:29:29Z</code> (15:24–15:29 GMT+7)</td><td><span class="badge b-live">VERIFIED_LIVE</span></td></tr>
+              <tr class="searchable"><td><strong>EC2 &amp; SSM</strong></td><td><code><EC2_INSTANCE_ID></code> (<code>Name=bigdata</code>, <code>m7i-flex.large</code>, <code>ap-southeast-1a</code>, IP <code><EC2_PRIVATE_IP></code>, SSM <code>Online</code> <code>3.3.4793.0</code>)</td><td><span class="badge b-live">VERIFIED_LIVE</span></td></tr>
+              <tr class="searchable"><td><strong>Phần cứng &amp; OS</strong></td><td>Ubuntu <code>24.04.5 LTS</code> (<code>7.0.0-1018-aws</code>), <code>2 vCPU</code> Xeon 8488C, RAM <code>7.6 GiB</code> (<code>5.0–5.1 GiB</code> avail), Swap <code>8.0 GiB</code>, Disk `/` <code>77G</code> (<code>39G</code> used / <code>38G</code> avail = <code>51%</code>)</td><td><span class="badge b-live">VERIFIED_LIVE</span></td></tr>
+              <tr class="searchable"><td><strong>Phiên bản phần mềm</strong></td><td>OpenJDK <code>17.0.21.1</code> · Project Python <code>3.11.18</code> · Hadoop <code>3.5.0</code> (Spark client báo <code>3.3.4</code>) · Spark <code>3.5.10</code> (Scala <code>2.12.18</code>) · Airflow <code>3.4.0</code> · PostgreSQL <code>16.16</code></td><td><span class="badge b-live">VERIFIED_LIVE</span></td></tr>
+              <tr class="searchable"><td><strong>Git Commit SHA</strong></td><td><code>origin/main</code> = <code>243269c</code> (PR #54) · EC2 <code>/opt/cna/releases/app/...</code> = <code>bac12cc</code></td><td><span class="badge b-repo">VERIFIED_REPOSITORY</span> <span class="badge b-live">VERIFIED_LIVE</span></td></tr>
+              <tr class="searchable"><td><strong>Stage A (DE Canonical)</strong></td><td><code>aminer-dblp-v10-v1.0.0-20261207</code> · <code>3,079,007</code> papers (<code>3.3G</code>), <code>25,166,994</code> edges (<code>2.8G</code>), <code>0</code> unresolved/quarantine</td><td><span class="badge b-live">VERIFIED_LIVE</span></td></tr>
+              <tr class="searchable"><td><strong>Stage B (Spark Graph)</strong></td><td><code>20261207T064038Z-...-0182f2f00cfd</code> · App <code>application_1796603992104_0007</code> (<code>hieu</code>, <code>904.0s</code>) · <code>SUCCESS / PASS</code> · 27 node + 23 edge parts · <code>density = 2.6547e-06</code></td><td><span class="badge b-live">VERIFIED_LIVE</span></td></tr>
+              <tr class="searchable"><td><strong>Stage C (Analytics)</strong></td><td><code>20261210T061206Z-...-8ed88761ad5e</code> · App <code>application_1796733313458_0004</code> (<code>tuan</code>, <code>1,617.8s</code>, <strong>360/360 jobs</strong>) · <code>isolated = 353,474</code>, <code>dangling = 574,884</code>, <strong>PageRank <code>CONVERGED</code></strong> iter <code>50</code> (<code>L1=8.840672e-07</code>)</td><td><span class="badge b-live">VERIFIED_LIVE</span></td></tr>
+              <tr class="searchable"><td><strong>Stage D (Evolution)</strong></td><td><code>/cna/evolution/runs</code> trống, <code>/cna/evolution/latest.json</code> không tồn tại (mã nguồn + test có sẵn trong repo)</td><td><span class="badge b-no">NOT_IMPLEMENTED</span> <span class="badge b-repo">VERIFIED_REPOSITORY</span></td></tr>
+              <tr class="searchable"><td><strong>Airflow DAGs</strong></td><td><code>cna_platform_smoke_test</code> (1 <code>success</code> 2026-12-03, 1 <code>failed</code>) · <code>cna_citation_pipeline</code> (0 runs, chưa merge lên <code>origin/main</code>) · <code>0</code> import errors</td><td><span class="badge b-live">VERIFIED_LIVE</span> <span class="badge b-hist">HISTORICAL_EVIDENCE</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>10.2. Giới hạn đã biết &amp; điểm cần lưu ý minh bạch</h3>
+        <div class="card">
+          <ul style="margin:0; padding-left:20px; display:flex; flex-direction:column; gap:8px; font-size:14px;">
+            <li><strong>Stage D chưa chạy trên Cloud:</strong> Biểu đồ xu hướng thuật ngữ/chủ đề theo năm chưa có dữ liệu live trên HDFS; Dashboard trình diễn hiện chạy chế độ báo cáo đã commit trên Git.</li>
+            <li><strong>Khác biệt giữa Git blob <code>reports/analytics/*</code> trên <code>origin/main</code> và kết quả Cloud hội tụ:</strong> 4 blob đã commit trên <code>origin/main</code> (<code>243269c</code>) thuộc mốc Local Spark <code>2026-12-01</code> (<code>NOT_CONVERGED</code>, 10 vòng), trong khi kết quả cloud <code>CONVERGED</code> 50 vòng nằm tại HDFS <code>/cna/analytics/latest.json</code>, <code>/opt/cna/shared/reports/analytics/...</code> và <code>results/cloud_snapshot_20261210/</code>.</li>
+            <li><strong>Airflow chưa chạy end-to-end cho pipeline nghiên cứu:</strong> <code>cna_citation_pipeline</code> mới dừng ở mức đã đặt tệp lên EC2 và parse không lỗi (0 lượt chạy); chưa commit lên <code>origin/main</code>.</li>
+            <li><strong>P1 Label Propagation:</strong> Chưa chạy trong lượt Stage C (<code>--run-p1-lpa</code> không bật).</li>
+            <li><strong>Khác biệt so với tài liệu cloud ngày <code>2026-12-03</code>:</strong> Tài liệu cũ ghi đĩa EBS <code>30 GiB</code> &amp; <code>0 B</code> swap; thực tế đo ngày <code>2026-12-10</code> là đĩa <code>77G</code> &amp; <code>8.0 GiB</code> swap (đủ chạy full AMiner V10).</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      // 1. Copy buttons for every <pre> block
+      document.querySelectorAll(".copy-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const pre = btn.parentElement.querySelector("pre");
+          const text = pre ? pre.innerText.trim() : "";
+          try {
+            await navigator.clipboard.writeText(text);
+          } catch {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            ta.remove();
+          }
+          const orig = btn.textContent;
+          btn.textContent = "Đã copy!";
+          btn.classList.add("copied");
+          setTimeout(() => {
+            btn.textContent = orig;
+            btn.classList.remove("copied");
+          }, 1500);
+        });
+      });
+
+      // 2. Command deck category tabs
+      const tabBtns = document.querySelectorAll("#cmdTabs .tab-btn");
+      const cmdGroups = document.querySelectorAll(".cmd-group");
+      tabBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          tabBtns.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          const target = btn.dataset.tab;
+          cmdGroups.forEach((g) => {
+            g.style.display = target === "tab-all" || g.dataset.group === target ? "block" : "none";
+          });
+        });
+      });
+
+      // 3. Global live search filter
+      const searchInput = document.getElementById("globalSearch");
+      const searchClear = document.getElementById("searchClear");
+      const searchStatus = document.getElementById("searchStatus");
+      const searchables = document.querySelectorAll(".searchable");
+
+      function applySearch() {
+        const q = searchInput.value.trim().toLowerCase();
+        searchClear.style.display = q ? "block" : "none";
+        if (!q) {
+          searchables.forEach((el) => el.classList.remove("hidden-by-search"));
+          searchStatus.style.display = "none";
+          return;
+        }
+        // Show all command groups when searching
+        tabBtns.forEach((b) => b.classList.toggle("active", b.dataset.tab === "tab-all"));
+        cmdGroups.forEach((g) => (g.style.display = "block"));
+
+        let hits = 0;
+        searchables.forEach((el) => {
+          const match = el.innerText.toLowerCase().includes(q);
+          el.classList.toggle("hidden-by-search", !match);
+          if (match) {
+            hits++;
+            if (el.tagName === "DETAILS") el.open = true;
+          }
+        });
+        searchStatus.textContent = `Tìm thấy ${hits} mục khớp với "${searchInput.value.trim()}"`;
+        searchStatus.style.display = "block";
+      }
+
+      searchInput.addEventListener("input", applySearch);
+      searchClear.addEventListener("click", () => {
+        searchInput.value = "";
+        applySearch();
+        searchInput.focus();
+      });
+
+      // 4. Checklist progress + persistence
+      const allChecks = document.querySelectorAll('input[type="checkbox"]');
+      const demoChecks = document.querySelectorAll(".demo-check");
+      const progressEl = document.getElementById("demoProgress");
+
+      function updateProgress() {
+        let done = 0;
+        demoChecks.forEach((cb) => { if (cb.checked) done++; });
+        progressEl.textContent = `${done}/${demoChecks.length} bước`;
+        allChecks.forEach((cb) => {
+          const card = cb.closest(".check-item");
+          if (card) card.classList.toggle("done", cb.checked);
+        });
+      }
+
+      allChecks.forEach((cb, idx) => {
+        const key = "cna_demo_chk_" + idx;
+        if (localStorage.getItem(key) === "1") cb.checked = true;
+        cb.addEventListener("change", () => {
+          localStorage.setItem(key, cb.checked ? "1" : "0");
+          updateProgress();
+        });
+      });
+      updateProgress();
+
+      document.getElementById("resetChecks").addEventListener("click", () => {
+        allChecks.forEach((cb, idx) => {
+          cb.checked = false;
+          localStorage.removeItem("cna_demo_chk_" + idx);
+        });
+        updateProgress();
+      });
+
+      // 5. Demo Timer
+      let seconds = 0;
+      let timerId = null;
+      const timerDisplay = document.getElementById("timerDisplay");
+      const timerToggle = document.getElementById("timerToggle");
+
+      function renderTimer() {
+        const m = String(Math.floor(seconds / 60)).padStart(2, "0");
+        const s = String(seconds % 60).padStart(2, "0");
+        timerDisplay.textContent = `${m}:${s}`;
+        timerDisplay.style.color = seconds >= 600 ? "var(--red)" : seconds >= 480 ? "var(--amber)" : "var(--accent)";
+      }
+
+      timerToggle.addEventListener("click", () => {
+        if (timerId) {
+          clearInterval(timerId);
+          timerId = null;
+          timerToggle.textContent = "Tiếp tục";
+        } else {
+          timerId = setInterval(() => { seconds++; renderTimer(); }, 1000);
+          timerToggle.textContent = "Tạm dừng";
+        }
+      });
+
+      document.getElementById("timerReset").addEventListener("click", () => {
+        if (timerId) { clearInterval(timerId); timerId = null; }
+        seconds = 0;
+        timerToggle.textContent = "Bắt đầu";
+        renderTimer();
+      });
+
+      // 6. Theme toggle
+      const themeToggle = document.getElementById("themeToggle");
+      if (localStorage.getItem("cna_demo_theme") === "light") document.body.classList.add("light");
+      themeToggle.addEventListener("click", () => {
+        document.body.classList.toggle("light");
+        localStorage.setItem("cna_demo_theme", document.body.classList.contains("light") ? "light" : "dark");
+      });
+
+      // 7. Active TOC highlighting on scroll
+      const sections = document.querySelectorAll("section.block");
+      const tocLinks = document.querySelectorAll("#toc a");
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              tocLinks.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + entry.target.id));
+            }
+          });
+        },
+        { rootMargin: "-20% 0px -70% 0px" }
+      );
+      sections.forEach((sec) => observer.observe(sec));
+    })();
+  </script>
+</body>
+</html>

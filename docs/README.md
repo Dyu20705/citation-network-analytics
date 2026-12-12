@@ -58,6 +58,7 @@ citing_paper_id  →  cited_paper_id
 | Phát triển hoặc review phần dựng đồ thị | [Hướng dẫn dựng đồ thị](graph/graph_construction_guide.md) → [Graph Storage Layout](graph/graph_storage_layout.md) |
 | Chạy hoặc tái lập pipeline đồ thị Spark | [Graph Pipeline Runbook](graph/graph_pipeline_runbook.md) → [Báo cáo kiểm định đầu vào](graph/input_validation_report.md) → [Báo cáo thực thi Spark](../reports/graph/spark_execution_report.md) |
 | Chạy tầng phân tích đồ thị hạ lưu | [Graph Data Contract](graph/graph_data_contract.md) → [Schema và runbook Analytics](graph/graph_analytics_schema.md) |
+| Chốt dự án, tạo tag/release và chụp ảnh minh chứng | [Hướng dẫn Chốt dự án & Chụp ảnh](release/project-closure-and-evidence-guide.md) |
 | Gỡ lỗi cục bộ / Spark / HDFS | [Hướng dẫn xử lý sự cố](troubleshooting.md) |
 | Xem những gì thực sự đã được kiểm chứng | [Báo cáo dữ liệu](../reports/data/README.md) → [Báo cáo đồ thị](../reports/graph/README.md) |
 | Chạy phân tích tiến hóa theo năm xuất bản và dashboard | [Hướng dẫn Evolution](evolution/dashboard_guide.md) → [Schema đầu ra](evolution/evolution_schema.md) → [Phương pháp luận](../reports/evolution/methodology.md) |
@@ -75,6 +76,7 @@ citing_paper_id  →  cited_paper_id
 | [cloud/shared-ec2-development-environment.md](cloud/shared-ec2-development-environment.md) | 5 tài khoản IAM/Linux kết nối tới máy chủ EC2 dùng chung và truy cập các dịch vụ đã cài sẵn ra sao? | Môi trường cloud dùng chung và onboarding |
 | [cloud/five-member-pipeline-runbook.md](cloud/five-member-pipeline-runbook.md) | 5 thành viên bàn giao manifest và chạy từng chặng pipeline trên EC2/HDFS/YARN như thế nào? | **Runbook pipeline cloud end-to-end** |
 | [cloud/ec2-operations-runbook.md](cloud/ec2-operations-runbook.md) | Làm sao giám sát, khôi phục dịch vụ nền tảng và triển khai an toàn trên EC2? | Vận hành và khôi phục EC2 |
+| [release/project-closure-and-evidence-guide.md](release/project-closure-and-evidence-guide.md) | Điều kiện chốt dự án (Stage A–D & Airflow), quy trình Owner tạo tag/release/deployment và hướng dẫn chụp ảnh minh chứng cho README là gì? | **Sổ tay chốt dự án & chụp ảnh minh chứng** |
 
 ### 2. Bộ dữ liệu và Kỹ thuật dữ liệu
 
@@ -124,14 +126,17 @@ Mỗi thư mục lớn đều có tệp README mô tả trách nhiệm cục b�
 
 | Thư mục | Hướng dẫn thư mục |
 |---|---|
-| Tự động hóa GitHub | [../.github/CONFIGURATION.md](../.github/CONFIGURATION.md) |
+| Tự động hóa GitHub (CI & Release) | [../.github/CONFIGURATION.md](../.github/CONFIGURATION.md) |
+| Ảnh minh chứng README | [assets/README.md](assets/README.md) |
 | Siêu dữ liệu & lưu trữ dữ liệu | [../data/README.md](../data/README.md) |
 | Tài liệu kỹ thuật | [README.md](README.md) |
+| Chốt dự án & Phát hành | [release/README.md](release/README.md) |
 | Báo cáo và bằng chứng | [../reports/README.md](../reports/README.md) |
 | Kết quả đã chọn lọc & ảnh chụp cloud | [../results/README.md](../results/README.md) |
-| Mã nguồn Python | [../scripts/README.md](../scripts/README.md) |
+| Mã nguồn Python (Data/Graph/Analytics/Evolution/Release) | [../scripts/README.md](../scripts/README.md) |
 | Quyết định kiến trúc (ADR) | [adr/README.md](adr/README.md) |
 | Kiểm thử và fixture | [../tests/README.md](../tests/README.md) |
+| Giấy phép mã nguồn mở | [../LICENSE](../LICENSE) |
 
 Các tệp README theo thư mục chỉ đóng vai trò mục lục giải thích, không thay thế mã nguồn, contract đã phê duyệt hay kết quả kiểm thử.
 

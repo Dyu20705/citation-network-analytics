@@ -22,12 +22,12 @@
   ];
 
   const ROLE_LABELS = {
-    selected: 'Selected paper',
-    citing: 'Citing paper (→ selected)',
-    cited: 'Cited paper (selected →)',
-    both: 'Mutual (citing & cited)',
-    second_hop: '2nd-hop neighbor',
-    isolated: 'Isolated paper (degree 0)',
+    selected: 'Bài báo đang chọn',
+    citing: 'Bài báo trích dẫn (→ đang chọn)',
+    cited: 'Bài báo được trích dẫn (đang chọn →)',
+    both: 'Hai chiều (trích dẫn & được trích dẫn)',
+    second_hop: 'Lân cận bậc 2',
+    isolated: 'Bài báo cô lập (bậc 0)',
   };
 
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({
@@ -35,8 +35,8 @@
   }[c]));
 
   const isNum = v => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
-  const fmtInt = v => isNum(v) ? Number(v).toLocaleString('en-US', { maximumFractionDigits: 0 }) : 'Missing';
-  const fmtSci = v => !isNum(v) ? 'Not joined' : Number(v) === 0 ? '0' : Number(v).toExponential(3);
+  const fmtInt = v => isNum(v) ? Number(v).toLocaleString('en-US', { maximumFractionDigits: 0 }) : 'Thiếu';
+  const fmtSci = v => !isNum(v) ? 'Chưa ghép' : Number(v) === 0 ? '0' : Number(v).toExponential(3);
 
   function shortTitle(node, maxLen = 30) {
     const raw = (node.title || '').trim();
@@ -93,11 +93,11 @@
     async init() {
       if (this.initialized) return this.meta;
       this.initialized = true;
-      this.root.innerHTML = '<div class="empty-state">Checking Graph Explorer index status…</div>';
+      this.root.innerHTML = '<div class="empty-state">Đang kiểm tra trạng thái chỉ mục Graph Explorer…</div>';
       try {
         this.meta = await apiGet('/api/graph/meta');
       } catch (err) {
-        this.root.innerHTML = `<div class="banner err"><strong>Graph Explorer error:</strong> ${esc(err.message)}</div>`;
+        this.root.innerHTML = `<div class="banner err"><strong>Lỗi Graph Explorer:</strong> ${esc(err.message)}</div>`;
         return null;
       }
 
@@ -138,51 +138,51 @@
     renderUnavailableState(requestedPaperId = null) {
       const m = this.meta || {};
       const requestedNote = requestedPaperId
-        ? `<div class="banner warn"><div><strong>Paper requested:</strong> <code class="mono">${esc(requestedPaperId)}</code> — neighborhood edges cannot be displayed until a validated Graph Explorer SQLite index is attached.</div></div>`
+        ? `<div class="banner warn"><div><strong>Bài báo đã yêu cầu:</strong> <code class="mono">${esc(requestedPaperId)}</code> — không thể hiển thị các cạnh lân cận khi chưa gắn chỉ mục SQLite Graph Explorer đã kiểm định.</div></div>`
         : '';
       this.root.innerHTML = `
         ${requestedNote}
         <div class="panel">
           <div class="section-head">
             <div>
-              <div class="eyebrow">Graph Explorer · Index Not Attached</div>
-              <h2>Connect a Published Spark Graph Run</h2>
+              <div class="eyebrow">Khám phá Đồ thị · Chưa gắn Chỉ mục</div>
+              <h2>Kết nối Lượt chạy Đồ thị Spark đã Công bố</h2>
               <p class="subtitle">
-                This dashboard session is running without <code class="mono">--graph-index</code>.
-                To keep every displayed citation edge 100% real and verifiable, no synthetic or placeholder network is rendered.
+                Phiên dashboard này đang chạy không có tham số <code class="mono">--graph-index</code>.
+                Để bảo đảm mọi cạnh trích dẫn hiển thị là dữ liệu thật 100% và có thể kiểm chứng, hệ thống không dựng mạng mô phỏng hay giữ chỗ.
               </p>
             </div>
-            <span class="pill warn">No Graph Index Attached</span>
+            <span class="pill warn">Chưa gắn Chỉ mục Đồ thị</span>
           </div>
           <div class="metric-strip">
             <div class="metric-cell">
-              <span class="metric-label">Pinned Graph Run</span>
-              <span class="metric-value mono" style="font-size:0.9rem;word-break:break-all;">${esc(m.graph_run_id || 'Unavailable')}</span>
-              <span class="metric-foot">Validation: ${esc(m.validation_status || 'Unattached')}</span>
+              <span class="metric-label">Lượt chạy Đồ thị đã ghim</span>
+              <span class="metric-value mono" style="font-size:0.9rem;word-break:break-all;">${esc(m.graph_run_id || 'Chưa có')}</span>
+              <span class="metric-foot">Kiểm định: ${esc(m.validation_status || 'Chưa gắn')}</span>
             </div>
             <div class="metric-cell">
-              <span class="metric-label">Reported Papers</span>
+              <span class="metric-label">Số bài báo đã báo cáo</span>
               <span class="metric-value">${fmtInt(m.node_count)}</span>
-              <span class="metric-foot">Canonical graph nodes</span>
+              <span class="metric-foot">Nút đồ thị chuẩn</span>
             </div>
             <div class="metric-cell">
-              <span class="metric-label">Internal Citation Edges</span>
+              <span class="metric-label">Cạnh Trích dẫn Nội bộ</span>
               <span class="metric-value">${fmtInt(m.edge_count)}</span>
               <span class="metric-foot">citing_paper_id → cited_paper_id</span>
             </div>
             <div class="metric-cell">
-              <span class="metric-label">Search Scope</span>
-              <span class="metric-value" style="font-size:1rem;">Unavailable</span>
-              <span class="metric-foot">Attach index for full 3.08M lookup</span>
+              <span class="metric-label">Phạm vi Tìm kiếm</span>
+              <span class="metric-value" style="font-size:1rem;">Chưa khả dụng</span>
+              <span class="metric-foot">Gắn chỉ mục để tra cứu toàn kho 3,08M bài</span>
             </div>
           </div>
           <p class="note" style="margin-bottom:10px;">
-            Build an offline read-only SQLite adjacency and period-flow index from any published CG-02 graph run
-            (<code class="mono">SUCCESS</code> or <code class="mono">PASS_WITH_WARNINGS</code>) and launch the dashboard with <code class="mono">--graph-index</code>:
+            Tạo chỉ mục SQLite chỉ đọc ngoại tuyến cho danh sách kề và dòng chảy theo giai đoạn từ một lượt chạy đồ thị CG-02 đã công bố
+            (<code class="mono">SUCCESS</code> hoặc <code class="mono">PASS_WITH_WARNINGS</code>) và khởi động lại dashboard với <code class="mono">--graph-index</code>:
           </p>
           <pre class="code-block">${esc(m.setup_command || 'python -m scripts.graph.explorer_index --run-dir <run_dir> --output .tmp/explorer_index.sqlite\npython -m scripts.evolution.dashboard --graph-index .tmp/explorer_index.sqlite')}</pre>
           <p class="note">
-            See <code class="mono">docs/graph/graph_explorer_design.md</code> for query architecture, strict bounds (max 100 nodes / 200 edges / 2 hops), and HDFS compatibility.
+            Xem <code class="mono">docs/graph/graph_explorer_design.md</code> để biết kiến trúc truy vấn, giới hạn chặt (tối đa 100 nút / 200 cạnh / 2 bước) và khả năng tương thích HDFS.
           </p>
         </div>
       `;
@@ -191,10 +191,10 @@
     renderShell() {
       const m = this.meta;
       const warnHtml = (m.warnings && m.warnings.length)
-        ? `<div class="banner warn"><div><strong>Graph Index Notices:</strong> ${m.warnings.map(esc).join(' · ')}</div></div>`
+        ? `<div class="banner warn"><div><strong>Lưu ý Chỉ mục Đồ thị:</strong> ${m.warnings.map(esc).join(' · ')}</div></div>`
         : '';
       const communityOption = m.communities_included
-        ? '<option value="community">Community label</option>'
+        ? '<option value="community">Nhãn cộng đồng</option>'
         : '';
       const prSizeOption = m.analytics_run_id
         ? '<option value="pagerank">PageRank</option>'
@@ -202,13 +202,13 @@
 
       this.root.innerHTML = `
         <div class="explorer-topbar">
-          <div class="segmented" role="group" aria-label="Graph Explorer Mode">
-            <button type="button" id="geSubNeighborhood" aria-pressed="true">Paper Neighborhood</button>
-            <button type="button" id="geSubGlobal" aria-pressed="false">Global Citation Flow</button>
+          <div class="segmented" role="group" aria-label="Chế độ Khám phá Đồ thị">
+            <button type="button" id="geSubNeighborhood" aria-pressed="true">Lân cận Bài báo</button>
+            <button type="button" id="geSubGlobal" aria-pressed="false">Dòng chảy Trích dẫn Toàn kho</button>
           </div>
           <div class="bar-meta">
             <span class="pill ok">Graph Run · ${esc(m.validation_status)}</span>
-            <span class="pill mono">${fmtInt(m.node_count)} papers · ${fmtInt(m.edge_count)} edges</span>
+            <span class="pill mono">${fmtInt(m.node_count)} bài báo · ${fmtInt(m.edge_count)} cạnh</span>
             <span class="pill">${esc(m.edge_direction)}</span>
           </div>
         </div>
@@ -216,102 +216,102 @@
 
         <!-- Sub-view A: Interactive Paper Neighborhood Explorer -->
         <div id="geNeighborhoodView" class="explorer-grid">
-          <aside class="explorer-rail" aria-label="Paper search and graph controls">
-            <div class="eyebrow">Search Scope</div>
+          <aside class="explorer-rail" aria-label="Tìm kiếm bài báo và điều khiển đồ thị">
+            <div class="eyebrow">Phạm vi Tìm kiếm</div>
             <p class="note" style="margin:0 0 10px;">
-              Full indexed graph (<strong class="num">${fmtInt(m.node_count)}</strong> papers). Search by canonical <code class="mono">paper_id</code> or title.
+              Toàn bộ đồ thị đã lập chỉ mục (<strong class="num">${fmtInt(m.node_count)}</strong> bài báo). Tìm theo <code class="mono">paper_id</code> hoặc tiêu đề.
             </p>
             <label class="field">
-              Find Paper
-              <input id="geSearchInput" type="search" placeholder="Title keywords or paper_id…">
+              Tìm Bài báo
+              <input id="geSearchInput" type="search" placeholder="Từ khóa tiêu đề hoặc paper_id…">
             </label>
-            <div id="geSearchStatus" class="note" style="margin-top:6px;">Loading top in-degree seeds…</div>
-            <ul id="geSearchResults" class="search-results" aria-label="Paper search results"></ul>
+            <div id="geSearchStatus" class="note" style="margin-top:6px;">Đang tải các bài báo hạt giống có bậc vào cao nhất…</div>
+            <ul id="geSearchResults" class="search-results" aria-label="Kết quả tìm kiếm bài báo"></ul>
 
-            <div class="control-group" aria-label="Neighborhood limits and visual encoding">
+            <div class="control-group" aria-label="Giới hạn lân cận và mã hóa trực quan">
               <label class="field">
-                Depth
+                Độ sâu (Depth)
                 <select id="geDepth">
-                  <option value="1" selected>1 hop (direct)</option>
-                  <option value="2">2 hops (bounded)</option>
+                  <option value="1" selected>1 bước (trực tiếp)</option>
+                  <option value="2">2 bước (giới hạn)</option>
                 </select>
               </label>
               <label class="field">
-                Direction
+                Chiều trích dẫn
                 <select id="geDirection">
-                  <option value="both" selected>Both (in &amp; out)</option>
-                  <option value="incoming">Citing → Selected</option>
-                  <option value="outgoing">Selected → Cited</option>
+                  <option value="both" selected>Cả hai chiều (vào &amp; ra)</option>
+                  <option value="incoming">Trích dẫn → Đang chọn</option>
+                  <option value="outgoing">Đang chọn → Được trích dẫn</option>
                 </select>
               </label>
               <label class="field">
-                Max Nodes
+                Số nút tối đa
                 <select id="geMaxNodes">
-                  <option value="25">25 nodes</option>
-                  <option value="50" selected>50 nodes</option>
-                  <option value="100">100 nodes (max)</option>
+                  <option value="25">25 nút</option>
+                  <option value="50" selected>50 nút</option>
+                  <option value="100">100 nút (tối đa)</option>
                 </select>
               </label>
               <label class="field">
-                Max Edges
+                Số cạnh tối đa
                 <select id="geMaxEdges">
-                  <option value="50">50 edges</option>
-                  <option value="100" selected>100 edges</option>
-                  <option value="200">200 edges (max)</option>
+                  <option value="50">50 cạnh</option>
+                  <option value="100" selected>100 cạnh</option>
+                  <option value="200">200 cạnh (tối đa)</option>
                 </select>
               </label>
               <label class="field">
-                Node Color
+                Màu nút
                 <select id="geColorMode">
-                  <option value="role" selected>Citation role</option>
-                  <option value="period">Publication period</option>
+                  <option value="role" selected>Vai trò trích dẫn</option>
+                  <option value="period">Giai đoạn xuất bản</option>
                   ${communityOption}
                 </select>
               </label>
               <label class="field">
-                Node Size
+                Cỡ nút
                 <select id="geSizeMode">
-                  <option value="in_degree" selected>Internal in-degree</option>
-                  <option value="uniform">Uniform</option>
+                  <option value="in_degree" selected>Bậc vào nội bộ</option>
+                  <option value="uniform">Đồng nhất</option>
                   ${prSizeOption}
                 </select>
               </label>
             </div>
 
             <div class="history-row">
-              <button type="button" id="geBackBtn" class="btn sm" disabled>← Back</button>
-              <button type="button" id="geFwdBtn" class="btn sm" disabled>Forward →</button>
+              <button type="button" id="geBackBtn" class="btn sm" disabled>← Quay lại</button>
+              <button type="button" id="geFwdBtn" class="btn sm" disabled>Tiếp →</button>
             </div>
           </aside>
 
-          <section class="explorer-canvas-panel" aria-label="Interactive directed citation graph">
+          <section class="explorer-canvas-panel" aria-label="Đồ thị trích dẫn có hướng tương tác">
             <div class="canvas-toolbar">
               <div class="canvas-legend" id="geLegend">
-                <span class="legend-item"><i class="swatch" style="background:${ROLE_COLORS.selected}"></i>Selected</span>
-                <span class="legend-item"><i class="swatch" style="background:${ROLE_COLORS.citing}"></i>Citing →</span>
-                <span class="legend-item"><i class="swatch" style="background:${ROLE_COLORS.cited}"></i>→ Cited</span>
-                <span class="legend-item"><i class="swatch" style="background:${ROLE_COLORS.both}"></i>Mutual</span>
-                <span class="legend-item"><i class="swatch" style="background:${ROLE_COLORS.second_hop}"></i>2nd Hop</span>
+                <span class="legend-item"><i class="swatch" style="background:${ROLE_COLORS.selected}"></i>Đang chọn</span>
+                <span class="legend-item"><i class="swatch" style="background:${ROLE_COLORS.citing}"></i>Trích dẫn →</span>
+                <span class="legend-item"><i class="swatch" style="background:${ROLE_COLORS.cited}"></i>→ Được trích dẫn</span>
+                <span class="legend-item"><i class="swatch" style="background:${ROLE_COLORS.both}"></i>Hai chiều</span>
+                <span class="legend-item"><i class="swatch" style="background:${ROLE_COLORS.second_hop}"></i>Bậc 2</span>
               </div>
               <div class="controls-inline">
-                <button type="button" id="geZoomIn" class="btn sm" title="Zoom in">+</button>
-                <button type="button" id="geZoomOut" class="btn sm" title="Zoom out">−</button>
-                <button type="button" id="geFit" class="btn sm">Fit</button>
-                <button type="button" id="geReset" class="btn sm">Reset</button>
+                <button type="button" id="geZoomIn" class="btn sm" title="Phóng to">+</button>
+                <button type="button" id="geZoomOut" class="btn sm" title="Thu nhỏ">−</button>
+                <button type="button" id="geFit" class="btn sm">Vừa khung</button>
+                <button type="button" id="geReset" class="btn sm">Đặt lại</button>
               </div>
             </div>
             <div id="geTruncationBanner" class="banner warn" style="margin:0;border-radius:0;border-left:none;border-right:none;border-top:none;" hidden></div>
             <div id="geStage" class="graph-stage">
-              <div class="empty-state">Select a paper on the left to inspect its real directed citation neighborhood.</div>
+              <div class="empty-state">Chọn một bài báo ở cột trái để xem vùng lân cận trích dẫn có hướng thực tế.</div>
             </div>
             <div class="canvas-footer">
-              <span id="geCanvasMeta">Arrow direction: A → B means paper A cites paper B.</span>
+              <span id="geCanvasMeta">Quy ước mũi tên: A → B nghĩa là bài báo A trích dẫn bài báo B.</span>
               <span class="mono" id="geRunBadge">Run: ${esc(m.graph_run_id.slice(0, 28))}…</span>
             </div>
           </section>
 
-          <aside class="explorer-rail explorer-inspector" id="geInspector" aria-label="Selected paper inspector">
-            <div class="empty-state" style="padding:24px 8px;">Click any node on the graph to inspect its canonical metadata and citation neighbors.</div>
+          <aside class="explorer-rail explorer-inspector" id="geInspector" aria-label="Chi tiết bài báo đang chọn">
+            <div class="empty-state" style="padding:24px 8px;">Nhấp vào bất kỳ nút nào trên đồ thị để xem siêu dữ liệu chuẩn và các bài báo lân cận.</div>
           </aside>
         </div>
 
@@ -321,20 +321,20 @@
             <section class="panel">
               <div class="section-head">
                 <div>
-                  <div class="eyebrow">Full-Graph Macro Overview</div>
-                  <h2>Citation Flow Across Publication Periods</h2>
+                  <div class="eyebrow">Tổng quan Vĩ mô Toàn đồ thị</div>
+                  <h2>Dòng chảy Trích dẫn qua Các Giai đoạn Xuất bản</h2>
                   <p class="note">
-                    Aggregates 100% of published papers and directed internal citation edges (citing period on left → cited period on right).
-                    Hover any ribbon for exact counts; click a period bar to isolate its incoming and outgoing flows.
+                    Tổng hợp 100% bài báo đã công bố và cạnh trích dẫn nội bộ có hướng (giai đoạn đi trích dẫn bên trái → giai đoạn được trích dẫn bên phải).
+                    Di chuột vào dải nối để xem số đếm chính xác; nhấp vào thanh giai đoạn để lọc dòng chảy đi vào và đi ra.
                   </p>
                 </div>
-                <button type="button" id="geClearPeriod" class="btn sm" hidden>Show All Periods</button>
+                <button type="button" id="geClearPeriod" class="btn sm" hidden>Hiện Tất cả Giai đoạn</button>
               </div>
               <div id="geSankeyWrap" class="chart-wrap"></div>
             </section>
             <aside class="panel" id="gePeriodDetail">
-              <h3>Period Flow Breakdown</h3>
-              <p class="note">Select a publication period bar in the diagram to inspect exact outgoing and incoming citation flows.</p>
+              <h3>Chi tiết Dòng chảy theo Giai đoạn</h3>
+              <p class="note">Chọn một thanh giai đoạn xuất bản trong biểu đồ để xem chính xác các luồng trích dẫn đi ra và đi vào.</p>
             </aside>
           </div>
         </div>

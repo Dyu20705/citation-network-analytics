@@ -1,0 +1,42 @@
+{
+  "cna_hdfs_default": {
+    "conn_type": "generic",
+    "description": "CNA HDFS NameNode (fs.defaultFS=hdfs://localhost:9000)",
+    "host": "localhost",
+    "port": 9000,
+    "schema": null,
+    "login": null,
+    "password": null,
+    "extra": null
+  },
+  "cna_yarn_rm": {
+    "conn_type": "generic",
+    "description": "CNA YARN ResourceManager Web UI",
+    "host": "127.0.0.1",
+    "port": 8088,
+    "schema": "http",
+    "login": null,
+    "password": null,
+    "extra": null
+  },
+  "cna_spark_history": {
+    "conn_type": "generic",
+    "description": "CNA Spark History Server",
+    "host": "127.0.0.1",
+    "port": 18080,
+    "schema": "http",
+    "login": null,
+    "password": null,
+    "extra": null
+  },
+  "cna_dashboard_local": {
+    "conn_type": "generic",
+    "description": "CNA Evolution Dashboard (private loopback)",
+    "host": "127.0.0.1",
+    "port": 8090,
+    "schema": "http",
+    "login": null,
+    "password": null,
+    "extra": null
+  }
+}

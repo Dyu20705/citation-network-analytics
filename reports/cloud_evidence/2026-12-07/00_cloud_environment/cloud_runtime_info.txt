@@ -1,0 +1,30 @@
+Captured At (UTC): 2026-12-07T09:39:12Z
+User: duy (uid=1001(duy) gid=1001(duy) groups=1001(duy),100(users),1003(cna-dev))
+Hostname: <EC2_PRIVATE_HOST>.ap-southeast-1.compute.internal
+Kernel: Linux <EC2_PRIVATE_HOST> 7.0.0-1018-aws #19~24.04.1-Ubuntu SMP PREEMPT Thu Nov 12 17:17:32 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+Python: /opt/cna/environments/project-py311/bin/python (Python 3.11.18)
+Java: /usr/bin/java (openjdk version "17.0.21.1" 2026-11-17 OpenJDK Runtime Environment (build 17.0.21.1+2-1-24.04.1-Ubuntu) OpenJDK 64-Bit Server VM (build 17.0.21.1+2-1-24.04.1-Ubuntu, mixed mode, sharing) )
+Spark Submit: /opt/cna/environments/project-py311/bin/spark-submit
+Spark Version:
+Welcome to
+      ____              __
+     / __/__  ___ _____/ /__
+    _\ \/ _ \/ _ `/ __/  '_/
+   /___/ .__/\_,_/_/ /_/\_\   version 3.5.10
+      /_/
+                        
+Using Scala version 2.12.18, OpenJDK 64-Bit Server VM, 17.0.21.1
+Branch HEAD
+Compiled by user runner on 2026-11-13T01:53:33Z
+Revision 8ae0c67e04f0a48c95fe18c998c3a7c4d9473409
+Url https://github.com/apache/spark
+Type --help for more information.
+Hadoop Version:
+Hadoop 3.5.0
+Source code repository https://github.com/apache/hadoop.git -r dbcc7cd797100e6b32cd84f85b53a5193a5f9af0
+Compiled by cnauroth on 2026-03-24T16:56Z
+Compiled on platform linux-x86_64
+Compiled with protoc 3.25.5
+Release Repo Commit: bac12cc9ec48a8afde5ea86bb4d84674fc2e701d
+Release Repo Log:
+bac12cc Staged snapshot from main commit 0250bd9352e9

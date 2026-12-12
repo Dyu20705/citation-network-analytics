@@ -48,15 +48,21 @@ jobs:
           fi
 
       - name: Run pure-Python unit tests
+        shell: bash
         run: |
           mkdir -p test-reports
-          python -m pytest -v \
-            tests/test_prepare_graph_data.py \
-            tests/graph/test_run_manager.py \
-            tests/graph/test_preview.py \
-            tests/evolution/test_dashboard.py \
-            tests/evolution/test_repository_reports.py \
-            --junitxml=test-reports/python-junit.xml
+          TEST_TARGETS=(
+            tests/test_prepare_graph_data.py
+            tests/graph/test_run_manager.py
+            tests/graph/test_preview.py
+            tests/evolution/test_dashboard.py
+            tests/evolution/test_repository_reports.py
+            tests/release/test_closure_readiness.py
+          )
+          if [ -f "airflow/dags/cna_citation_pipeline.py" ] && [ -f "tests/airflow/test_cna_citation_pipeline_dag.py" ]; then
+            TEST_TARGETS+=(tests/airflow/test_cna_citation_pipeline_dag.py)
+          fi
+          python -m pytest -v "${TEST_TARGETS[@]}" --junitxml=test-reports/python-junit.xml
 
       - name: Upload Python test report
         if: always()

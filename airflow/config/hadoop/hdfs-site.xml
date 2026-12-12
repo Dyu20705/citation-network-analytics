@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Clone of /home/hadoop/hadoop-3.5.0/etc/hadoop/hdfs-site.xml on shared EC2 (<EC2_INSTANCE_ID>) -->
+<configuration>
+    <property>
+        <name>dfs.replication</name>
+        <value>1</value>
+    </property>
+    <property>
+        <name>dfs.namenode.name.dir</name>
+        <value>file:///home/hadoop/data/hdfs/namenode</value>
+    </property>
+    <property>
+        <name>dfs.datanode.data.dir</name>
+        <value>file:///home/hadoop/data/hdfs/datanode</value>
+    </property>
+    <property>
+        <name>dfs.namenode.http-address</name>
+        <value>127.0.0.1:9870</value>
+    </property>
+    <property>
+        <name>dfs.datanode.http-address</name>
+        <value>127.0.0.1:9864</value>
+    </property>
+    <property>
+        <name>dfs.permissions.enabled</name>
+        <value>true</value>
+    </property>
+</configuration>

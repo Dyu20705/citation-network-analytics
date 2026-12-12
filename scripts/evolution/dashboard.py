@@ -29,7 +29,7 @@ STATIC_CONTENT_TYPES = {
 
 
 class EvolutionDataStore:
-    def __init__(self, manifest_path: str, max_bytes: int = 16 * 1024 * 1024):
+    def __init__(self, manifest_path: str, max_bytes: int | None = None):
         self.manifest_path = normalize_path(manifest_path)
         self.manifest = read_json(self.manifest_path)
         require_version(self.manifest)
@@ -42,6 +42,12 @@ class EvolutionDataStore:
         for name in (*TABLES, "data_coverage", "excluded_summary", "dashboard_bundle"):
             if not outputs.get(name) or not path_exists(resolve_path(self.manifest_path, outputs[name])):
                 raise ValueError(f"Missing required evolution artifact: {name}")
+        if max_bytes is None:
+            param_limit = self.manifest.get("parameters", {}).get("max_bundle_bytes")
+            if isinstance(param_limit, int) and param_limit > 0:
+                max_bytes = max(16 * 1024 * 1024, min(128 * 1024 * 1024, param_limit))
+            else:
+                max_bytes = 16 * 1024 * 1024
         raw = read_bytes(resolve_path(self.manifest_path, outputs["dashboard_bundle"]), max_bytes)
         if hashlib.sha256(raw).hexdigest() != self.manifest["bundle_sha256"]:
             raise ValueError("Dashboard bundle SHA-256 mismatch")

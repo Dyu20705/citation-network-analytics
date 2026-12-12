@@ -1,23 +1,42 @@
 # tests/
 
-**Chức năng:** unit tests và local integration tests cho data processing và graph pipeline. Test thường quy dùng synthetic data nhỏ, không phụ thuộc full dataset multi-GB.
+**Chức năng:** chứa bộ kiểm thử đơn vị (unit tests) và kiểm thử tích hợp cục bộ (local integration tests) cho toàn bộ các tầng xử lý dữ liệu, xây dựng đồ thị, phân tích đồ thị, tiến hóa/dashboard và cổng chốt dự án. Mọi bài kiểm thử dùng dữ liệu tổng hợp (synthetic fixtures) nhỏ, tái lập nhanh và không phụ thuộc bộ dữ liệu nhiều GB.
 
-**Cấu trúc:** test_prepare_graph_data.py kiểm thử preprocessing; [graph/](graph/README.md) kiểm thử graph pipeline, run manager, preview, validation, statistics và integration; [fixtures/](fixtures/README.md) chứa input nhỏ tái lập.
+## Cấu trúc
 
-`evolution/test_dashboard.py` chạy thuần Python cho readiness/API/bộ lọc;
-`evolution/test_repository_reports.py` kiểm tra đọc báo cáo đã commit, histogram,
-ranking và HTTP. Các test tự tạo dữ liệu tạm, không cần bộ demo local. Dữ liệu
-mock, kiểm thử Spark phụ thuộc bộ mock và báo cáo demo evolution không được đưa
-lên Git.
+- `test_prepare_graph_data.py`: kiểm thử pipeline Stage A (chuẩn hóa, chỉ mục SQLite, quarantine, manifest).
+- [graph/](graph/README.md): kiểm thử Stage B (run manager, preview, thống kê, kiểm định schema/bất biến và tích hợp PySpark cục bộ).
+- `analytics/test_analytics.py`: kiểm thử Stage C (bậc nút, PageRank hội tụ/tối ưu `int64`, so sánh xếp hạng, cộng đồng tùy chọn).
+- `evolution/`:
+  - `test_dashboard.py`: kiểm thử thuần Python cho dashboard readiness, API và bộ lọc.
+  - `test_repository_reports.py`: kiểm thử đọc 4 báo cáo đã commit trên Git, histogram, xếp hạng và phản hồi HTTP.
+  - `test_spark_transformations.py`: kiểm thử PySpark cho bảng tiến hóa cohort/term/topic và giới hạn bundle.
+- `release/test_closure_readiness.py`: kiểm thử thuần Python cho cổng chốt dự án fail-closed (xác minh Stage A–D, Airflow, redaction, dry-run tagging và dựng trang lưu trữ tĩnh).
+- [fixtures/](fixtures/README.md): dữ liệu JSONL mẫu nhỏ (hợp lệ và cố ý lỗi) dùng để tái lập kiểm thử.
 
-**Lệnh kiểm thử:**
+## Lệnh kiểm thử
+
+**Nhóm kiểm thử Python thuần (không cần Java/Spark):**
 
 ~~~bash
-python -m pytest -v tests/test_prepare_graph_data.py tests/graph/test_run_manager.py tests/graph/test_preview.py
-python -m pytest -v tests/graph/test_validation.py tests/graph/test_stats.py tests/graph/test_pipeline_integration.py
-python -m pytest -v tests/evolution/test_spark_transformations.py
-python -m pytest -v tests/evolution/test_dashboard.py
-python -m pytest -v tests/evolution/test_repository_reports.py
+python -m pytest -v \
+  tests/test_prepare_graph_data.py \
+  tests/graph/test_run_manager.py \
+  tests/graph/test_preview.py \
+  tests/evolution/test_dashboard.py \
+  tests/evolution/test_repository_reports.py \
+  tests/release/test_closure_readiness.py
 ~~~
 
-Lệnh thứ hai cần Java và PySpark. GitHub Actions có job riêng cho Python và PySpark tests. Báo cáo graph ghi nhận 58 ca test pass trong môi trường WSL; kết quả CI mới nhất cần kiểm tra trên GitHub Actions.
+**Nhóm kiểm thử PySpark cục bộ (cần Java 17 và `requirements-spark.txt`):**
+
+~~~bash
+python -m pytest -v \
+  tests/graph/test_validation.py \
+  tests/graph/test_stats.py \
+  tests/graph/test_pipeline_integration.py \
+  tests/analytics/test_analytics.py \
+  tests/evolution/test_spark_transformations.py
+~~~
+
+Cả hai nhóm kiểm thử đều chạy tự động trên GitHub Actions ([.github/workflows/ci.yml](../.github/workflows/ci.yml)). Kiểm thử cục bộ trên synthetic fixtures không thay thế cho việc xác minh thực tế trên cụm HDFS/YARN/Airflow.

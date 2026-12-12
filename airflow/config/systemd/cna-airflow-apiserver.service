@@ -1,0 +1,18 @@
+[Unit]
+Description=CNA Apache Airflow API Server (3.4.0)
+After=network-online.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=simple
+User=airflow
+Group=airflow
+EnvironmentFile=/opt/cna/config/secrets/airflow.env
+WorkingDirectory=/opt/cna/airflow
+ExecStart=/opt/cna/environments/airflow-3.4/bin/airflow api-server --host 127.0.0.1 --port 8080 --workers 1
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

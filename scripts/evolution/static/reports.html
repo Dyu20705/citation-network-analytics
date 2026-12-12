@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Citation Atlas · Research Analytics Workbench</title>
+  <title>Citation Atlas · Bàn làm việc Phân tích Nghiên cứu</title>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
@@ -13,41 +13,41 @@
       <a href="#overview" class="brand" id="brandLink">
         <span class="brand-mark" aria-hidden="true"></span>
         <span class="brand-name">Citation Atlas</span>
-        <span class="brand-sub">Research Analytics Workbench</span>
+        <span class="brand-sub">Bàn làm việc Phân tích Nghiên cứu</span>
       </a>
-      <nav class="nav-tabs" role="tablist" aria-label="Research analytics views">
-        <button type="button" class="nav-tab" role="tab" data-view="overview" aria-selected="true">Overview</button>
-        <button type="button" class="nav-tab" role="tab" data-view="influence" aria-selected="false">Influence</button>
+      <nav class="nav-tabs" role="tablist" aria-label="Chế độ phân tích nghiên cứu">
+        <button type="button" class="nav-tab" role="tab" data-view="overview" aria-selected="true">Tổng quan</button>
+        <button type="button" class="nav-tab" role="tab" data-view="influence" aria-selected="false">Ảnh hưởng</button>
         <button type="button" class="nav-tab" role="tab" data-view="explorer" aria-selected="false">
-          Graph Explorer <span id="explorerTabDot" class="tab-dot" aria-hidden="true"></span>
+          Khám phá Đồ thị <span id="explorerTabDot" class="tab-dot" aria-hidden="true"></span>
         </button>
         <button type="button" class="nav-tab" role="tab" data-view="evolution" aria-selected="false">
-          Evolution <span class="tab-dot" aria-hidden="true"></span>
+          Tiến hóa <span class="tab-dot" aria-hidden="true"></span>
         </button>
       </nav>
       <div class="bar-meta">
-        <span class="pill ok" title="Dữ liệu thật từ báo cáo Git · Committed Git report blobs pinned at server startup">Git Committed Reports</span>
-        <span id="convergencePill" class="pill warn">PageRank: checking…</span>
-        <button type="button" id="toggleProvenanceBtn" class="btn sm" aria-expanded="false" aria-controls="provenanceDrawer">Provenance</button>
+        <span class="pill ok" title="Dữ liệu thật từ báo cáo Git · Committed Git report blobs pinned at server startup">Dữ liệu thật từ báo cáo Git</span>
+        <span id="convergencePill" class="pill warn">PageRank: đang kiểm tra…</span>
+        <button type="button" id="toggleProvenanceBtn" class="btn sm" aria-expanded="false" aria-controls="provenanceDrawer">Nguồn gốc</button>
       </div>
     </div>
   </header>
 
   <main class="workspace">
-    <div id="status" role="status" aria-live="polite">Loading committed repository analytics reports…</div>
+    <div id="status" role="status" aria-live="polite">Đang tải báo cáo phân tích đã lưu trong kho Git…</div>
 
-    <section id="provenanceDrawer" class="provenance-drawer section-block" hidden aria-label="Dataset and run provenance">
+    <section id="provenanceDrawer" class="provenance-drawer section-block" hidden aria-label="Nguồn gốc bộ dữ liệu và lượt chạy">
       <div class="section-head" style="margin-bottom:8px;">
         <div>
-          <div class="eyebrow">Run Lineage &amp; Artifact Integrity</div>
-          <h2>Committed Report Provenance</h2>
+          <div class="eyebrow">Truy vết Lượt chạy &amp; Toàn vẹn Artifact</div>
+          <h2>Nguồn gốc Báo cáo đã Commit</h2>
         </div>
-        <button type="button" id="closeProvenanceBtn" class="btn sm">Close</button>
+        <button type="button" id="closeProvenanceBtn" class="btn sm">Đóng</button>
       </div>
       <div id="provenanceSummary" class="provenance-grid"></div>
       <div id="provenanceWarnings"></div>
       <details style="margin-top:10px;">
-        <summary style="cursor:pointer;font-size:0.84rem;color:var(--ink-secondary);">Inspect raw Git blob SHA-256 checksums</summary>
+        <summary style="cursor:pointer;font-size:0.84rem;color:var(--ink-secondary);">Xem mã băm SHA-256 của các Git blob gốc</summary>
         <pre id="sources" class="code-block" style="margin-top:8px;"></pre>
       </details>
     </section>
@@ -59,45 +59,45 @@
       <div class="view-header">
         <div>
           <div class="eyebrow" id="datasetEyebrow">AMiner DBLP-Citation-network V10 · Snapshot</div>
-          <h1 id="overviewHeading">Citation Network Structure &amp; Scale</h1>
+          <h1 id="overviewHeading">Cấu trúc &amp; Quy mô Mạng Trích dẫn</h1>
           <p class="subtitle">
-            Structural properties of the directed scholarly citation graph (<code class="mono">citing_paper_id → cited_paper_id</code>)
-            reconciled from committed Spark graph validation and degree analytics reports.
+            Các đặc trưng cấu trúc của đồ thị trích dẫn khoa học có hướng (<code class="mono">citing_paper_id → cited_paper_id</code>)
+            được đối soát từ báo cáo kiểm định đồ thị Spark và phân tích bậc nút đã lưu trên Git.
           </p>
         </div>
         <div class="controls-inline">
-          <button type="button" class="btn" data-goto="influence">Inspect Influence Rankings →</button>
-          <button type="button" class="btn primary" data-goto="explorer">Open Graph Explorer →</button>
+          <button type="button" class="btn" data-goto="influence">Xem Xếp hạng Ảnh hưởng →</button>
+          <button type="button" class="btn primary" data-goto="explorer">Mở Khám phá Đồ thị →</button>
         </div>
       </div>
 
       <div id="overviewConvBanner" class="banner warn" hidden></div>
 
-      <section class="metric-strip" aria-label="Global citation graph statistics">
+      <section class="metric-strip" aria-label="Thống kê đồ thị trích dẫn toàn kho">
         <div class="metric-cell">
-          <span class="metric-label">Published Papers</span>
+          <span class="metric-label">Số bài báo Công bố</span>
           <strong class="metric-value" id="nodeCount">—</strong>
-          <span class="metric-foot">Canonical graph nodes (|V|)</span>
+          <span class="metric-foot">Nút đồ thị chuẩn (|V|)</span>
         </div>
         <div class="metric-cell">
-          <span class="metric-label">Internal Citation Edges</span>
+          <span class="metric-label">Cạnh Trích dẫn Nội bộ</span>
           <strong class="metric-value" id="edgeCount">—</strong>
-          <span class="metric-foot">Directed citing → cited (|E|)</span>
+          <span class="metric-foot">Có hướng citing → cited (|E|)</span>
         </div>
         <div class="metric-cell">
-          <span class="metric-label">Isolated Papers</span>
+          <span class="metric-label">Bài báo Cô lập</span>
           <strong class="metric-value" id="isolatedCount">—</strong>
-          <span class="metric-foot" id="isolatedRatio">in=0 and out=0</span>
+          <span class="metric-foot" id="isolatedRatio">in=0 và out=0</span>
         </div>
         <div class="metric-cell">
-          <span class="metric-label">Directed Density</span>
+          <span class="metric-label">Mật độ Có hướng</span>
           <strong class="metric-value" id="graphDensity">—</strong>
           <span class="metric-foot">|E| / (|V| × (|V| − 1))</span>
         </div>
         <div class="metric-cell">
-          <span class="metric-label">Graph Validation</span>
+          <span class="metric-label">Kiểm định Đồ thị</span>
           <strong class="metric-value" id="graphValidation" style="font-size:1.15rem;">—</strong>
-          <span class="metric-foot" id="reportDate">Committed snapshot</span>
+          <span class="metric-foot" id="reportDate">Snapshot đã commit</span>
         </div>
       </section>
 
@@ -105,22 +105,22 @@
         <article class="panel" aria-labelledby="distributionHeading">
           <div class="section-head">
             <div>
-              <div class="eyebrow">Primary Distribution</div>
-              <h2 id="distributionHeading">Degree Distribution Across All Papers</h2>
-              <p class="note">Exact counts grouped into power-of-two degree buckets; bin sums reconcile exactly to |V|.</p>
+              <div class="eyebrow">Phân phối Chính</div>
+              <h2 id="distributionHeading">Phân phối Bậc trên Toàn bộ Bài báo</h2>
+              <p class="note">Số đếm chính xác gom theo khoảng bậc lũy thừa của 2; tổng các khoảng khớp đúng |V|.</p>
             </div>
             <div class="controls-inline">
               <label class="field">
-                Degree Metric
+                Chỉ số Bậc
                 <select id="degreeMetric">
-                  <option value="in_degree">In-degree (cited by)</option>
-                  <option value="out_degree">Out-degree (cites)</option>
-                  <option value="total_degree">Total degree</option>
+                  <option value="in_degree">Bậc vào (được trích dẫn)</option>
+                  <option value="out_degree">Bậc ra (đi trích dẫn)</option>
+                  <option value="total_degree">Tổng bậc</option>
                 </select>
               </label>
               <label class="check-inline">
                 <input id="logScale" type="checkbox" checked>
-                Log scale: log(1 + n)
+                Thang log: log(1 + n)
               </label>
             </div>
           </div>
@@ -129,14 +129,14 @@
         </article>
 
         <aside class="panel" aria-labelledby="quantilesHeading">
-          <div class="eyebrow">Statistical Summary</div>
-          <h2 id="quantilesHeading" style="margin-bottom:10px;">Quantiles &amp; Invariants</h2>
+          <div class="eyebrow">Tóm tắt Thống kê</div>
+          <h2 id="quantilesHeading" style="margin-bottom:10px;">Phân vị &amp; Bất biến</h2>
           <p class="note" style="margin-bottom:10px;">
-            Computed directly from exact unbinned per-paper degree metrics (not approximated from histogram bars).
+            Tính trực tiếp từ dữ liệu bậc từng bài báo chưa gom nhóm (không ước lượng lại từ biểu đồ cột).
           </p>
           <table class="stat-table" id="degreeSummaryTable"></table>
           <div class="inspector-section">
-            <div class="eyebrow">Verified Degree Invariants</div>
+            <div class="eyebrow">Bất biến Bậc đã Kiểm chứng</div>
             <ul id="invariantsList" class="term-list"></ul>
           </div>
         </aside>
@@ -145,13 +145,13 @@
       <section class="section-block" aria-labelledby="corrHeading">
         <div class="section-head" style="margin-bottom:10px;">
           <div>
-            <div class="eyebrow">Metric Divergence Summary</div>
-            <h2 id="corrHeading">Global Pearson Correlations Across Influence Measures</h2>
+            <div class="eyebrow">Tổng hợp Độ phân kỳ Chỉ số</div>
+            <h2 id="corrHeading">Tương quan Pearson Toàn cục giữa Các Thước đo Ảnh hưởng</h2>
             <p class="note">
-              Correlation summarizes linear co-variation across reported papers and does not imply causation or metric equivalence.
+              Hệ số tương quan tóm tắt mức độ đồng biến thiên tuyến tính trên các bài báo được báo cáo, không hàm ý quan hệ nhân quả hay tương đương giữa các chỉ số.
             </p>
           </div>
-          <button type="button" class="btn-link" data-goto="influence">Compare Top-20 Rankings →</button>
+          <button type="button" class="btn-link" data-goto="influence">So sánh Top-20 Xếp hạng →</button>
         </div>
         <div id="correlations" class="corr-strip"></div>
       </section>
@@ -163,32 +163,32 @@
     <section id="view-influence" class="workbench-view" hidden aria-labelledby="influenceHeading">
       <div class="view-header">
         <div>
-          <div class="eyebrow">Influence &amp; Metric Comparison</div>
-          <h1 id="influenceHeading">Citation Count, Internal In-Degree &amp; PageRank</h1>
+          <div class="eyebrow">Ảnh hưởng &amp; So sánh Chỉ số</div>
+          <h1 id="influenceHeading">Lượt trích dẫn Nguồn, Bậc vào Nội bộ &amp; PageRank</h1>
           <p class="subtitle">
-            Each metric captures a distinct dimension of scholarly influence. Compare rankings, examine metric divergence
-            across the reported Top-20 union, and jump directly into any paper's citation neighborhood.
+            Mỗi chỉ số đo lường một khía cạnh ảnh hưởng học thuật khác nhau. So sánh thứ hạng, khảo sát sự phân kỳ
+            trên hợp tập Top-20 và mở trực tiếp vùng lân cận trích dẫn của từng bài báo.
           </p>
         </div>
         <div class="controls-inline">
-          <button type="button" class="btn primary" data-goto="explorer">Open Graph Explorer →</button>
+          <button type="button" class="btn primary" data-goto="explorer">Mở Khám phá Đồ thị →</button>
         </div>
       </div>
 
       <div id="influenceConvBanner" class="banner warn" hidden></div>
 
-      <div class="def-grid" aria-label="Influence metric definitions">
+      <div class="def-grid" aria-label="Định nghĩa chỉ số ảnh hưởng">
         <div class="def-item">
-          <strong>Source Citations (<code class="mono">n_citation_source</code>)</strong>
-          Upstream AMiner V10 metadata citation count at snapshot time; may include citations from venues outside the internal V10 graph.
+          <strong>Trích dẫn Nguồn (<code class="mono">n_citation_source</code>)</strong>
+          Số lượt trích dẫn từ siêu dữ liệu AMiner V10 tại thời điểm snapshot; có thể bao gồm trích dẫn từ ngoài tập đồ thị V10 nội bộ.
         </div>
         <div class="def-item">
-          <strong>Internal In-Degree (<code class="mono">in_degree</code>)</strong>
-          Exact count of verified internal directed edges (<code class="mono">citing → cited</code>) targeting the paper inside this graph run.
+          <strong>Bậc vào Nội bộ (<code class="mono">in_degree</code>)</strong>
+          Số lượng chính xác các cạnh có hướng nội bộ đã kiểm chứng (<code class="mono">citing → cited</code>) trỏ tới bài báo trong lượt dựng đồ thị này.
         </div>
         <div class="def-item">
-          <strong>Directed PageRank (<code class="mono">pagerank</code>)</strong>
-          Iterative structural importance (<code class="mono">d = 0.85</code>), weighting incoming citations by the citing paper's own rank and out-degree.
+          <strong>PageRank Có hướng (<code class="mono">pagerank</code>)</strong>
+          Độ quan trọng cấu trúc lặp (<code class="mono">d = 0.85</code>), đánh trọng số trích dẫn đến theo thứ hạng và bậc ra của bài báo đi trích dẫn.
         </div>
       </div>
 
@@ -196,24 +196,24 @@
         <article class="panel" aria-labelledby="scatterHeading">
           <div class="section-head">
             <div>
-              <div class="eyebrow">Reported Top-20 Union</div>
-              <h2 id="scatterHeading">Influence Metric Comparison Scatter</h2>
+              <div class="eyebrow">Hợp tập Top-20 đã Báo cáo</div>
+              <h2 id="scatterHeading">Biểu đồ Phân tán So sánh Chỉ số Ảnh hưởng</h2>
               <p class="note" id="scatterScopeNote">
-                Plots unique papers appearing in any of the three committed Top-20 rankings (not a full-corpus scatter). Click a point to inspect rank displacement.
+                Vẽ các bài báo duy nhất xuất hiện trong một trong ba bảng Top-20 đã lưu (không phải toàn kho). Nhấp vào một điểm để xem độ lệch thứ hạng.
               </p>
             </div>
             <div class="controls-inline">
               <label class="field">
-                Metric Pair
+                Cặp Chỉ số
                 <select id="scatterPair">
-                  <option value="in_degree:pagerank">In-degree vs PageRank</option>
-                  <option value="n_citation_source:in_degree">Source citations vs In-degree</option>
-                  <option value="n_citation_source:pagerank">Source citations vs PageRank</option>
+                  <option value="in_degree:pagerank">Bậc vào vs PageRank</option>
+                  <option value="n_citation_source:in_degree">Trích dẫn nguồn vs Bậc vào</option>
+                  <option value="n_citation_source:pagerank">Trích dẫn nguồn vs PageRank</option>
                 </select>
               </label>
               <label class="check-inline">
                 <input id="scatterLog" type="checkbox" checked>
-                Log axes
+                Trục log
               </label>
             </div>
           </div>
@@ -221,13 +221,13 @@
         </article>
 
         <aside class="panel" aria-labelledby="overlapHeading">
-          <div class="eyebrow">Ranking Overlap &amp; Displacement</div>
-          <h2 id="overlapHeading">Top-20 List Overlap</h2>
-          <p class="note">Number of papers shared between each independent Top-20 ranking list.</p>
+          <div class="eyebrow">Giao nhau &amp; Độ lệch Thứ hạng</div>
+          <h2 id="overlapHeading">Độ trùng lặp Danh sách Top-20</h2>
+          <p class="note">Số lượng bài báo cùng xuất hiện giữa các danh sách xếp hạng Top-20 độc lập.</p>
           <div id="overlapGrid" class="overlap-grid"></div>
           <div id="selectedPaperCompare" class="selected-compare">
-            <div class="eyebrow">Selected Paper Comparison</div>
-            <p class="note">Click any row in the ranking table or point in the scatter plot to compare its ranks across all three metrics.</p>
+            <div class="eyebrow">So sánh Bài báo Đang chọn</div>
+            <p class="note">Nhấp vào một dòng trong bảng xếp hạng hoặc một điểm trên biểu đồ phân tán để so sánh thứ hạng theo cả ba chỉ số.</p>
           </div>
         </aside>
       </div>

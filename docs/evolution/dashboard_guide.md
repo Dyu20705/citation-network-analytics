@@ -36,10 +36,10 @@ bằng đúng số bài báo đã báo cáo. Các phân vị được lấy tr�
 không tính lại từ dữ liệu đã gom nhóm trên biểu đồ.
 
 Commit nguồn và mã băm SHA-256 của các báo cáo được hiển thị trong bảng nguồn gốc (provenance).
-Commit này định danh các báo cáo đã lưu, không phải mã nguồn phân tích gốc: bản revision
-lịch sử đó không được ghi nhận. Trạng thái PageRank vẫn hiển thị rõ là `NOT_CONVERGED`.
-Việc các số đếm đồ thị khớp nhau không chứng minh được mối liên kết chính xác giữa lượt chạy
-đồ thị và lượt chạy phân tích.
+Báo cáo Stage C đồng bộ mới nhất trong `reports/analytics/` ghi nhận trạng thái PageRank **`CONVERGED`**
+sau **50 vòng lặp** (`max_iter=100`, `L1 = 8.840672e-07`, `code_revision = bac12cc9ec48a8afde5ea86bb4d84674fc2e701d`).
+*(Lưu ý: vì chế độ mặc định đọc blob trực tiếp từ commit `HEAD`, thay đổi báo cáo chỉ có hiệu lực trên dashboard sau khi được commit vào Git.)*
+Việc các số đếm đồ thị khớp nhau giữa `reports/graph/graph_manifest.json` và `reports/analytics/` không đồng nghĩa hai tệp xuất phát từ cùng một lượt chạy vật lý đơn lẻ.
 
 Chế độ này không đọc `graph-handoff.zip`, bộ dữ liệu cục bộ, đầu ra fixture tự sinh hay các
 chỉnh sửa báo cáo chưa commit. Không có tác vụ tính bậc hay PageRank nào được khởi chạy.

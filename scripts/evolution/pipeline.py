@@ -269,7 +269,7 @@ def run_evolution(args, spark=None):
         metrics = _read_table(spark, inputs["metrics_path"], inputs["output_format"], METRIC_SCHEMA)
         community = (_read_table(spark, inputs["communities_path"], inputs["output_format"], COMMUNITY_SCHEMA)
                      if inputs["communities_path"] else None)
-        joined = join_metadata(nodes, metrics, community).persist(StorageLevel.MEMORY_AND_DISK)
+        joined = join_metadata(nodes, metrics, community).persist(StorageLevel.DISK_ONLY)
         cached.append(joined)
         coverage = compute_data_coverage(joined)
         if inputs["expected_nodes"] is not None and coverage["paper_count"] != inputs["expected_nodes"]:
@@ -278,14 +278,15 @@ def run_evolution(args, spark=None):
             raise ValueError("No valid-year papers; cannot generate a yearly dashboard")
         papers = prepare_text(compute_cohort_paper_ranks(joined.filter(valid_year()))).drop(
             "abstract", "authors", "extra_fields_json", "metadata_quality_flags", "_normalized_text"
-        ).persist(StorageLevel.MEMORY_AND_DISK)
+        ).persist(StorageLevel.DISK_ONLY)
         cached.append(papers)
         occurrences, supported, vocabulary = select_vocabulary(
             papers, args.min_term_papers, args.min_active_years, args.max_terms)
         vocabulary = vocabulary.persist(StorageLevel.MEMORY_AND_DISK)
         cached.append(vocabulary)
         supported_count = supported.count()
-        scoped = build_scoped_papers(papers, occurrences, vocabulary).persist(StorageLevel.MEMORY_AND_DISK)
+        joined.unpersist()
+        scoped = build_scoped_papers(papers, occurrences, vocabulary).persist(StorageLevel.DISK_ONLY)
         cached.append(scoped)
         yearly = compute_yearly_metrics(scoped, args.quantile_accuracy).persist(StorageLevel.MEMORY_AND_DISK)
         cached.append(yearly)
