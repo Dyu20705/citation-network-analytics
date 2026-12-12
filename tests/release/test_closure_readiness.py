@@ -6,7 +6,9 @@ import json
 import subprocess
 from pathlib import Path
 
-from scripts.release import build_closure_site, check_closure_readiness, finalize_project
+import pytest
+
+from scripts.release import build_closure_site, check_closure_readiness, finalize_project, validate_release_context
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MINIMAL_PNG_HEADER = b"\x89PNG\r\n\x1a\n" + (b"\x00" * 2048)
@@ -199,3 +201,86 @@ def test_redaction_gate_blocks_leaked_ec2_id_in_docs_reports_and_results(tmp_pat
         by_id = {c["gate_id"]: c for c in report["checks"]}
         assert by_id["security.redaction"]["passed"] is False, f"Failed to catch leak in {rel_path}"
         assert report["ready_for_closure"] is False
+
+
+
+def _init_release_context_repo(repo: Path) -> tuple[Path, str]:
+    repo.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "init", "-b", "main"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "config", "user.name", "Release Test"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "config", "user.email", "release-test@example.com"], cwd=repo, check=True, capture_output=True)
+    (repo / "README.md").write_text("# release test\\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-m", "initial"], cwd=repo, check=True, capture_output=True)
+    sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+    return repo, sha
+
+
+def test_release_context_accepts_tag_only_when_tag_points_at_main_commit(tmp_path: Path) -> None:
+    repo, sha = _init_release_context_repo(tmp_path / "repo")
+    subprocess.run(["git", "tag", "v1.0.0"], cwd=repo, check=True, capture_output=True)
+    result = validate_release_context.validate_release_context(
+        event_name="push", github_ref="refs/tags/v1.0.0", github_sha=sha,
+        tag_name="v1.0.0", repo_root=repo, main_ref="main",
+    )
+    assert result["tag_commit"] == sha
+
+
+def test_release_context_rejects_tag_sha_mismatch(tmp_path: Path) -> None:
+    repo, _ = _init_release_context_repo(tmp_path / "repo")
+    subprocess.run(["git", "tag", "v1.0.0"], cwd=repo, check=True, capture_output=True)
+    (repo / "README.md").write_text("# second commit\\n", encoding="utf-8")
+    subprocess.run(["git", "commit", "-am", "second"], cwd=repo, check=True, capture_output=True)
+    sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+    with pytest.raises(ValueError, match="does not match"):
+        validate_release_context.validate_release_context(
+            event_name="push", github_ref="refs/tags/v1.0.0", github_sha=sha,
+            tag_name="v1.0.0", repo_root=repo, main_ref="main",
+        )
+
+
+def test_release_context_rejects_tag_not_merged_to_main(tmp_path: Path) -> None:
+    repo, _ = _init_release_context_repo(tmp_path / "repo")
+    subprocess.run(["git", "switch", "-c", "release/off-main"], cwd=repo, check=True, capture_output=True)
+    (repo / "side.txt").write_text("release-only\\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-m", "off-main"], cwd=repo, check=True, capture_output=True)
+    side_sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+    subprocess.run(["git", "tag", "v1.0.0"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "switch", "main"], cwd=repo, check=True, capture_output=True)
+    with pytest.raises(ValueError, match="not reachable from main"):
+        validate_release_context.validate_release_context(
+            event_name="push", github_ref="refs/tags/v1.0.0", github_sha=side_sha,
+            tag_name="v1.0.0", repo_root=repo, main_ref="main",
+        )
+
+
+def test_manual_release_requires_latest_main_and_unused_tag(tmp_path: Path) -> None:
+    repo, sha = _init_release_context_repo(tmp_path / "repo")
+    result = validate_release_context.validate_release_context(
+        event_name="workflow_dispatch", github_ref="refs/heads/main", github_sha=sha,
+        tag_name="v1.0.0", repo_root=repo, main_ref="main",
+    )
+    assert result["release_target_sha"] == sha
+    subprocess.run(["git", "tag", "v1.0.0"], cwd=repo, check=True, capture_output=True)
+    with pytest.raises(ValueError, match="already exists"):
+        validate_release_context.validate_release_context(
+            event_name="workflow_dispatch", github_ref="refs/heads/main", github_sha=sha,
+            tag_name="v1.0.0", repo_root=repo, main_ref="main",
+        )
+
+
+def test_manual_release_rejects_non_main_or_stale_checkout(tmp_path: Path) -> None:
+    repo, sha = _init_release_context_repo(tmp_path / "repo")
+    with pytest.raises(ValueError, match="refs/heads/main"):
+        validate_release_context.validate_release_context(
+            event_name="workflow_dispatch", github_ref="refs/heads/feature/old", github_sha=sha,
+            tag_name="v1.0.0", repo_root=repo, main_ref="main",
+        )
+    (repo / "README.md").write_text("# newer main\\n", encoding="utf-8")
+    subprocess.run(["git", "commit", "-am", "advance main"], cwd=repo, check=True, capture_output=True)
+    with pytest.raises(ValueError, match="not the current main commit"):
+        validate_release_context.validate_release_context(
+            event_name="workflow_dispatch", github_ref="refs/heads/main", github_sha=sha,
+            tag_name="v1.0.0", repo_root=repo, main_ref="main",
+        )

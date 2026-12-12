@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+import math
 import re
 from textwrap import dedent
 from typing import Any
@@ -22,17 +23,15 @@ DEFAULT_SHARED_ROOT = "/opt/cna/shared"
 DEFAULT_HDFS_ROOT = "/cna"
 
 PARAM_PATTERNS: dict[str, str] = {
-    "app_dir": r"^/opt/cna/[A-Za-z0-9_./-]+$",
-    "raw_dir": r"^/opt/cna/shared/[A-Za-z0-9_./-]+$",
+    "raw_dir": r"^/opt/cna/shared/data/raw/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$",
     "handoff_id": r"^(?:[A-Za-z0-9][A-Za-z0-9._-]{0,127})?$",
     "existing_handoff_manifest": r"^(?:(?:hdfs://[A-Za-z0-9.:-]+)?/cna(?:_[A-Za-z0-9_-]+)?/[A-Za-z0-9_./=-]+)?$",
     "data_contract_version": r"^[0-9]+\.[0-9]+\.[0-9]+$",
     "hdfs_root": r"^/cna(?:_[A-Za-z0-9_-]+|/[A-Za-z0-9_/-]+)?$",
-    "shared_root": r"^/opt/cna/shared(?:/[A-Za-z0-9_.-]+)*$",
     "driver_memory": r"^[1-9][0-9]*[gmGM]$",
 }
 
-_PATH_PARAMS = {"app_dir", "raw_dir", "existing_handoff_manifest", "hdfs_root", "shared_root"}
+_PATH_PARAMS = {"raw_dir", "existing_handoff_manifest", "hdfs_root"}
 
 _INT_PARAM_BOUNDS: dict[str, tuple[int, int | None]] = {
     "shuffle_partitions": (1, 64),
@@ -74,8 +73,8 @@ def validate_dag_params(params: dict[str, Any]) -> None:
             tol = float(params["pagerank_tol"])
         except (TypeError, ValueError) as exc:
             raise ValueError(f"Parameter 'pagerank_tol' must be numeric: {params['pagerank_tol']!r}") from exc
-        if tol <= 0:
-            raise ValueError(f"Parameter 'pagerank_tol' must be > 0, got {tol}")
+        if not math.isfinite(tol) or not (0 < tol <= 1):
+            raise ValueError(f"Parameter 'pagerank_tol' must be finite and in (0, 1], got {tol}")
 
     if "pagerank_strict_convergence" in params:
         strict = params["pagerank_strict_convergence"]
@@ -89,13 +88,13 @@ def validate_dag_params(params: dict[str, Any]) -> None:
 
 
 COMMON_PARAM_ENV: dict[str, str] = {
-    "APP_DIR": "{{ params.app_dir }}",
+    "APP_DIR": DEFAULT_APP_DIR,
     "RAW_DIR": "{{ params.raw_dir }}",
     "CUSTOM_HANDOFF_ID": "{{ params.handoff_id }}",
     "EXISTING_MANIFEST": "{{ params.existing_handoff_manifest }}",
     "CONTRACT_VER": "{{ params.data_contract_version }}",
     "HDFS_ROOT": "{{ params.hdfs_root }}",
-    "SHARED_ROOT": "{{ params.shared_root }}",
+    "SHARED_ROOT": DEFAULT_SHARED_ROOT,
     "DRIVER_MEMORY": "{{ params.driver_memory }}",
     "SHUFFLE_PARTITIONS": "{{ params.shuffle_partitions }}",
     "TARGET_PART_MIB": "{{ params.target_part_mib }}",
@@ -117,13 +116,13 @@ COMMON_ENV_PREAMBLE = dedent(
     import os, re, sys
 
     checks = {
-        "APP_DIR": (r"^/opt/cna/[A-Za-z0-9_./-]+$", True),
-        "RAW_DIR": (r"^/opt/cna/shared/[A-Za-z0-9_./-]+$", True),
+        "APP_DIR": (r"^/opt/cna/releases/app/citation-network-analytics$", False),
+        "RAW_DIR": (r"^/opt/cna/shared/data/raw/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$", True),
         "CUSTOM_HANDOFF_ID": (r"^(?:[A-Za-z0-9][A-Za-z0-9._-]{0,127})?$", False),
         "EXISTING_MANIFEST": (r"^(?:(?:hdfs://[A-Za-z0-9.:-]+)?/cna(?:_[A-Za-z0-9_-]+)?/[A-Za-z0-9_./=-]+)?$", True),
-        "CONTRACT_VER": (r"^[0-9]+\\.[0-9]+\\.[0-9]+$", False),
+        "CONTRACT_VER": (r"^[0-9]+\.[0-9]+\.[0-9]+$", False),
         "HDFS_ROOT": (r"^/cna(?:_[A-Za-z0-9_-]+|/[A-Za-z0-9_/-]+)?$", True),
-        "SHARED_ROOT": (r"^/opt/cna/shared(?:/[A-Za-z0-9_.-]+)*$", True),
+        "SHARED_ROOT": (r"^/opt/cna/shared$", False),
         "DRIVER_MEMORY": (r"^[1-9][0-9]*[gmGM]$", False),
     }
     for env_key, (pattern, forbid_dotdot) in checks.items():
@@ -134,6 +133,55 @@ COMMON_ENV_PREAMBLE = dedent(
         if not re.fullmatch(pattern, val):
             print(f"ERROR: Invalid {env_key}: {val!r}", file=sys.stderr)
             sys.exit(2)
+    PY
+    python - <<'PY'
+    import os
+    from pathlib import Path
+    import sys
+
+    expected = Path("/opt/cna/releases/app/citation-network-analytics")
+    candidate = Path(os.environ.get("APP_DIR", ""))
+    if os.geteuid() == 0:
+        print("ERROR: Airflow tasks must not execute as root.", file=sys.stderr)
+        sys.exit(2)
+    if candidate != expected:
+        print(f"ERROR: APP_DIR is pinned to {expected}; got {candidate}.", file=sys.stderr)
+        sys.exit(2)
+    try:
+        resolved = candidate.resolve(strict=True)
+    except OSError as exc:
+        print(f"ERROR: Cannot resolve trusted APP_DIR: {exc}", file=sys.stderr)
+        sys.exit(2)
+    if resolved != expected:
+        print(f"ERROR: APP_DIR resolves outside the trusted deployment path: {resolved}", file=sys.stderr)
+        sys.exit(2)
+    for directory in (candidate, *candidate.parents):
+        if directory == Path("/"):
+            break
+        if directory.is_symlink() or not directory.is_dir() or os.access(directory, os.W_OK):
+            print(f"ERROR: Untrusted or writable application path component: {directory}", file=sys.stderr)
+            sys.exit(2)
+    for code_root in (candidate / "scripts", candidate / "airflow" / "dags"):
+        if not code_root.is_dir() or os.access(code_root, os.W_OK):
+            print(f"ERROR: Executable code directory is missing or writable: {code_root}", file=sys.stderr)
+            sys.exit(2)
+        for item in code_root.rglob("*"):
+            if item.is_symlink() or os.access(item, os.W_OK):
+                print(f"ERROR: Executable code contains a symlink or writable path: {item}", file=sys.stderr)
+                sys.exit(2)
+    raw_root = Path("/opt/cna/shared/data/raw").resolve(strict=True)
+    raw_candidate = Path(os.environ.get("RAW_DIR", ""))
+    try:
+        raw_resolved = raw_candidate.resolve(strict=True)
+    except OSError as exc:
+        print(f"ERROR: Cannot resolve RAW_DIR: {exc}", file=sys.stderr)
+        sys.exit(2)
+    if raw_candidate.is_symlink() or (raw_resolved != raw_root and raw_root not in raw_resolved.parents):
+        print(f"ERROR: RAW_DIR escapes the approved raw-data root: {raw_candidate}", file=sys.stderr)
+        sys.exit(2)
+    if not raw_resolved.is_dir():
+        print(f"ERROR: RAW_DIR is not a directory: {raw_candidate}", file=sys.stderr)
+        sys.exit(2)
     PY
     if [ ! -d "${APP_DIR}" ]; then
       echo "ERROR: Application directory not found: ${APP_DIR}" >&2
@@ -170,12 +218,6 @@ with DAG(
     default_args=DEFAULT_ARGS,
     tags=["cna", "citation-network", "orchestration", "or-01"],
     params={
-        "app_dir": Param(
-            DEFAULT_APP_DIR,
-            type="string",
-            pattern=PARAM_PATTERNS["app_dir"],
-            description="Reviewed repository checkout path on shared EC2.",
-        ),
         "raw_dir": Param(
             DEFAULT_RAW_DIR,
             type="string",
@@ -215,12 +257,6 @@ with DAG(
             pattern=PARAM_PATTERNS["hdfs_root"],
             description="Provisioned HDFS namespace root on shared EC2.",
         ),
-        "shared_root": Param(
-            DEFAULT_SHARED_ROOT,
-            type="string",
-            pattern=PARAM_PATTERNS["shared_root"],
-            description="Shared local workspace root for sample data and execution reports.",
-        ),
         "driver_memory": Param(
             "1g",
             type="string",
@@ -257,7 +293,9 @@ with DAG(
         "pagerank_tol": Param(
             1e-6,
             type="number",
-            description="PageRank L1 convergence tolerance for Stage C (Tuan).",
+            exclusiveMinimum=0,
+            maximum=1,
+            description="Finite PageRank L1 convergence tolerance in (0, 1] for Stage C (Tuan).",
         ),
         "pagerank_strict_convergence": Param(
             True,

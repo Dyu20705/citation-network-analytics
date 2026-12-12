@@ -205,8 +205,8 @@ def test_dag_tasks_pass_templates_via_env_not_bash_command() -> None:
             f"{task_id} must not interpolate Jinja templates directly into bash_command"
         )
         env = task.env if hasattr(task, "env") else task.kwargs.get("env", {})
-        assert isinstance(env, dict) and env.get("APP_DIR") == "{{ params.app_dir }}", (
-            f"{task_id} must pass DAG params via env="
+        assert isinstance(env, dict) and env.get("APP_DIR") == mod.DEFAULT_APP_DIR, (
+            f"{task_id} must use the pinned deployment path via env="
         )
 
 
@@ -218,16 +218,24 @@ def test_validate_dag_params_accepts_defaults_and_rejects_injection() -> None:
 
     mod.validate_dag_params(defaults)
 
+    assert "app_dir" not in params
+    assert "shared_root" not in params
+    assert mod.COMMON_PARAM_ENV["APP_DIR"] == mod.DEFAULT_APP_DIR
+    assert mod.COMMON_PARAM_ENV["SHARED_ROOT"] == mod.DEFAULT_SHARED_ROOT
+
     malicious_cases = [
-        {"app_dir": "/opt/cna/app; rm -rf /"},
-        {"raw_dir": "/opt/cna/shared/$(whoami)"},
-        {"shared_root": "/opt/cna/shared/../../etc"},
+        {"raw_dir": "/opt/cna/shared/data/raw/$(whoami)"},
+        {"raw_dir": "/opt/cna/shared/data/raw/../../etc"},
         {"hdfs_root": "/tmp/evil"},
         {"handoff_id": "bad id; echo pwn"},
         {"existing_handoff_manifest": "hdfs://namenode:9000/cna/../../etc/passwd"},
         {"data_contract_version": "1.0.0;id"},
         {"driver_memory": "1g && id"},
         {"max_terms": 9999},
+        {"pagerank_tol": 0},
+        {"pagerank_tol": float("nan")},
+        {"pagerank_tol": float("inf")},
+        {"pagerank_tol": 1.1},
     ]
     for override in malicious_cases:
         bad = {**defaults, **override}
@@ -236,3 +244,21 @@ def test_validate_dag_params_accepts_defaults_and_rejects_injection() -> None:
         except ValueError:
             continue
         raise AssertionError(f"Expected ValueError for malicious params: {override!r}")
+
+
+
+def test_deployed_source_is_pinned_and_runtime_checks_writability() -> None:
+    mod = _load_dag_module()
+    params = mod.dag.params if hasattr(mod.dag, "params") else mod.dag.kwargs["params"]
+    assert "app_dir" not in params
+    assert mod.COMMON_PARAM_ENV["APP_DIR"] == "/opt/cna/releases/app/citation-network-analytics"
+    assert "os.access(directory, os.W_OK)" in mod.COMMON_ENV_PREAMBLE
+    assert "code_root.rglob" in mod.COMMON_ENV_PREAMBLE
+    assert "RAW_DIR escapes the approved raw-data root" in mod.COMMON_ENV_PREAMBLE
+    assert "{{ params.app_dir }}" not in mod.COMMON_ENV_PREAMBLE
+
+
+def test_runtime_contract_regex_accepts_default_contract_version() -> None:
+    mod = _load_dag_module()
+    assert r'CONTRACT_VER": (r"^[0-9]+\.[0-9]+\.[0-9]+$"' not in mod.COMMON_ENV_PREAMBLE
+    assert r'CONTRACT_VER": (r"^[0-9]+.[0-9]+.[0-9]+$"' in mod.COMMON_ENV_PREAMBLE
