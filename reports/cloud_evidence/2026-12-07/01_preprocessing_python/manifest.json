@@ -1,0 +1,85 @@
+{
+  "dataset_name": "DBLP-Citation-network",
+  "dataset_version": "V10",
+  "parser_version": "1.0.0",
+  "data_contract_version": "1.0.0",
+  "reference_direction_status": "RESOLVED",
+  "reference_direction_convention": "citing_paper_id -> cited_paper_id",
+  "input_files": [
+    {
+      "filename": "dblp-ref-0.json",
+      "path": "/opt/cna/shared/data/raw/dblp.v10/dblp-ref/dblp-ref-0.json",
+      "size_bytes": 1293823315,
+      "sha256": "e2976cf353ce092c57124a65f9c36a8255f6878c5e682dd294364b238431f615",
+      "physical_line_count": 1000000
+    },
+    {
+      "filename": "dblp-ref-1.json",
+      "path": "/opt/cna/shared/data/raw/dblp.v10/dblp-ref/dblp-ref-1.json",
+      "size_bytes": 1524492609,
+      "sha256": "71ef6ec038804fb912baf3abc5af78595f697efe1531fd5d7a1009f5c9cabfb1",
+      "physical_line_count": 1000000
+    },
+    {
+      "filename": "dblp-ref-2.json",
+      "path": "/opt/cna/shared/data/raw/dblp.v10/dblp-ref/dblp-ref-2.json",
+      "size_bytes": 1467129164,
+      "sha256": "318a0236b63adb5049164c69bc12aabf9f1976125990127d0d1b848218a4ae9f",
+      "physical_line_count": 1000000
+    },
+    {
+      "filename": "dblp-ref-3.json",
+      "path": "/opt/cna/shared/data/raw/dblp.v10/dblp-ref/dblp-ref-3.json",
+      "size_bytes": 95898307,
+      "sha256": "d8b018cfdf1ef2902ab6a74a6fa30afa255711637971748d4a666162c5902c4f",
+      "physical_line_count": 79007
+    }
+  ],
+  "output_files": [
+    {
+      "filename": "papers_clean.jsonl",
+      "record_count": 3079007,
+      "byte_size": 3576344462,
+      "sha256": "43dfa9d414c77aa7069e0a46af272cada8b76eb0b9144d25ca331e1bfb8b2e1b"
+    },
+    {
+      "filename": "citation_edges_internal.jsonl",
+      "record_count": 25166994,
+      "byte_size": 2969705292,
+      "sha256": "1f3d7fe90ae5e33d802b07bf7a5071b47e7c4619015fc9e001432ee944a01d4b"
+    },
+    {
+      "filename": "reference_targets_unresolved.jsonl",
+      "record_count": 0,
+      "byte_size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "filename": "quarantine/records.jsonl",
+      "record_count": 0,
+      "byte_size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "filename": "quarantine/reference_entries.jsonl",
+      "record_count": 0,
+      "byte_size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "filename": "reports/data_quality/quality_summary.json",
+      "record_count": 1,
+      "byte_size": 2241,
+      "sha256": "222bb6afe93a8b844d9a27037ac04c3f344f84b4cf82fc6ff1c1b92b25ab43c7"
+    },
+    {
+      "filename": "reports/reference_direction_evidence.json",
+      "record_count": 1,
+      "byte_size": 1881,
+      "sha256": "80aff1a9f554c43d121bfa396c458073d9e1d536c3d397b85f0ef33ba9aa7851"
+    }
+  ],
+  "processing_timestamp": "2026-12-07T04:03:36.103579+00:00",
+  "processing_status": "SUCCESS",
+  "known_warnings": []
+}

@@ -1,0 +1,194 @@
+"""Structural and contract tests for airflow/dags/cna_citation_pipeline.py.
+
+Works both locally (without Apache Airflow installed, using lightweight stubs)
+and on the shared EC2 host where Airflow 3.4.0 is installed.
+"""
+
+from __future__ import annotations
+
+import ast
+import importlib.util
+import re
+import sys
+import types
+from pathlib import Path
+
+DAG_FILE = Path(__file__).resolve().parents[2] / "airflow" / "dags" / "cna_citation_pipeline.py"
+
+
+def _load_dag_module():
+    """Load the DAG module, stubbing Airflow SDK classes when Airflow is absent."""
+    inserted_stubs: list[str] = []
+    if "airflow.sdk" not in sys.modules:
+        try:
+            import airflow.sdk  # noqa: F401
+        except ImportError:
+            class _StubParam:
+                def __init__(self, default, **kwargs):
+                    self.default = default
+                    self.kwargs = kwargs
+
+            class _StubDAG:
+                _current = None
+
+                def __init__(self, dag_id, **kwargs):
+                    self.dag_id = dag_id
+                    self.kwargs = kwargs
+                    self.tasks = {}
+                    self.edges = []
+
+                def __enter__(self):
+                    _StubDAG._current = self
+                    return self
+
+                def __exit__(self, exc_type, exc, tb):
+                    _StubDAG._current = None
+
+            class _StubBashOperator:
+                def __init__(self, task_id, bash_command, **kwargs):
+                    self.task_id = task_id
+                    self.bash_command = bash_command
+                    self.pool = kwargs.get("pool", "default_pool")
+                    self.retries = kwargs.get("retries", 0)
+                    self.execution_timeout = kwargs.get("execution_timeout")
+                    self.kwargs = kwargs
+                    if _StubDAG._current is not None:
+                        _StubDAG._current.tasks[task_id] = self
+
+                def __rshift__(self, other):
+                    if _StubDAG._current is not None:
+                        _StubDAG._current.edges.append((self.task_id, other.task_id))
+                    return other
+
+            airflow_mod = types.ModuleType("airflow")
+            sdk_mod = types.ModuleType("airflow.sdk")
+            sdk_mod.DAG = _StubDAG
+            sdk_mod.Param = _StubParam
+
+            providers_mod = types.ModuleType("airflow.providers")
+            standard_mod = types.ModuleType("airflow.providers.standard")
+            operators_mod = types.ModuleType("airflow.providers.standard.operators")
+            bash_mod = types.ModuleType("airflow.providers.standard.operators.bash")
+            bash_mod.BashOperator = _StubBashOperator
+
+            stub_map = {
+                "airflow": airflow_mod,
+                "airflow.sdk": sdk_mod,
+                "airflow.providers": providers_mod,
+                "airflow.providers.standard": standard_mod,
+                "airflow.providers.standard.operators": operators_mod,
+                "airflow.providers.standard.operators.bash": bash_mod,
+            }
+            for name, mod in stub_map.items():
+                sys.modules[name] = mod
+                inserted_stubs.append(name)
+
+    try:
+        spec = importlib.util.spec_from_file_location("cna_citation_pipeline_test_mod", DAG_FILE)
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+    finally:
+        for name in reversed(inserted_stubs):
+            sys.modules.pop(name, None)
+
+
+def test_dag_file_parses_cleanly_and_uses_airflow_3_imports() -> None:
+    source = DAG_FILE.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    imports = [
+        (node.module, [alias.name for alias in node.names])
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom)
+    ]
+    assert ("airflow.sdk", ["DAG", "Param"]) in imports
+    assert ("airflow.providers.standard.operators.bash", ["BashOperator"]) in imports
+    assert "schedule_interval" not in source
+
+
+def test_dag_topology_concurrency_and_spark_pool() -> None:
+    mod = _load_dag_module()
+    dag = mod.dag
+
+    assert dag.dag_id == "cna_citation_pipeline"
+
+    expected_order = [
+        "preflight_check",
+        "prepare_canonical_data",
+        "verify_and_publish_handoff",
+        "build_and_validate_graph",
+        "compute_graph_metrics",
+        "build_evolution_outputs",
+        "dashboard_readiness_check",
+        "publish_run_lineage_summary",
+    ]
+
+    if hasattr(dag, "task_dict"):
+        tasks = dag.task_dict
+        assert set(tasks.keys()) == set(expected_order)
+        assert dag.max_active_runs == 1
+        assert dag.max_active_tasks == 1
+        for upstream, downstream in zip(expected_order, expected_order[1:]):
+            assert downstream in tasks[upstream].downstream_task_ids
+    else:
+        tasks = dag.tasks
+        assert list(tasks.keys()) == expected_order
+        assert dag.kwargs["max_active_runs"] == 1
+        assert dag.kwargs["max_active_tasks"] == 1
+        assert dag.edges == list(zip(expected_order, expected_order[1:]))
+
+    spark_tasks = {
+        "build_and_validate_graph",
+        "compute_graph_metrics",
+        "build_evolution_outputs",
+    }
+    for task_id in spark_tasks:
+        assert tasks[task_id].pool == "spark_pool"
+
+    for task_id, task in tasks.items():
+        cmd = task.bash_command
+        assert "set -euo pipefail" in cmd, f"{task_id} must enforce set -euo pipefail"
+        assert "source /opt/cna/config/cna-env.sh" in cmd, f"{task_id} must source cna-env.sh"
+
+
+def test_dag_contains_no_hardcoded_secrets_or_blocking_server() -> None:
+    source = DAG_FILE.read_text(encoding="utf-8")
+    assert not re.search(r"AKIA[0-9A-Z]{16}", source)
+    assert not re.search(r"\bi-[0-9a-f]{17}\b", source)
+    assert "--port 8090" not in source
+    assert "--overwrite" not in source
+    assert "scripts.evolution.dashboard" in source
+    assert "--check" in source
+
+
+def test_dag_enforces_stage_c_convergence_and_stage_d_bundle_bounds() -> None:
+    mod = _load_dag_module()
+    dag = mod.dag
+    params = dag.params if hasattr(dag, "params") else dag.kwargs["params"]
+    tasks = dag.task_dict if hasattr(dag, "task_dict") else dag.tasks
+
+    def _param_default(name: str):
+        p = params[name]
+        return p.value if hasattr(p, "value") else p.default
+
+    assert _param_default("pagerank_max_iter") == 100
+    assert _param_default("pagerank_strict_convergence") is True
+    assert _param_default("max_terms") == 20
+    assert _param_default("top_k_papers") == 5
+
+    analytics_cmd = tasks["compute_graph_metrics"].bash_command
+    assert "--strict-convergence" in analytics_cmd
+
+    evolution_cmd = tasks["build_evolution_outputs"].bash_command
+    assert '--max-terms "${MAX_TERMS}"' in evolution_cmd
+    assert '--top-k-papers "${TOP_K_PAPERS}"' in evolution_cmd
+
+
+def test_airflow_config_files_have_no_raw_ec2_identifiers() -> None:
+    config_root = DAG_FILE.parents[1] / "config"
+    for path in config_root.rglob("*"):
+        if path.is_file():
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            assert not re.search(r"\bi-[0-9a-f]{17}\b", text), f"Raw EC2 ID in {path}"
+            assert not re.search(r"\bip-172-31-\d+-\d+\b", text), f"Raw private hostname in {path}"

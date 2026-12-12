@@ -1,0 +1,7 @@
+{
+  "spark_pool": {
+    "description": "Limit concurrent Spark-on-YARN jobs to 1",
+    "include_deferred": false,
+    "slots": 1
+  }
+}

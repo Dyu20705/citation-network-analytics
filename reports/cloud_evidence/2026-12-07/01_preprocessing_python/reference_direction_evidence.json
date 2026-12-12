@@ -1,0 +1,44 @@
+{
+  "reference_direction_status": "RESOLVED",
+  "n_citation_vs_len_references": {
+    "comparable_records_count": 2716142,
+    "exact_match_count": 127899,
+    "exact_match_rate": 0.047088,
+    "len_refs_gt_ncit_count": 1000904,
+    "len_refs_lt_ncit_count": 1587339,
+    "diff_distribution_len_refs_minus_ncit": {
+      "positive": 1000904,
+      "negative": 1587339,
+      "zero": 127899
+    },
+    "n_citation_zero_with_nonempty_references_count": 463764,
+    "n_citation_positive_with_empty_or_missing_references_count": 320398,
+    "sample_ncit_zero_nonempty_refs_paper_ids": [
+      "00127ee2-cb05-48ce-bc49-9de556b93346",
+      "00338203-9eb3-40c5-9f31-cbac73a519ec",
+      "00701b05-684f-45f9-b281-425abfec482c",
+      "00964544-cbe2-4da9-bb5a-03333160eb34",
+      "00a119c4-d367-4607-b3c8-b237f2971bff",
+      "010fda73-e708-489c-95b8-cccc1e9b089b",
+      "014df191-abb2-44c0-a5c5-a943551fdd74",
+      "01edeac9-cd8b-46f9-a8a8-25445b959abc",
+      "01f6ef00-cb36-4306-a4b5-d3a894594185",
+      "023c6be5-68d9-4948-9727-0b2e5be0ffb0"
+    ]
+  },
+  "year_ordering_internal_pairs": {
+    "total_internal_pairs": 25166994,
+    "pairs_with_both_years": 25166994,
+    "pairs_missing_year": 0,
+    "paper_year_gt_ref_year_count": 24138044,
+    "paper_year_eq_ref_year_count": 852869,
+    "paper_year_lt_ref_year_count": 176081,
+    "rate_supporting_paper_cites_ref_gt_or_eq": 0.993003,
+    "rate_supporting_ref_cites_paper_lt_or_eq": 0.040885
+  },
+  "limitations": [
+    "n_citation in AMiner often reflects global citation counts across AMiner's full corpus rather than internal V10 reference counts.",
+    "Publication year ordering can be noisy due to same-year citations, preprints, errata, or metadata errors.",
+    "Statistical evidence alone does not establish an approved Data Contract; human approval in DE-04 is required before emitting canonical directed edges."
+  ]
+}

@@ -1,9 +1,14 @@
 # .github/ Configuration
 
-**Chức năng:** cấu hình cộng tác và tự động hóa dành riêng cho GitHub.
+**Chức năng:** cấu hình cộng tác, CI và tự động hóa chốt dự án / phát hành dành riêng cho GitHub.
 
-**Nội dung:** [pull_request_template.md](pull_request_template.md) quy định thông tin cần có trong PR; [workflows/](workflows/README.md) chứa tài liệu và GitHub Actions workflows.
+**Nội dung:**
+- [CODEOWNERS](CODEOWNERS): chỉ định quyền review mặc định của Repository Owner (`@Dyu20705`) đối với toàn bộ repository, contract chuẩn, ADR, CI/Release và chính sách bảo mật.
+- [pull_request_template.md](pull_request_template.md): quy định phạm vi, lệnh kiểm thử và bằng chứng bắt buộc trong mỗi Pull Request.
+- [workflows/](workflows/README.md): chứa GitHub Actions workflows:
+  - `ci.yml`: kiểm thử tự động Python thuần (kể cả cổng chốt dự án) và PySpark trên synthetic fixtures.
+  - `release-closure.yml`: workflow tạo GitHub Release, GitHub Environment Deployment (`project-closure`) và triển khai trang lưu trữ tĩnh lên GitHub Pages (`github-pages`) khi Owner đẩy tag chốt dự án (`v*.*.*` hoặc `project-final`) sau khi vượt qua cổng kiểm định Stage A–D & Airflow.
 
-**Trạng thái:** đã có PR template và CI workflow gồm Python tests và PySpark tests trên synthetic fixtures. Chưa có workflow deploy hoặc workflow điều phối Airflow trong repository. CI không chứng nhận khả năng vận hành cụm Hadoop/HDFS production.
-
-Khi thêm workflow, ghi rõ trigger, permissions tối thiểu, secrets cần thiết và cách kiểm chứng. Không lưu credentials trong repository.
+**Giới hạn & Bảo mật:**
+- CI dùng synthetic fixtures, không chạy full dataset AMiner V10 và không chứng nhận trực tiếp cụm Hadoop/HDFS production.
+- Mọi workflow đều sử dụng quyền tối thiểu (`permissions`), không lưu credentials hoặc khóa bí mật trong repository.

@@ -1,0 +1,19 @@
+[Unit]
+Description=CNA Apache Airflow Scheduler (3.4.0)
+After=network-online.target postgresql.service cna-airflow-apiserver.service cna-hdfs-namenode.service cna-yarn-resourcemanager.service
+Requires=postgresql.service
+Wants=cna-airflow-apiserver.service
+
+[Service]
+Type=simple
+User=airflow
+Group=airflow
+EnvironmentFile=/opt/cna/config/secrets/airflow.env
+WorkingDirectory=/opt/cna/airflow
+ExecStart=/opt/cna/environments/airflow-3.4/bin/airflow scheduler
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

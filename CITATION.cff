@@ -1,0 +1,48 @@
+cff-version: 1.2.0
+title: "Citation Network Analytics"
+message: "Nếu bạn sử dụng mã nguồn, tài liệu contract hoặc phương pháp phân tích của repository này, vui lòng trích dẫn theo thông tin bên dưới."
+type: software
+authors:
+  - family-names: "Nguyen"
+    given-names: "Duy"
+    alias: "Dyu20705"
+  - name: "Citation Network Analytics Contributors"
+repository-code: "https://github.com/Dyu20705/citation-network-analytics"
+url: "https://github.com/Dyu20705/citation-network-analytics"
+abstract: >-
+  Reproducible large-scale scientific citation network analytics pipeline for
+  AMiner DBLP-Citation-network V10 (3,079,007 papers and 25,166,994 internal
+  directed citation edges) built on Python/SQLite streaming ingestion,
+  HDFS/YARN/Apache Spark graph construction, converged iterative PageRank,
+  yearly evolution analytics, and a standard-library HTTP dashboard.
+keywords:
+  - citation-network
+  - big-data
+  - apache-spark
+  - hdfs
+  - yarn
+  - pagerank
+  - aminer-dblp
+  - data-engineering
+  - apache-airflow
+license: MIT
+version: "1.0.0-rc"
+date-released: "2026-12-10"
+references:
+  - type: article
+    title: "ArnetMiner: Extraction and Mining of Academic Social Networks"
+    authors:
+      - family-names: "Tang"
+        given-names: "Jie"
+      - family-names: "Zhang"
+        given-names: "Jing"
+      - family-names: "Yao"
+        given-names: "Limin"
+      - family-names: "Li"
+        given-names: "Juanzi"
+      - family-names: "Zhang"
+        given-names: "Li"
+      - family-names: "Su"
+        given-names: "Zhong"
+    year: 2008
+    journal: "Proceedings of the 14th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining (KDD '08)"

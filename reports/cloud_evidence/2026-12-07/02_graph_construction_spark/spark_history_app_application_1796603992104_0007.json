@@ -1,0 +1,16 @@
+{
+  "id" : "application_1796603992104_0007",
+  "name" : "DirectedCitationGraphValidation",
+  "attempts" : [ {
+    "startTime" : "2026-12-07T06:40:41.229GMT",
+    "endTime" : "2026-12-07T06:55:45.193GMT",
+    "lastUpdated" : "2026-12-07T06:55:45.491GMT",
+    "duration" : 903964,
+    "sparkUser" : "hieu",
+    "completed" : true,
+    "appSparkVersion" : "3.5.10",
+    "lastUpdatedEpoch" : 1796626545491,
+    "startTimeEpoch" : 1796625641229,
+    "endTimeEpoch" : 1796626545193
+  } ]
+}

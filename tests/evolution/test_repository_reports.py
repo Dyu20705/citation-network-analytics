@@ -57,10 +57,35 @@ def test_real_committed_reports_load_with_original_status():
     store = RepositoryReportStore()
     assert store.overview({})["counts"]["node_count"] == 3079007
     assert store.overview({})["counts"]["edge_count"] == 25166994
-    assert store.meta()["pagerank_convergence_status"] == "NOT_CONVERGED"
-    assert store.meta()["analytics_code_revision"] is None
+    assert store.meta()["pagerank_convergence_status"] in {"CONVERGED", "NOT_CONVERGED"}
     assert store.meta()["graph_link_verified"] is False
     assert store.meta()["synthetic"] is False
+    assert all(len(rows) == 20 for rows in store.rankings.values())
+
+
+def test_working_tree_converged_stage_c_reports_parse_cleanly(tmp_path):
+    """Xác minh bộ reports/analytics/ hiện hành trong working tree phân tích đúng trạng thái CONVERGED (iter 50)."""
+    from pathlib import Path
+
+    repo_root = Path(__file__).resolve().parents[2]
+    subprocess.run(["git", "init", "-q", "-b", "converged-check", str(tmp_path)], check=True, capture_output=True)
+    for relative in REPORT_PATHS:
+        src = repo_root / relative
+        dst = tmp_path / relative
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(src.read_bytes())
+    commit(tmp_path)
+
+    store = RepositoryReportStore(tmp_path)
+    meta = store.meta()
+    assert store.overview({})["counts"]["node_count"] == 3079007
+    assert store.overview({})["counts"]["edge_count"] == 25166994
+    assert meta["pagerank_convergence_status"] == "CONVERGED"
+    assert meta["iterations"] == 50
+    assert meta["max_iter"] == 100
+    assert meta["analytics_code_revision"] == "bac12cc9ec48a8afde5ea86bb4d84674fc2e701d"
+    assert meta["analytics_run_id"] == "20261210T061206Z-bac12cc9ec48-4728fa80-bb7a-493b-a6d4-8ed88761ad5e"
+    assert not any("NOT_CONVERGED" in w for w in meta["warnings"])
     assert all(len(rows) == 20 for rows in store.rankings.values())
 
 

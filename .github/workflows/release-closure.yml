@@ -1,0 +1,299 @@
+name: Release & Project Closure
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+      - "project-final"
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Tên tag phát hành / chốt dự án (ví dụ: v1.0.0 hoặc project-final)"
+        required: true
+        default: "v1.0.0"
+        type: string
+      lineage_path:
+        description: "Đường dẫn tùy chọn tới cloud_run_lineage.json (để trống = tự lấy snapshot mới nhất)"
+        required: false
+        default: ""
+        type: string
+      dry_run:
+        description: "Chỉ chạy kiểm định cổng chốt và đóng gói thử (KHÔNG tạo Release / KHÔNG deploy)"
+        required: false
+        default: true
+        type: boolean
+      deploy_pages:
+        description: "Triển khai trang lưu trữ tĩnh lên GitHub Pages (chỉ chạy khi dry_run=false)"
+        required: false
+        default: true
+        type: boolean
+      mark_as_final_closure:
+        description: "Đánh dấu bản phát hành chốt dừng dự án vĩnh viễn"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-closure-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  closure-readiness-gate:
+    name: Project Closure Readiness Gate (Stage A-D + Airflow + Tests)
+    runs-on: ubuntu-latest
+    outputs:
+      tag_name: ${{ steps.resolve.outputs.tag_name }}
+      is_dry_run: ${{ steps.resolve.outputs.is_dry_run }}
+      deploy_pages: ${{ steps.resolve.outputs.deploy_pages }}
+      mark_as_final: ${{ steps.resolve.outputs.mark_as_final }}
+      lineage_path: ${{ steps.resolve.outputs.lineage_path }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release parameters
+        id: resolve
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG_NAME="${GITHUB_REF_NAME}"
+            IS_DRY_RUN="false"
+            DEPLOY_PAGES="true"
+            MARK_FINAL="true"
+            LINEAGE_PATH=""
+          else
+            TAG_NAME="${{ inputs.tag_name }}"
+            IS_DRY_RUN="${{ inputs.dry_run }}"
+            DEPLOY_PAGES="${{ inputs.deploy_pages }}"
+            MARK_FINAL="${{ inputs.mark_as_final_closure }}"
+            LINEAGE_PATH="${{ inputs.lineage_path }}"
+          fi
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "is_dry_run=${IS_DRY_RUN}" >> "$GITHUB_OUTPUT"
+          echo "deploy_pages=${DEPLOY_PAGES}" >> "$GITHUB_OUTPUT"
+          echo "mark_as_final=${MARK_FINAL}" >> "$GITHUB_OUTPUT"
+          echo "lineage_path=${LINEAGE_PATH}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: requirements-spark.txt
+
+      - name: Set up Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Install Python & Spark test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-spark.txt
+
+      - name: Enforce fail-closed Project Closure Readiness Gate (Stage A-D & Airflow)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/release
+          CMD=(python -m scripts.release.check_closure_readiness --json-out dist/release/closure_readiness_report.json)
+          if [ -n "${{ steps.resolve.outputs.lineage_path }}" ]; then
+            CMD+=(--lineage "${{ steps.resolve.outputs.lineage_path }}")
+          fi
+          if [ "${{ steps.resolve.outputs.is_dry_run }}" = "true" ]; then
+            CMD+=(--allow-missing-screenshot)
+          fi
+          "${CMD[@]}"
+
+      - name: Run full pure-Python test suite
+        run: |
+          python -m compileall -q scripts tests
+          python -m pytest -v \
+            tests/test_prepare_graph_data.py \
+            tests/graph/test_run_manager.py \
+            tests/graph/test_preview.py \
+            tests/evolution/test_dashboard.py \
+            tests/evolution/test_repository_reports.py \
+            tests/release/test_closure_readiness.py
+
+      - name: Run PySpark validation & analytics test suite
+        run: |
+          python -m pytest -v \
+            tests/graph/test_validation.py \
+            tests/graph/test_stats.py \
+            tests/graph/test_pipeline_integration.py \
+            tests/analytics/test_analytics.py \
+            tests/evolution/test_spark_transformations.py
+
+      - name: Upload closure readiness report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: closure-readiness-report
+          path: dist/release/closure_readiness_report.json
+          if-no-files-found: warn
+
+      - name: Publish gate summary
+        if: always()
+        shell: python
+        run: |
+          import json, os
+          from pathlib import Path
+
+          summary = Path(os.environ["GITHUB_STEP_SUMMARY"])
+          report_path = Path("dist/release/closure_readiness_report.json")
+          lines = ["### Project Closure Readiness Gate"]
+          if report_path.exists():
+              report = json.loads(report_path.read_text(encoding="utf-8"))
+              lines.append(f"- **Status:** `{report['status']}` ({report['summary']['passed']}/{report['summary']['total_gates']} gates passed)")
+              lines.append(f"- **Lineage:** `{report.get('lineage_path')}`")
+              lines.append("")
+              lines.append("| Gate | Category | Result | Detail |")
+              lines.append("|---|---|---|---|")
+              for chk in report["checks"]:
+                  icon = "PASS" if chk["passed"] else "BLOCK"
+                  lines.append(f"| `{chk['gate_id']}` | {chk['category']} | **{icon}** | {chk['message']} |")
+          else:
+              lines.append("- Readiness report was not generated.")
+          summary.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+  build-release-bundle:
+    name: Build Immutable Release Bundle & Archival Showcase
+    needs: closure-readiness-gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Download readiness report
+        uses: actions/download-artifact@v4
+        with:
+          name: closure-readiness-report
+          path: dist/release
+
+      - name: Build static archival showcase and release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${{ needs.closure-readiness-gate.outputs.tag_name }}"
+          CMD=(
+            python -m scripts.release.build_closure_site
+            --tag "${TAG}"
+            --readiness-json dist/release/closure_readiness_report.json
+            --output-dir dist/site
+            --release-notes-out dist/release/RELEASE_NOTES.md
+          )
+          if [ -n "${{ needs.closure-readiness-gate.outputs.lineage_path }}" ]; then
+            CMD+=(--lineage "${{ needs.closure-readiness-gate.outputs.lineage_path }}")
+          fi
+          if [ "${{ needs.closure-readiness-gate.outputs.mark_as_final }}" != "true" ]; then
+            CMD+=(--not-final)
+          fi
+          "${CMD[@]}"
+
+      - name: Package evidence bundle & SHA-256 checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${{ needs.closure-readiness-gate.outputs.tag_name }}"
+          SAFE_TAG="$(printf '%s' "${TAG}" | tr -c 'A-Za-z0-9._-' '_')"
+          BUNDLE="dist/release/citation-network-analytics-${SAFE_TAG}-evidence-bundle.tar.gz"
+          INCLUDE_PATHS=(README.md LICENSE data/manifests docs/adr reports results)
+          if [ -d docs/assets ]; then
+            INCLUDE_PATHS+=(docs/assets)
+          fi
+          tar -czf "${BUNDLE}" "${INCLUDE_PATHS[@]}"
+          (
+            cd dist/release
+            sha256sum \
+              "citation-network-analytics-${SAFE_TAG}-evidence-bundle.tar.gz" \
+              closure_readiness_report.json \
+              RELEASE_NOTES.md > SHA256SUMS.txt
+          )
+          cat dist/release/SHA256SUMS.txt
+
+      - name: Upload release bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-bundle
+          path: dist/release/
+
+      - name: Upload GitHub Pages archival artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/site
+
+  publish-github-release:
+    name: Publish GitHub Release & Project Closure Deployment
+    needs: [closure-readiness-gate, build-release-bundle]
+    if: needs.closure-readiness-gate.outputs.is_dry_run != 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: project-closure
+      url: https://github.com/${{ github.repository }}/releases/tag/${{ needs.closure-readiness-gate.outputs.tag_name }}
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: release-bundle
+          path: dist/release
+
+      - name: Create or update immutable GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ needs.closure-readiness-gate.outputs.tag_name }}
+          MARK_FINAL: ${{ needs.closure-readiness-gate.outputs.mark_as_final }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TITLE="Citation Network Analytics ${TAG_NAME}"
+          if [ "${MARK_FINAL}" = "true" ]; then
+            TITLE="${TITLE} (Final Project Closure)"
+          fi
+          ASSETS=(dist/release/*.tar.gz dist/release/closure_readiness_report.json dist/release/SHA256SUMS.txt)
+          if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
+            gh release edit "${TAG_NAME}" \
+              --title "${TITLE}" \
+              --notes-file dist/release/RELEASE_NOTES.md
+            gh release upload "${TAG_NAME}" "${ASSETS[@]}" --clobber
+          else
+            gh release create "${TAG_NAME}" "${ASSETS[@]}" \
+              --title "${TITLE}" \
+              --notes-file dist/release/RELEASE_NOTES.md \
+              --latest
+          fi
+
+  deploy-github-pages:
+    name: Deploy Archival Showcase to GitHub Pages
+    needs: [closure-readiness-gate, publish-github-release]
+    if: >-
+      needs.closure-readiness-gate.outputs.is_dry_run != 'true' &&
+      needs.closure-readiness-gate.outputs.deploy_pages == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Deploy static closure showcase to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

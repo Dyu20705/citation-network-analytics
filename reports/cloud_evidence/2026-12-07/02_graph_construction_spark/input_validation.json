@@ -1,0 +1,45 @@
+{
+  "status": "SUCCESS",
+  "readiness_status": "READY",
+  "source_manifest_path": "hdfs://localhost:9000/cna/processed/aminer-dblp-v10-v1.0.0-20261207/manifest.json",
+  "source_manifest_sha256": "041576d5bd6e45e2ac4f4c7438fde9538f3e85d6a29aa4638dda7447fdd8327d",
+  "dataset_name": "DBLP-Citation-network",
+  "dataset_version": "V10",
+  "data_contract_version": "1.0.0",
+  "reference_direction_status": "RESOLVED",
+  "reference_direction_convention": "citing_paper_id -> cited_paper_id",
+  "nodes_path": "hdfs://localhost:9000/cna/processed/aminer-dblp-v10-v1.0.0-20261207/papers_clean.jsonl",
+  "edges_path": "hdfs://localhost:9000/cna/processed/aminer-dblp-v10-v1.0.0-20261207/citation_edges_internal.jsonl",
+  "unresolved_references_path": "hdfs://localhost:9000/cna/processed/aminer-dblp-v10-v1.0.0-20261207/reference_targets_unresolved.jsonl",
+  "expected_node_count": 3079007,
+  "expected_edge_count": 25166994,
+  "expected_unresolved_reference_count": 0,
+  "checked_inputs": {
+    "nodes": {
+      "path": "hdfs://localhost:9000/cna/processed/aminer-dblp-v10-v1.0.0-20261207/papers_clean.jsonl",
+      "file_count": 1,
+      "byte_size": 3576344462,
+      "record_count": 3079007,
+      "sha256": "43dfa9d414c77aa7069e0a46af272cada8b76eb0b9144d25ca331e1bfb8b2e1b"
+    },
+    "edges": {
+      "path": "hdfs://localhost:9000/cna/processed/aminer-dblp-v10-v1.0.0-20261207/citation_edges_internal.jsonl",
+      "file_count": 1,
+      "byte_size": 2969705292,
+      "record_count": 25166994,
+      "sha256": "1f3d7fe90ae5e33d802b07bf7a5071b47e7c4619015fc9e001432ee944a01d4b"
+    },
+    "unresolved_references": {
+      "path": "hdfs://localhost:9000/cna/processed/aminer-dblp-v10-v1.0.0-20261207/reference_targets_unresolved.jsonl",
+      "file_count": 1,
+      "byte_size": 0,
+      "record_count": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "warnings": [],
+  "reasons": [],
+  "observed_node_records": 3079007,
+  "observed_edge_records": 25166994,
+  "count_mismatches": []
+}

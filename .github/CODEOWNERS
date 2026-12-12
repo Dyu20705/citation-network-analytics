@@ -1,0 +1,15 @@
+# Quyền duyệt (Code Ownership) cho Citation Network Analytics
+# Mọi thay đổi mặc định yêu cầu Repository Owner review trước khi merge vào main.
+
+* @Dyu20705
+
+# Các tệp contract chuẩn, quyết định kiến trúc, CI/Release và cấu hình bảo mật
+/docs/data/data-contract-v1.md @Dyu20705
+/docs/graph/graph_data_contract.md @Dyu20705
+/docs/graph/graph_storage_layout.md @Dyu20705
+/docs/adr/ @Dyu20705
+/.github/ @Dyu20705
+/scripts/release/ @Dyu20705
+/ops/ @Dyu20705
+/SECURITY.md @Dyu20705
+/LICENSE @Dyu20705
