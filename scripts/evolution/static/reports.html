@@ -1,196 +1,843 @@
 <!doctype html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Citation Atlas · Graph Analytics</title>
-  <style>
-    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172033; background: #fff; --muted: #526175; --border: #dce3ec; --accent: #0f766e; }
-    * { box-sizing: border-box; }
-    body { margin: 0; }
-    main { max-width: 1400px; margin: auto; padding: 32px; }
-    header, .section-head { display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; }
-    header { margin-bottom: 28px; }
-    h1 { font-size: clamp(1.8rem, 3vw, 2.8rem); letter-spacing: -.04em; margin: 10px 0; }
-    h2 { font-size: 1.15rem; margin: 0 0 8px; }
-    p { line-height: 1.6; }
-    .eyebrow { color: var(--accent); font-size: .875rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 650; }
-    .muted, .note { color: var(--muted); }
-    .note { font-size: .9rem; line-height: 1.65; margin: 6px 0; }
-    .badge { display: inline-block; padding: 7px 12px; border-radius: 20px; border: 1px solid var(--border); font-size: .875rem; }
-    .badge.green { color: #115e59; background: #f0fdfa; border-color: #99d7cb; }
-    .badge.amber { color: #854d0e; background: #fff4d6; border-color: #d6b66e; }
-    .provenance { text-align: right; max-width: 380px; }
-    .panel, .kpi { border: 1px solid var(--border); border-radius: 14px; background: #fff; padding: 22px; min-width: 0; }
-    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 22px 0; }
-    .kpi span { color: var(--muted); font-size: .9rem; }
-    .kpi strong { display: block; font-size: clamp(1.5rem, 2.6vw, 2.1rem); margin: 10px 0; letter-spacing: -.03em; }
-    label { display: flex; flex-direction: column; gap: 7px; font-size: .9rem; color: #334155; }
-    input, select, button { font: inherit; padding: .65rem .8rem; border: 1px solid #7c8b9f; border-radius: 8px; background: #fff; color: inherit; min-width: 0; }
-    select { appearance: none; padding-right: 2rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23526175' stroke-width='2'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .7rem center; }
-    button { cursor: pointer; color: #fff; background: var(--accent); font-weight: 600; }
-    button:hover { background: #115e59; }
-    input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
-    .chart-controls { display: flex; gap: 14px; align-items: end; flex-wrap: wrap; }
-    .check { flex-direction: row; align-items: center; min-height: 44px; }
-    .chart-scroll, .table-scroll { overflow-x: auto; }
-    #histogram svg { width: 100%; min-width: 720px; display: block; }
-    .summaries { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; border-top: 1px solid var(--border); margin-top: 14px; padding-top: 18px; }
-    .summaries span { font-size: .875rem; color: var(--muted); }
-    .summaries strong { display: block; margin-top: 6px; font-size: 1.2rem; }
-    .correlations { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 20px 0; }
-    .correlation strong { display: block; font-size: 1.9rem; margin: 10px 0; color: #1d4ed8; }
-    .table-controls { display: grid; grid-template-columns: 1.3fr .8fr .8fr 1.5fr auto; gap: 14px; margin: 20px 0; align-items: end; }
-    table { width: 100%; border-collapse: collapse; font-size: .9rem; text-align: left; }
-    td, th { border-bottom: 1px solid var(--border); padding: 13px 10px; }
-    th { color: var(--muted); font-weight: 550; white-space: nowrap; }
-    .numeric { text-align: right; font-variant-numeric: tabular-nums; }
-    .paper-title { min-width: 260px; max-width: 460px; line-height: 1.6; }
-    .paper-id { display: block; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; user-select: all; }
-    #status { min-height: 24px; font-size: .9rem; color: var(--muted); }
-    .error { color: #b91c1c !important; }
-    details { margin-top: 24px; color: var(--muted); font-size: .9rem; }
-    summary { cursor: pointer; }
-    pre { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
-    footer { margin-top: 26px; color: var(--muted); font-size: .9rem; line-height: 1.7; }
-    @media (max-width: 1000px) { .kpis { grid-template-columns: 1fr 1fr; } .section-head { flex-direction: column; } .table-controls { grid-template-columns: 1fr 1fr; } .table-controls label:last-of-type { grid-column: 1 / -1; } }
-    @media (max-width: 620px) { main { padding: 16px; } header { flex-direction: column; } .provenance { text-align: left; } .correlations { grid-template-columns: 1fr; } .panel, .kpi { padding: 17px; } .summaries { grid-template-columns: 1fr 1fr; } }
-  </style>
+  <title>Citation Atlas · Research Analytics Workbench</title>
+  <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-<main>
-  <header>
-    <div><div class="eyebrow">Citation Atlas / Graph Analytics</div><h1>Tổng quan mạng trích dẫn</h1><p class="muted">Khám phá số liệu và bảng xếp hạng từ báo cáo phân tích đồ thị đã commit.</p></div>
-    <div class="provenance"><span class="badge green">Dữ liệu thật từ báo cáo Git</span><p id="reportDate" class="note"></p><span id="convergence" class="badge amber"></span></div>
-  </header>
-  <div id="status" role="status" aria-live="polite">Đang đọc báo cáo đã commit…</div>
-  <section class="kpis" aria-label="Thống kê toàn graph">
-    <div class="kpi"><span>Tổng số paper</span><strong id="nodeCount">—</strong><span>Toàn bộ graph được báo cáo</span></div>
-    <div class="kpi"><span>Cạnh trích dẫn nội bộ</span><strong id="edgeCount">—</strong><span>Paper trích dẫn → paper được trích dẫn</span></div>
-    <div class="kpi"><span>Paper cô lập</span><strong id="isolatedCount">—</strong><span>In-degree và out-degree bằng 0</span></div>
-    <div class="kpi"><span>Tỷ lệ paper cô lập</span><strong id="isolatedRatio">—</strong><span>Trên tổng số paper của graph</span></div>
-  </section>
-  <section class="panel" aria-labelledby="distributionHeading">
-    <div class="section-head"><div><h2 id="distributionHeading">Phân phối degree</h2><p class="note">Số paper trong các khoảng degree. Tổng các cột bằng tổng số paper.</p></div>
-      <div class="chart-controls"><label>Chỉ số<select id="degreeMetric"><option value="in_degree">In-degree</option><option value="out_degree">Out-degree</option><option value="total_degree">Total degree</option></select></label><label class="check"><input id="logScale" type="checkbox" checked> Trục số paper: log(1 + n)</label></div>
+  <header class="workbench-bar">
+    <div class="workbench-bar-inner">
+      <a href="#overview" class="brand" id="brandLink">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">Citation Atlas</span>
+        <span class="brand-sub">Research Analytics Workbench</span>
+      </a>
+      <nav class="nav-tabs" role="tablist" aria-label="Research analytics views">
+        <button type="button" class="nav-tab" role="tab" data-view="overview" aria-selected="true">Overview</button>
+        <button type="button" class="nav-tab" role="tab" data-view="influence" aria-selected="false">Influence</button>
+        <button type="button" class="nav-tab" role="tab" data-view="explorer" aria-selected="false">
+          Graph Explorer <span id="explorerTabDot" class="tab-dot" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="nav-tab" role="tab" data-view="evolution" aria-selected="false">
+          Evolution <span class="tab-dot" aria-hidden="true"></span>
+        </button>
+      </nav>
+      <div class="bar-meta">
+        <span class="pill ok" title="Dữ liệu thật từ báo cáo Git · Committed Git report blobs pinned at server startup">Git Committed Reports</span>
+        <span id="convergencePill" class="pill warn">PageRank: checking…</span>
+        <button type="button" id="toggleProvenanceBtn" class="btn sm" aria-expanded="false" aria-controls="provenanceDrawer">Provenance</button>
+      </div>
     </div>
-    <div id="histogram" class="chart-scroll"></div>
-    <p id="degreeDefinition" class="note"></p>
-    <div id="degreeSummary" class="summaries"></div>
-  </section>
-  <section id="correlations" class="correlations" aria-label="Tương quan Pearson"></section>
-  <section class="panel" aria-labelledby="rankingHeading">
-    <h2 id="rankingHeading">Top paper đã được báo cáo</h2>
-    <p class="note">Mỗi chỉ số có một bảng top 20 riêng. Bộ lọc dưới đây chỉ áp dụng trong bảng đang chọn; số liệu toàn graph phía trên giữ nguyên.</p>
-    <form id="paperFilters" class="table-controls">
-      <label>Bảng xếp hạng<select id="rankingMetric"><option value="pagerank">Top PageRank</option><option value="in_degree">Top in-degree</option><option value="n_citation_source">Top trích dẫn nguồn</option></select></label>
-      <label>Từ năm<input id="yearMin" type="number" min="1800" max="2030" placeholder="Tất cả"></label>
-      <label>Đến năm<input id="yearMax" type="number" min="1800" max="2030" placeholder="Tất cả"></label>
-      <label>Tìm trong top 20<input id="query" type="search" placeholder="Tiêu đề hoặc paper_id"></label>
-      <button type="submit">Lọc paper</button>
-    </form>
-    <div class="table-scroll"><table><thead><tr><th>Hạng gốc</th><th>Công bố / paper_id</th><th>Năm</th><th class="numeric">Trích dẫn nguồn</th><th class="numeric">In-degree</th><th class="numeric">PageRank</th></tr></thead><tbody id="papers"></tbody></table></div>
-    <p id="paperNote" class="note"></p>
-    <p class="note">Tiêu đề được giữ theo bản rút gọn trong báo cáo. Trích dẫn nguồn AMiner và in-degree nội bộ là hai chỉ số khác nhau.</p>
-  </section>
-  <details><summary>Nguồn dữ liệu và thông tin lượt chạy</summary><pre id="sources"></pre></details>
-  <footer>Đây là các thống kê snapshot được lưu trong Git. Báo cáo hiện có chưa cung cấp chuỗi toàn corpus theo năm hoặc term/topic trends, nên các biểu đồ đó chưa được hiển thị. PageRank trong lượt chạy này chưa được xác nhận hội tụ.</footer>
-</main>
-<script>
-'use strict';
-const $ = id => document.getElementById(id);
-const labels = {in_degree: 'In-degree', out_degree: 'Out-degree', total_degree: 'Total degree', n_citation_source: 'Trích dẫn nguồn', pagerank: 'PageRank'};
-const valid = value => value !== null && value !== undefined && Number.isFinite(Number(value));
-const fmt = (value, digits = 0) => valid(value) ? Number(value).toLocaleString('vi-VN', {maximumFractionDigits: digits}) : 'Thiếu';
-const score = value => !valid(value) ? 'Thiếu' : value === 0 ? '0' : Number(value).toExponential(3);
-const escapeText = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
-let overview, meta, chartRequest, paperRequest, searchTimer;
-async function get(path, signal) {
-  const response = await fetch(path, {signal});
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'Không đọc được báo cáo');
-  return data;
-}
-function status(text, error = false) { $('status').textContent = text; $('status').classList.toggle('error', error); }
-function drawHistogram() {
-  if (!overview) return;
-  const rows = overview.histogram, logarithmic = $('logScale').checked;
-  const transform = value => logarithmic ? Math.log1p(value) : value;
-  const W = 1100, H = 340, L = 80, R = 25, T = 24, B = 70, width = W-L-R, height = H-T-B;
-  const maximum = Math.max(1, ...rows.map(row => transform(row.paper_count)));
-  const band = width / rows.length;
-  let content = '';
-  for (let tick = 0; tick <= 4; tick++) {
-    const level = maximum * tick / 4, y = T + height * (1-tick/4);
-    const value = logarithmic ? Math.expm1(level) : level;
-    content += `<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#dce3ec"/><text x="${L-10}" y="${y+4}" text-anchor="end" font-size="14" fill="#526175">${fmt(Math.round(value))}</text>`;
+  </header>
+
+  <main class="workspace">
+    <div id="status" role="status" aria-live="polite">Loading committed repository analytics reports…</div>
+
+    <section id="provenanceDrawer" class="provenance-drawer section-block" hidden aria-label="Dataset and run provenance">
+      <div class="section-head" style="margin-bottom:8px;">
+        <div>
+          <div class="eyebrow">Run Lineage &amp; Artifact Integrity</div>
+          <h2>Committed Report Provenance</h2>
+        </div>
+        <button type="button" id="closeProvenanceBtn" class="btn sm">Close</button>
+      </div>
+      <div id="provenanceSummary" class="provenance-grid"></div>
+      <div id="provenanceWarnings"></div>
+      <details style="margin-top:10px;">
+        <summary style="cursor:pointer;font-size:0.84rem;color:var(--ink-secondary);">Inspect raw Git blob SHA-256 checksums</summary>
+        <pre id="sources" class="code-block" style="margin-top:8px;"></pre>
+      </details>
+    </section>
+
+    <!-- ================================================================
+         VIEW 1: OVERVIEW — Understand the Citation Graph
+         ================================================================ -->
+    <section id="view-overview" class="workbench-view" aria-labelledby="overviewHeading">
+      <div class="view-header">
+        <div>
+          <div class="eyebrow" id="datasetEyebrow">AMiner DBLP-Citation-network V10 · Snapshot</div>
+          <h1 id="overviewHeading">Citation Network Structure &amp; Scale</h1>
+          <p class="subtitle">
+            Structural properties of the directed scholarly citation graph (<code class="mono">citing_paper_id → cited_paper_id</code>)
+            reconciled from committed Spark graph validation and degree analytics reports.
+          </p>
+        </div>
+        <div class="controls-inline">
+          <button type="button" class="btn" data-goto="influence">Inspect Influence Rankings →</button>
+          <button type="button" class="btn primary" data-goto="explorer">Open Graph Explorer →</button>
+        </div>
+      </div>
+
+      <div id="overviewConvBanner" class="banner warn" hidden></div>
+
+      <section class="metric-strip" aria-label="Global citation graph statistics">
+        <div class="metric-cell">
+          <span class="metric-label">Published Papers</span>
+          <strong class="metric-value" id="nodeCount">—</strong>
+          <span class="metric-foot">Canonical graph nodes (|V|)</span>
+        </div>
+        <div class="metric-cell">
+          <span class="metric-label">Internal Citation Edges</span>
+          <strong class="metric-value" id="edgeCount">—</strong>
+          <span class="metric-foot">Directed citing → cited (|E|)</span>
+        </div>
+        <div class="metric-cell">
+          <span class="metric-label">Isolated Papers</span>
+          <strong class="metric-value" id="isolatedCount">—</strong>
+          <span class="metric-foot" id="isolatedRatio">in=0 and out=0</span>
+        </div>
+        <div class="metric-cell">
+          <span class="metric-label">Directed Density</span>
+          <strong class="metric-value" id="graphDensity">—</strong>
+          <span class="metric-foot">|E| / (|V| × (|V| − 1))</span>
+        </div>
+        <div class="metric-cell">
+          <span class="metric-label">Graph Validation</span>
+          <strong class="metric-value" id="graphValidation" style="font-size:1.15rem;">—</strong>
+          <span class="metric-foot" id="reportDate">Committed snapshot</span>
+        </div>
+      </section>
+
+      <div class="split-70-30 section-block">
+        <article class="panel" aria-labelledby="distributionHeading">
+          <div class="section-head">
+            <div>
+              <div class="eyebrow">Primary Distribution</div>
+              <h2 id="distributionHeading">Degree Distribution Across All Papers</h2>
+              <p class="note">Exact counts grouped into power-of-two degree buckets; bin sums reconcile exactly to |V|.</p>
+            </div>
+            <div class="controls-inline">
+              <label class="field">
+                Degree Metric
+                <select id="degreeMetric">
+                  <option value="in_degree">In-degree (cited by)</option>
+                  <option value="out_degree">Out-degree (cites)</option>
+                  <option value="total_degree">Total degree</option>
+                </select>
+              </label>
+              <label class="check-inline">
+                <input id="logScale" type="checkbox" checked>
+                Log scale: log(1 + n)
+              </label>
+            </div>
+          </div>
+          <div id="histogram" class="chart-wrap"></div>
+          <p id="degreeDefinition" class="note"></p>
+        </article>
+
+        <aside class="panel" aria-labelledby="quantilesHeading">
+          <div class="eyebrow">Statistical Summary</div>
+          <h2 id="quantilesHeading" style="margin-bottom:10px;">Quantiles &amp; Invariants</h2>
+          <p class="note" style="margin-bottom:10px;">
+            Computed directly from exact unbinned per-paper degree metrics (not approximated from histogram bars).
+          </p>
+          <table class="stat-table" id="degreeSummaryTable"></table>
+          <div class="inspector-section">
+            <div class="eyebrow">Verified Degree Invariants</div>
+            <ul id="invariantsList" class="term-list"></ul>
+          </div>
+        </aside>
+      </div>
+
+      <section class="section-block" aria-labelledby="corrHeading">
+        <div class="section-head" style="margin-bottom:10px;">
+          <div>
+            <div class="eyebrow">Metric Divergence Summary</div>
+            <h2 id="corrHeading">Global Pearson Correlations Across Influence Measures</h2>
+            <p class="note">
+              Correlation summarizes linear co-variation across reported papers and does not imply causation or metric equivalence.
+            </p>
+          </div>
+          <button type="button" class="btn-link" data-goto="influence">Compare Top-20 Rankings →</button>
+        </div>
+        <div id="correlations" class="corr-strip"></div>
+      </section>
+    </section>
+
+    <!-- ================================================================
+         VIEW 2: INFLUENCE — Understand Paper Influence
+         ================================================================ -->
+    <section id="view-influence" class="workbench-view" hidden aria-labelledby="influenceHeading">
+      <div class="view-header">
+        <div>
+          <div class="eyebrow">Influence &amp; Metric Comparison</div>
+          <h1 id="influenceHeading">Citation Count, Internal In-Degree &amp; PageRank</h1>
+          <p class="subtitle">
+            Each metric captures a distinct dimension of scholarly influence. Compare rankings, examine metric divergence
+            across the reported Top-20 union, and jump directly into any paper's citation neighborhood.
+          </p>
+        </div>
+        <div class="controls-inline">
+          <button type="button" class="btn primary" data-goto="explorer">Open Graph Explorer →</button>
+        </div>
+      </div>
+
+      <div id="influenceConvBanner" class="banner warn" hidden></div>
+
+      <div class="def-grid" aria-label="Influence metric definitions">
+        <div class="def-item">
+          <strong>Source Citations (<code class="mono">n_citation_source</code>)</strong>
+          Upstream AMiner V10 metadata citation count at snapshot time; may include citations from venues outside the internal V10 graph.
+        </div>
+        <div class="def-item">
+          <strong>Internal In-Degree (<code class="mono">in_degree</code>)</strong>
+          Exact count of verified internal directed edges (<code class="mono">citing → cited</code>) targeting the paper inside this graph run.
+        </div>
+        <div class="def-item">
+          <strong>Directed PageRank (<code class="mono">pagerank</code>)</strong>
+          Iterative structural importance (<code class="mono">d = 0.85</code>), weighting incoming citations by the citing paper's own rank and out-degree.
+        </div>
+      </div>
+
+      <div class="split-55-45 section-block">
+        <article class="panel" aria-labelledby="scatterHeading">
+          <div class="section-head">
+            <div>
+              <div class="eyebrow">Reported Top-20 Union</div>
+              <h2 id="scatterHeading">Influence Metric Comparison Scatter</h2>
+              <p class="note" id="scatterScopeNote">
+                Plots unique papers appearing in any of the three committed Top-20 rankings (not a full-corpus scatter). Click a point to inspect rank displacement.
+              </p>
+            </div>
+            <div class="controls-inline">
+              <label class="field">
+                Metric Pair
+                <select id="scatterPair">
+                  <option value="in_degree:pagerank">In-degree vs PageRank</option>
+                  <option value="n_citation_source:in_degree">Source citations vs In-degree</option>
+                  <option value="n_citation_source:pagerank">Source citations vs PageRank</option>
+                </select>
+              </label>
+              <label class="check-inline">
+                <input id="scatterLog" type="checkbox" checked>
+                Log axes
+              </label>
+            </div>
+          </div>
+          <div id="scatterChart" class="chart-wrap"></div>
+        </article>
+
+        <aside class="panel" aria-labelledby="overlapHeading">
+          <div class="eyebrow">Ranking Overlap &amp; Displacement</div>
+          <h2 id="overlapHeading">Top-20 List Overlap</h2>
+          <p class="note">Number of papers shared between each independent Top-20 ranking list.</p>
+          <div id="overlapGrid" class="overlap-grid"></div>
+          <div id="selectedPaperCompare" class="selected-compare">
+            <div class="eyebrow">Selected Paper Comparison</div>
+            <p class="note">Click any row in the ranking table or point in the scatter plot to compare its ranks across all three metrics.</p>
+          </div>
+        </aside>
+      </div>
+
+      <section class="panel" aria-labelledby="rankingHeading">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">Analytical Ranking Table</div>
+            <h2 id="rankingHeading">Committed Top-20 Paper Rankings</h2>
+            <p class="note">
+              Filters apply strictly within the selected Top-20 table and preserve original <code class="mono">rank_in_report</code>.
+              Global corpus counts on Overview remain unchanged.
+            </p>
+          </div>
+        </div>
+        <form id="paperFilters" class="table-controls">
+          <label class="field">
+            Ranking List
+            <select id="rankingMetric">
+              <option value="pagerank">Top 20 · PageRank</option>
+              <option value="in_degree">Top 20 · Internal In-Degree</option>
+              <option value="n_citation_source">Top 20 · Source Citations</option>
+            </select>
+          </label>
+          <label class="field">
+            Year From
+            <input id="yearMin" type="number" min="1800" max="2030" placeholder="All">
+          </label>
+          <label class="field">
+            Year To
+            <input id="yearMax" type="number" min="1800" max="2030" placeholder="All">
+          </label>
+          <label class="field">
+            Filter Within Top 20
+            <input id="query" type="search" placeholder="Title or paper_id…">
+          </label>
+          <button type="submit" class="btn primary">Apply Filter</button>
+        </form>
+
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Orig. Rank</th>
+                <th>Publication / Canonical ID</th>
+                <th>Year</th>
+                <th class="numeric">Source Citations</th>
+                <th class="numeric">In-Degree</th>
+                <th class="numeric">PageRank</th>
+                <th class="numeric">Graph</th>
+              </tr>
+            </thead>
+            <tbody id="papers"></tbody>
+          </table>
+        </div>
+        <p id="paperNote" class="note"></p>
+        <p class="note">Titles retain the exact truncation recorded in the committed report. Zero is rendered as 0; absent values are marked Missing.</p>
+      </section>
+    </section>
+
+    <!-- ================================================================
+         VIEW 3: GRAPH EXPLORER — Real Citation Graph Visualization
+         ================================================================ -->
+    <section id="view-explorer" class="workbench-view" hidden aria-labelledby="explorerHeading">
+      <div class="view-header">
+        <div>
+          <div class="eyebrow">Directed Citation Network Exploration</div>
+          <h1 id="explorerHeading">Citation Graph Explorer</h1>
+          <p class="subtitle">
+            Explore full-graph publication-period citation flows and inspect bounded, real paper neighborhoods
+            directly from a validated Spark graph run (<code class="mono">citing_paper_id → cited_paper_id</code>).
+          </p>
+        </div>
+      </div>
+      <div id="explorerMount"></div>
+    </section>
+
+    <!-- ================================================================
+         VIEW 4: EVOLUTION — Mode Boundary in Repository Report Mode
+         ================================================================ -->
+    <section id="view-evolution" class="workbench-view" hidden aria-labelledby="evolutionModeHeading">
+      <div class="view-header">
+        <div>
+          <div class="eyebrow">Technology Evolution · Explicit Bundle Required</div>
+          <h1 id="evolutionModeHeading">Corpus-Wide Yearly Trends &amp; Topic Evolution</h1>
+          <p class="subtitle">
+            This session is running in committed Git report mode (<code class="mono">data_mode=repository_reports</code>).
+            Committed repository reports contain global degree distributions and Top-20 rankings, not corpus-wide publication-year cohorts or term/topic series.
+          </p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="banner" style="margin-bottom:16px;">
+          <div>
+            <strong>No fabricated time series:</strong> Publication-year cohorts, relative term frequencies, and trend classifications
+            (<code class="mono">rising</code>, <code class="mono">declining</code>, <code class="mono">emerging</code>) are displayed only when
+            an explicitly validated TE-01 evolution manifest and SHA-256 verified dashboard bundle are supplied.
+          </div>
+        </div>
+        <h2 style="margin-bottom:8px;">Launch Evolution Mode With a Validated Bundle</h2>
+        <p class="note" style="margin-bottom:10px;">
+          Run the Spark TE-01 pipeline against a pinned graph manifest and GA-01 analytics handoff, then start the dashboard with <code class="mono">--manifest</code> or <code class="mono">--latest</code> (optionally combined with <code class="mono">--graph-index</code>):
+        </p>
+        <pre class="code-block">python -m scripts.evolution.pipeline \
+  --graph-manifest "&lt;published_graph_manifest.json&gt;" \
+  --analytics-latest "&lt;ga01_latest.json&gt;" \
+  --output-root "&lt;evolution_output_root&gt;"
+
+python -m scripts.evolution.dashboard \
+  --latest "&lt;evolution_output_root&gt;/latest.json" \
+  --graph-index "&lt;explorer_index.sqlite&gt;"</pre>
+        <p class="note">
+          Methodological notes: relative term frequencies use all valid-year papers with usable text in the same year as denominator; first observed year does not prove technology invention date, and historical observations do not constitute forecasting.
+        </p>
+      </div>
+    </section>
+
+    <footer id="footerNote" class="workbench-footer">
+      Snapshot statistics are read directly from Git blobs pinned at server startup. Source citation counts (AMiner) and internal graph in-degree are maintained as distinct metrics.
+    </footer>
+  </main>
+
+  <div id="tooltip" class="chart-tooltip" hidden></div>
+
+  <script src="/static/graph-explorer.js"></script>
+  <script>
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const LABELS = {
+    in_degree: 'In-degree',
+    out_degree: 'Out-degree',
+    total_degree: 'Total degree',
+    n_citation_source: 'Source citations',
+    pagerank: 'PageRank',
+  };
+  const VIEWS = ['overview', 'influence', 'explorer', 'evolution'];
+
+  const isNum = v => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
+  const fmt = (v, d = 0) => isNum(v) ? Number(v).toLocaleString('en-US', { maximumFractionDigits: d }) : 'Missing';
+  const fmtSci = v => !isNum(v) ? 'Missing' : Number(v) === 0 ? '0' : Number(v).toExponential(3);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+
+  let meta = null;
+  let overview = null;
+  let comparison = null;
+  let selectedPaperId = null;
+  let currentView = 'overview';
+  let chartAbort = null;
+  let paperAbort = null;
+  let searchTimer = null;
+  let explorerCtrl = null;
+  let graphAvailable = false;
+
+  const tooltip = $('tooltip');
+  function showTip(e, html) {
+    tooltip.innerHTML = html;
+    tooltip.hidden = false;
+    moveTip(e);
   }
-  rows.forEach((row, index) => {
-    const x = L + index*band, barHeight = height * transform(row.paper_count)/maximum;
-    content += `<rect x="${x+band*.17}" y="${T+height-barHeight}" width="${band*.66}" height="${barHeight}" rx="3" fill="#0f766e"><title>Degree ${escapeText(row.label)}: ${fmt(row.paper_count)} paper</title></rect>`;
-    content += `<text x="${x+band/2}" y="${T+height+22}" text-anchor="end" transform="rotate(-30 ${x+band/2} ${T+height+22})" font-size="13" fill="#526175">${escapeText(row.label)}</text>`;
-  });
-  $('histogram').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Phân phối ${escapeText(labels[overview.degree_metric])}"><title>Phân phối degree trên toàn graph</title>${content}</svg>`;
-  const definitions = {in_degree: 'Số cạnh trích dẫn nội bộ đi vào một paper.', out_degree: 'Số cạnh trích dẫn nội bộ đi ra từ một paper.', total_degree: 'Tổng in-degree và out-degree của một paper.'};
-  $('degreeDefinition').textContent = `${definitions[overview.degree_metric]} Khoảng degree bao gồm cả hai đầu mút; bucket 0 được giữ riêng. Có ${fmt(rows.reduce((sum,row)=>sum+row.paper_count,0))} paper trong phân phối.`;
-}
-async function loadOverview() {
-  chartRequest?.abort();
-  const controller = new AbortController(); chartRequest = controller;
-  try {
-    overview = await get('/api/overview?degree_metric='+$('degreeMetric').value, controller.signal);
-    const counts = overview.counts;
-    $('nodeCount').textContent = fmt(counts.node_count);
-    $('edgeCount').textContent = fmt(counts.edge_count);
-    $('isolatedCount').textContent = fmt(counts.isolated_count);
-    $('isolatedRatio').textContent = fmt(counts.isolated_ratio*100, 2)+'%';
-    drawHistogram();
-    $('degreeSummary').replaceChildren();
-    for (const [key,label] of [['mean','Trung bình'],['p50','P50 / trung vị'],['p90','P90'],['p99','P99'],['max','Lớn nhất']]) {
-      const div=document.createElement('div'), span=document.createElement('span'), strong=document.createElement('strong');
-      span.textContent=label; strong.textContent=fmt(overview.degree_summary[key], key==='mean'?2:0); div.append(span,strong); $('degreeSummary').append(div);
+  function moveTip(e) {
+    if (tooltip.hidden) return;
+    tooltip.style.left = Math.max(8, Math.min(window.innerWidth - 315, e.clientX + 14)) + 'px';
+    tooltip.style.top = Math.max(8, Math.min(window.innerHeight - 120, e.clientY + 14)) + 'px';
+  }
+  function hideTip() { tooltip.hidden = true; }
+
+  function setStatus(text, isError = false) {
+    $('status').textContent = text;
+    $('status').classList.toggle('error', isError);
+  }
+
+  async function apiGet(path, signal) {
+    const res = await fetch(path, { signal });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `Failed to load ${path}`);
+    return data;
+  }
+
+  function resolveInitialView() {
+    const hash = (window.location.hash || '').replace(/^#/, '').split('?')[0];
+    if (VIEWS.includes(hash)) return hash;
+    const seg = window.location.pathname.replace(/^\/+|\/+$/g, '');
+    if (VIEWS.includes(seg)) return seg;
+    return 'overview';
+  }
+
+  function switchView(view, opts = {}) {
+    if (!VIEWS.includes(view)) view = 'overview';
+    currentView = view;
+    VIEWS.forEach(v => {
+      const section = $('view-' + v);
+      if (section) section.hidden = v !== view;
+    });
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.setAttribute('aria-selected', String(btn.dataset.view === view));
+    });
+    if (!opts.skipHash) {
+      const suffix = opts.paperId ? `?paper_id=${encodeURIComponent(opts.paperId)}` : '';
+      history.replaceState(null, '', '#' + view + suffix);
     }
-    $('correlations').replaceChildren();
-    overview.correlations.forEach(row => {
-      const article=document.createElement('article'), title=document.createElement('h2'), value=document.createElement('strong'), note=document.createElement('p');
-      article.className='panel correlation'; title.textContent=labels[row.left]+' / '+labels[row.right]; value.textContent=fmt(row.value,4); note.className='note'; note.textContent='Tương quan Pearson trên tập paper trong báo cáo'; article.append(title,value,note); $('correlations').append(article);
+    if (view === 'explorer' && explorerCtrl) {
+      if (opts.paperId) {
+        explorerCtrl.openPaper(opts.paperId);
+      } else {
+        explorerCtrl.init();
+      }
+    }
+  }
+
+  function drawHistogram() {
+    if (!overview) return;
+    const rows = overview.histogram;
+    const logMode = $('logScale').checked;
+    const totalPapers = Math.max(1, rows.reduce((s, r) => s + r.paper_count, 0));
+    const transform = v => logMode ? Math.log1p(v) : v;
+    const W = 880, H = 310, L = 74, R = 20, T = 20, B = 64;
+    const w = W - L - R, h = H - T - B;
+    const maxVal = Math.max(1, ...rows.map(r => transform(r.paper_count)));
+    const band = w / rows.length;
+
+    let grid = '';
+    for (let i = 0; i <= 4; i++) {
+      const lvl = maxVal * (i / 4);
+      const y = T + h * (1 - i / 4);
+      const raw = logMode ? Math.expm1(lvl) : lvl;
+      grid += `<line x1="${L}" x2="${W - R}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#e2e0d8"/>`;
+      grid += `<text x="${L - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11.5" fill="#616d7e">${fmt(Math.round(raw))}</text>`;
+    }
+
+    let bars = '';
+    rows.forEach((row, idx) => {
+      const x = L + idx * band;
+      const bh = Math.max(row.paper_count > 0 ? 2 : 0, (h * transform(row.paper_count)) / maxVal);
+      const y = T + h - bh;
+      bars += `<rect class="hist-bar" data-idx="${idx}" x="${(x + band * 0.16).toFixed(1)}" y="${y.toFixed(1)}" width="${(band * 0.68).toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="#0e5a6d" style="cursor:pointer;"/>`;
+      bars += `<text x="${(x + band / 2).toFixed(1)}" y="${T + h + 18}" text-anchor="end" transform="rotate(-32 ${(x + band / 2).toFixed(1)} ${T + h + 18})" font-size="11" fill="#3f4a59">${esc(row.label)}</text>`;
     });
-    status('Đã tải số liệu báo cáo từ Git.');
-  } catch(error) { if(error.name!=='AbortError') status(error.message,true); }
-}
-function cell(row,value,className='') { const td=document.createElement('td');td.textContent=value;td.className=className;row.append(td);return td; }
-async function loadPapers() {
-  paperRequest?.abort(); const controller=new AbortController();paperRequest=controller;
-  const params=new URLSearchParams({sort_by:$('rankingMetric').value});
-  for(const [id,key] of [['yearMin','year_min'],['yearMax','year_max'],['query','query']]) if($(id).value.trim()) params.set(key,$(id).value.trim());
-  try {
-    const data=await get('/api/papers?'+params,controller.signal);
-    $('papers').replaceChildren();
-    data.papers.forEach(paper=>{
-      const row=document.createElement('tr');cell(row,paper.rank_in_report);const title=cell(row,paper.title,'paper-title'),id=document.createElement('span');id.className='paper-id';id.textContent=paper.paper_id;title.append(id);
-      cell(row,fmt(paper.year));cell(row,fmt(paper.n_citation_source),'numeric');cell(row,fmt(paper.in_degree),'numeric');cell(row,score(paper.pagerank),'numeric');$('papers').append(row);
+
+    $('histogram').innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" style="min-width:620px;" role="img" aria-label="${esc(LABELS[overview.degree_metric])} distribution across all papers">
+        <text x="${L}" y="12" font-size="11.5" fill="#616d7e">${logMode ? 'Paper count — log(1 + n) scale' : 'Paper count — linear scale'}</text>
+        ${grid}
+        ${bars}
+        <text x="${L + w / 2}" y="${H - 6}" text-anchor="middle" font-size="11.5" fill="#616d7e">${esc(LABELS[overview.degree_metric])} bucket (inclusive)</text>
+      </svg>
+    `;
+
+    $('histogram').querySelectorAll('.hist-bar').forEach(bar => {
+      const row = rows[Number(bar.dataset.idx)];
+      const share = ((row.paper_count / totalPapers) * 100).toFixed(2);
+      bar.addEventListener('mouseenter', e => {
+        bar.setAttribute('fill', '#0a4352');
+        showTip(e, `
+          <strong>${esc(LABELS[overview.degree_metric])}: ${esc(row.label)}</strong>
+          <div>${fmt(row.paper_count)} papers (${share}% of graph)</div>
+        `);
+      });
+      bar.addEventListener('mousemove', moveTip);
+      bar.addEventListener('mouseleave', () => {
+        bar.setAttribute('fill', '#0e5a6d');
+        hideTip();
+      });
     });
-    if(!data.papers.length){const row=document.createElement('tr');cell(row,'Không có paper khớp trong bảng top được chọn.').colSpan=6;$('papers').append(row);}
-    $('paperNote').textContent=`Hiển thị ${data.papers.length}/${data.reported_count} paper trong bảng ${labels[data.ranking_metric]}. Giữ nguyên hạng gốc của báo cáo. Nguồn: ${data.source_path}.`;
-  } catch(error) { if(error.name!=='AbortError') {$('papers').replaceChildren();$('paperNote').textContent=error.message;} }
-}
-async function init() {
-  try {
-    meta=await get('/api/meta');
-    $('convergence').textContent=`PageRank: ${meta.pagerank_convergence_status} · ${meta.iterations??'Thiếu'} vòng lặp`;
-    const date=meta.analytics_run_id.match(/^(\d{4})(\d{2})(\d{2})/);
-    $('reportDate').textContent=date?`Báo cáo analytics ngày ${date[3]}/${date[2]}/${date[1]}`:'Báo cáo analytics đã commit';
-    $('sources').textContent=JSON.stringify({commit_chua_bao_cao:meta.source_commit,analytics_run_id:meta.analytics_run_id,graph_run_id:meta.graph_run_id,revision_luot_analytics:meta.analytics_code_revision,lien_ket_graph_analytics_da_xac_minh:meta.graph_link_verified,nguon:meta.sources},null,2);
-    await Promise.all([loadOverview(),loadPapers()]);
-  } catch(error) {status(error.message,true);}
-}
-$('degreeMetric').addEventListener('change',loadOverview);
-$('logScale').addEventListener('change',drawHistogram);
-$('paperFilters').addEventListener('submit',event=>{event.preventDefault();loadPapers();});
-$('rankingMetric').addEventListener('change',loadPapers);
-$('query').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(loadPapers,250);});
-init();
-</script>
+
+    const defs = {
+      in_degree: 'Internal incoming edges targeting each paper (cited_paper_id == paper_id).',
+      out_degree: 'Internal outgoing edges originating from each paper (citing_paper_id == paper_id).',
+      total_degree: 'Combined internal degree (in_degree + out_degree).',
+    };
+    $('degreeDefinition').textContent = `${defs[overview.degree_metric]} Bucket 0 is isolated; bins sum to ${fmt(totalPapers)} papers.`;
+  }
+
+  function renderQuantiles() {
+    const s = overview.degree_summary;
+    const rows = [
+      ['Minimum', fmt(s.min)],
+      ['Mean', fmt(s.mean, 2)],
+      ['Median (P50)', fmt(s.p50)],
+      ['90th Percentile (P90)', fmt(s.p90)],
+      ['99th Percentile (P99)', fmt(s.p99)],
+      ['Maximum', fmt(s.max)],
+      ['Sum across |V|', fmt(s.sum)],
+    ];
+    $('degreeSummaryTable').innerHTML = rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('');
+    const inv = overview.invariants || {};
+    const invRows = Object.entries(inv).map(([k, v]) => `
+      <li>
+        <span class="mono" style="font-size:0.78rem;">${esc(k)}</span>
+        <span class="pill ${v ? 'ok' : 'err'}" style="padding:2px 7px;font-size:0.72rem;">${v ? 'PASS' : 'FAIL'}</span>
+      </li>
+    `);
+    $('invariantsList').innerHTML = invRows.join('') || '<li class="muted">No invariants recorded.</li>';
+  }
+
+  function renderCorrelations() {
+    $('correlations').innerHTML = overview.correlations.map(row => {
+      const val = isNum(row.value) ? Number(row.value) : null;
+      const pct = val !== null ? Math.min(100, Math.abs(val) * 100) : 0;
+      return `
+        <div class="corr-item">
+          <div class="corr-pair">${esc(LABELS[row.left])} vs ${esc(LABELS[row.right])}</div>
+          <div class="corr-val">${val !== null ? fmt(val, 4) : 'Missing'}</div>
+          <div class="corr-bar-track"><div class="corr-bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
+          <div class="note" style="margin:0;">Pearson r over reported corpus · co-variation only</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function loadOverview() {
+    chartAbort?.abort();
+    const ctrl = new AbortController();
+    chartAbort = ctrl;
+    try {
+      overview = await apiGet('/api/overview?degree_metric=' + encodeURIComponent($('degreeMetric').value), ctrl.signal);
+      const c = overview.counts;
+      const gi = overview.graph_info || {};
+      $('nodeCount').textContent = fmt(c.node_count);
+      $('edgeCount').textContent = fmt(c.edge_count);
+      $('isolatedCount').textContent = fmt(c.isolated_count);
+      $('isolatedRatio').textContent = `${fmt(c.isolated_ratio * 100, 2)}% of graph (in=0, out=0)`;
+      $('graphDensity').textContent = isNum(gi.density) ? Number(gi.density).toExponential(3) : '—';
+      $('graphValidation').textContent = gi.validation_status || '—';
+      if (gi.dataset_name) {
+        $('datasetEyebrow').textContent = `${gi.dataset_name} ${gi.dataset_version || ''} · Committed Snapshot`;
+      }
+      drawHistogram();
+      renderQuantiles();
+      renderCorrelations();
+      setStatus('Loaded committed repository reports.');
+    } catch (err) {
+      if (err.name !== 'AbortError') setStatus(err.message, true);
+    }
+  }
+
+  function drawScatter() {
+    if (!comparison) return;
+    const [xKey, yKey] = $('scatterPair').value.split(':');
+    const logAxes = $('scatterLog').checked;
+    const pts = comparison.papers.filter(p => isNum(p[xKey]) && isNum(p[yKey]));
+    $('scatterScopeNote').textContent =
+      `Plotted across the ${pts.length} unique papers in the union of committed Top-20 lists (illustrative of ranking divergence, not a full-corpus scatter).`;
+
+    if (!pts.length) {
+      $('scatterChart').innerHTML = '<div class="empty-state">No numeric pairs available for scatter plot.</div>';
+      return;
+    }
+
+    const tx = v => logAxes ? Math.log10(Math.max(0, Number(v)) + (xKey === 'pagerank' ? 1e-6 : 1)) : Number(v);
+    const ty = v => logAxes ? Math.log10(Math.max(0, Number(v)) + (yKey === 'pagerank' ? 1e-6 : 1)) : Number(v);
+    const xs = pts.map(p => tx(p[xKey]));
+    const ys = pts.map(p => ty(p[yKey]));
+    const minX = Math.min(...xs), maxX = Math.max(...xs);
+    const minY = Math.min(...ys), maxY = Math.max(...ys);
+    const spanX = maxX - minX || 1;
+    const spanY = maxY - minY || 1;
+
+    const W = 620, H = 330, L = 74, R = 24, T = 20, B = 52;
+    const w = W - L - R, h = H - T - B;
+    const px = v => L + ((v - minX) / spanX) * w;
+    const py = v => T + h - ((v - minY) / spanY) * h;
+
+    let grid = '';
+    for (let i = 0; i <= 4; i++) {
+      const gx = L + (w * i) / 4;
+      const gy = T + h - (h * i) / 4;
+      const vx = minX + (spanX * i) / 4;
+      const vy = minY + (spanY * i) / 4;
+      const rawX = logAxes ? Math.pow(10, vx) - (xKey === 'pagerank' ? 1e-6 : 1) : vx;
+      const rawY = logAxes ? Math.pow(10, vy) - (yKey === 'pagerank' ? 1e-6 : 1) : vy;
+      grid += `<line x1="${L}" x2="${W - R}" y1="${gy.toFixed(1)}" y2="${gy.toFixed(1)}" stroke="#e2e0d8"/>`;
+      grid += `<line x1="${gx.toFixed(1)}" x2="${gx.toFixed(1)}" y1="${T}" y2="${T + h}" stroke="#f0eee7"/>`;
+      grid += `<text x="${L - 8}" y="${(gy + 4).toFixed(1)}" text-anchor="end" font-size="10.5" fill="#616d7e">${yKey === 'pagerank' ? fmtSci(Math.max(0, rawY)) : fmt(Math.max(0, Math.round(rawY)))}</text>`;
+      grid += `<text x="${gx.toFixed(1)}" y="${T + h + 16}" text-anchor="middle" font-size="10.5" fill="#616d7e">${xKey === 'pagerank' ? fmtSci(Math.max(0, rawX)) : fmt(Math.max(0, Math.round(rawX)))}</text>`;
+    }
+
+    const dots = pts.map((p, idx) => {
+      const cx = px(tx(p[xKey])), cy = py(ty(p[yKey]));
+      const inAll = p.ranks.n_citation_source && p.ranks.in_degree && p.ranks.pagerank;
+      const inPrOnly = p.ranks.pagerank && !p.ranks.in_degree && !p.ranks.n_citation_source;
+      const isSel = p.paper_id === selectedPaperId;
+      const fill = isSel ? '#0e5a6d' : inAll ? '#6b4c9a' : inPrOnly ? '#c26d1f' : '#2b5c8f';
+      const r = isSel ? 7.5 : 5.2;
+      return `<circle class="scatter-pt" data-idx="${idx}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="${fill}" fill-opacity="${isSel ? 1 : 0.82}" stroke="${isSel ? '#161b22' : '#ffffff'}" stroke-width="${isSel ? 2.2 : 1.2}" style="cursor:pointer;"/>`;
+    }).join('');
+
+    $('scatterChart').innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" style="min-width:460px;" role="img" aria-label="Scatter plot comparing ${esc(LABELS[xKey])} and ${esc(LABELS[yKey])}">
+        ${grid}
+        ${dots}
+        <text x="${L + w / 2}" y="${H - 8}" text-anchor="middle" font-size="11.5" fill="#3f4a59">${esc(LABELS[xKey])}${logAxes ? ' (log10)' : ''}</text>
+        <text x="15" y="${T + h / 2}" text-anchor="middle" transform="rotate(-90 15 ${T + h / 2})" font-size="11.5" fill="#3f4a59">${esc(LABELS[yKey])}${logAxes ? ' (log10)' : ''}</text>
+      </svg>
+      <div class="canvas-legend" style="margin-top:8px;">
+        <span class="legend-item"><i class="swatch" style="background:#6b4c9a"></i>In all 3 Top-20 lists</span>
+        <span class="legend-item"><i class="swatch" style="background:#c26d1f"></i>PageRank Top-20 only</span>
+        <span class="legend-item"><i class="swatch" style="background:#2b5c8f"></i>Citation / In-degree Top-20</span>
+        <span class="legend-item"><i class="swatch" style="background:#0e5a6d"></i>Selected paper</span>
+      </div>
+    `;
+
+    $('scatterChart').querySelectorAll('.scatter-pt').forEach(dot => {
+      const p = pts[Number(dot.dataset.idx)];
+      dot.addEventListener('mouseenter', e => {
+        showTip(e, `
+          <strong>${esc(p.title)}</strong>
+          <div>Year: ${p.year ?? 'Unknown'}</div>
+          <div>Source citations: ${fmt(p.n_citation_source)} (rank ${p.ranks.n_citation_source ?? '—'})</div>
+          <div>In-degree: ${fmt(p.in_degree)} (rank ${p.ranks.in_degree ?? '—'})</div>
+          <div>PageRank: ${fmtSci(p.pagerank)} (rank ${p.ranks.pagerank ?? '—'})</div>
+        `);
+      });
+      dot.addEventListener('mousemove', moveTip);
+      dot.addEventListener('mouseleave', hideTip);
+      dot.addEventListener('click', () => selectComparisonPaper(p.paper_id));
+    });
+  }
+
+  function selectComparisonPaper(paperId) {
+    selectedPaperId = paperId;
+    if (comparison) drawScatter();
+    document.querySelectorAll('#papers tr').forEach(tr => {
+      tr.classList.toggle('selected-row', tr.dataset.paperId === paperId);
+    });
+    const box = $('selectedPaperCompare');
+    const paper = comparison ? comparison.papers.find(p => p.paper_id === paperId) : null;
+    if (!paper) return;
+    const rankLabel = r => r ? `#${r} / 20` : 'Outside Top 20';
+    box.innerHTML = `
+      <div class="eyebrow">Selected Paper Comparison</div>
+      <h3 style="margin-top:4px;line-height:1.35;">${esc(paper.title)}</h3>
+      <div class="paper-id">${esc(paper.paper_id)} · Year ${paper.year ?? 'Unknown'}</div>
+      <div class="rank-chips">
+        <div class="rank-chip"><span>Source Citations</span><strong>${rankLabel(paper.ranks.n_citation_source)}</strong><small class="muted num">${fmt(paper.n_citation_source)}</small></div>
+        <div class="rank-chip"><span>Internal In-Degree</span><strong>${rankLabel(paper.ranks.in_degree)}</strong><small class="muted num">${fmt(paper.in_degree)}</small></div>
+        <div class="rank-chip"><span>PageRank</span><strong>${rankLabel(paper.ranks.pagerank)}</strong><small class="muted num">${fmtSci(paper.pagerank)}</small></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button type="button" class="btn primary sm" id="openSelectedInExplorer">Inspect in Graph Explorer →</button>
+        ${!graphAvailable ? '<span class="note" style="margin:0;">Requires --graph-index for neighborhood edges</span>' : ''}
+      </div>
+    `;
+    $('openSelectedInExplorer').addEventListener('click', () => {
+      switchView('explorer', { paperId: paper.paper_id });
+    });
+  }
+
+  async function loadComparison() {
+    try {
+      comparison = await apiGet('/api/influence/comparison');
+      const o = comparison.overlap;
+      $('overlapGrid').innerHTML = `
+        <div class="overlap-cell"><span>Source Cit. ∩ In-Degree</span><strong>${fmt(o.n_citation_source_vs_in_degree)} / 20</strong></div>
+        <div class="overlap-cell"><span>In-Degree ∩ PageRank</span><strong>${fmt(o.in_degree_vs_pagerank)} / 20</strong></div>
+        <div class="overlap-cell"><span>Source Cit. ∩ PageRank</span><strong>${fmt(o.n_citation_source_vs_pagerank)} / 20</strong></div>
+        <div class="overlap-cell"><span>Shared Across All 3</span><strong>${fmt(o.all_three)} / 20</strong></div>
+      `;
+      if (comparison.papers.length && !selectedPaperId) {
+        selectComparisonPaper(comparison.papers[0].paper_id);
+      } else {
+        drawScatter();
+      }
+    } catch (err) {
+      $('scatterChart').innerHTML = `<div class="empty-state">${esc(err.message)}</div>`;
+    }
+  }
+
+  async function loadPapers() {
+    paperAbort?.abort();
+    const ctrl = new AbortController();
+    paperAbort = ctrl;
+    const params = new URLSearchParams({ sort_by: $('rankingMetric').value });
+    for (const [id, key] of [['yearMin', 'year_min'], ['yearMax', 'year_max'], ['query', 'query']]) {
+      if ($(id).value.trim()) params.set(key, $(id).value.trim());
+    }
+    try {
+      const data = await apiGet('/api/papers?' + params, ctrl.signal);
+      const tbody = $('papers');
+      tbody.replaceChildren();
+      data.papers.forEach(paper => {
+        const tr = document.createElement('tr');
+        tr.className = 'clickable' + (paper.paper_id === selectedPaperId ? ' selected-row' : '');
+        tr.dataset.paperId = paper.paper_id;
+        tr.innerHTML = `
+          <td class="num" style="font-weight:700;">#${paper.rank_in_report}</td>
+          <td class="paper-title">${esc(paper.title)}<span class="paper-id">${esc(paper.paper_id)}</span></td>
+          <td class="num">${isNum(paper.year) ? paper.year : '<span class="missing-val">Missing</span>'}</td>
+          <td class="numeric">${isNum(paper.n_citation_source) ? fmt(paper.n_citation_source) : '<span class="missing-val">Missing</span>'}</td>
+          <td class="numeric">${isNum(paper.in_degree) ? fmt(paper.in_degree) : '<span class="missing-val">Missing</span>'}</td>
+          <td class="numeric">${isNum(paper.pagerank) ? fmtSci(paper.pagerank) : '<span class="missing-val">Missing</span>'}</td>
+          <td class="numeric"><button type="button" class="btn sm explore-row-btn" data-pid="${esc(paper.paper_id)}">Explore →</button></td>
+        `;
+        tr.addEventListener('click', e => {
+          if (e.target.closest('.explore-row-btn')) return;
+          selectComparisonPaper(paper.paper_id);
+        });
+        tr.querySelector('.explore-row-btn').addEventListener('click', () => {
+          switchView('explorer', { paperId: paper.paper_id });
+        });
+        tbody.append(tr);
+      });
+      if (!data.papers.length) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td colspan="7" class="empty-state" style="padding:24px;">No papers matched this filter within the selected Top-20 ranking table.</td>';
+        tbody.append(tr);
+      }
+      $('paperNote').textContent = `Showing ${data.papers.length} of ${data.reported_count} reported papers in Top-20 ${LABELS[data.ranking_metric]}. Original rank preserved. Source: ${data.source_path}.`;
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        $('papers').replaceChildren();
+        $('paperNote').textContent = err.message;
+      }
+    }
+  }
+
+  function renderProvenance(m) {
+    const isConv = m.pagerank_convergence_status === 'CONVERGED';
+    $('convergencePill').textContent = `PageRank: ${m.pagerank_convergence_status} (${m.iterations ?? '?'} iter)`;
+    $('convergencePill').className = `pill ${isConv ? 'ok' : 'warn'}`;
+
+    const bannerHtml = isConv
+      ? ''
+      : `<div><strong>PageRank Convergence Notice (${esc(m.pagerank_convergence_status)}):</strong> The committed analytics run stopped after <strong>${m.iterations ?? '?'} iterations</strong> (max_iter=${m.max_iter ?? '?'}). Do not interpret this historical PageRank table as a converged ranking.</div>`;
+    [$('overviewConvBanner'), $('influenceConvBanner')].forEach(el => {
+      el.hidden = isConv;
+      el.innerHTML = bannerHtml;
+    });
+
+    const dateMatch = (m.analytics_run_id || '').match(/^(\d{4})(\d{2})(\d{2})/);
+    $('reportDate').textContent = dateMatch ? `Analytics snapshot ${dateMatch[1]}-${dateMatch[2]}-${dateMatch[3]}` : 'Committed analytics snapshot';
+
+    $('provenanceSummary').innerHTML = `
+      <div class="prov-item"><span>Pinned Git Commit</span><code>${esc(m.source_commit)}</code></div>
+      <div class="prov-item"><span>Graph Run ID</span><code>${esc(m.graph_run_id)}</code></div>
+      <div class="prov-item"><span>Analytics Run ID</span><code>${esc(m.analytics_run_id)}</code></div>
+      <div class="prov-item"><span>Graph–Analytics Linkage</span><code>${m.graph_link_verified ? 'VERIFIED' : 'NOT VERIFIED (separate runs)'}</code></div>
+      <div class="prov-item"><span>PageRank Status</span><code>${esc(m.pagerank_convergence_status)} (${m.iterations ?? '?'} / ${m.max_iter ?? '?'})</code></div>
+      <div class="prov-item"><span>Data Mode</span><code>${esc(m.data_mode)} (synthetic: ${String(m.synthetic)})</code></div>
+    `;
+    $('provenanceWarnings').innerHTML = (m.warnings || []).map(w => `<div class="banner warn" style="margin:6px 0;"><div>${esc(w)}</div></div>`).join('');
+    $('sources').textContent = JSON.stringify({
+      source_commit: m.source_commit,
+      graph_run_id: m.graph_run_id,
+      analytics_run_id: m.analytics_run_id,
+      analytics_code_revision: m.analytics_code_revision,
+      graph_link_verified: m.graph_link_verified,
+      sources: m.sources,
+    }, null, 2);
+
+    $('footerNote').textContent =
+      `Snapshot statistics pinned to Git commit ${m.source_commit.slice(0, 12)}. ` +
+      `Source citations (AMiner) and internal graph in-degree are kept strictly separate. ` +
+      (isConv
+        ? `PageRank converged after ${m.iterations ?? '?'} iterations.`
+        : `PageRank status is ${m.pagerank_convergence_status} after ${m.iterations ?? '?'} iterations — treat PageRank orderings with caution.`);
+  }
+
+  async function init() {
+    explorerCtrl = window.CitationGraphExplorer.create($('explorerMount'), tooltip);
+
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchView(btn.dataset.view));
+    });
+    document.querySelectorAll('[data-goto]').forEach(btn => {
+      btn.addEventListener('click', () => switchView(btn.dataset.goto));
+    });
+    $('brandLink').addEventListener('click', e => { e.preventDefault(); switchView('overview'); });
+    $('toggleProvenanceBtn').addEventListener('click', () => {
+      const open = $('provenanceDrawer').hidden;
+      $('provenanceDrawer').hidden = !open;
+      $('toggleProvenanceBtn').setAttribute('aria-expanded', String(open));
+    });
+    $('closeProvenanceBtn').addEventListener('click', () => {
+      $('provenanceDrawer').hidden = true;
+      $('toggleProvenanceBtn').setAttribute('aria-expanded', 'false');
+    });
+
+    $('degreeMetric').addEventListener('change', loadOverview);
+    $('logScale').addEventListener('change', drawHistogram);
+    $('scatterPair').addEventListener('change', drawScatter);
+    $('scatterLog').addEventListener('change', drawScatter);
+    $('paperFilters').addEventListener('submit', e => { e.preventDefault(); loadPapers(); });
+    $('rankingMetric').addEventListener('change', loadPapers);
+    $('query').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadPapers, 240); });
+
+    try {
+      const [metaData, graphMeta] = await Promise.all([
+        apiGet('/api/meta'),
+        apiGet('/api/graph/meta').catch(() => ({ available: false })),
+      ]);
+      meta = metaData;
+      graphAvailable = Boolean(graphMeta && graphMeta.available);
+      $('explorerTabDot').className = 'tab-dot ' + (graphAvailable ? 'live' : 'warn');
+      renderProvenance(meta);
+
+      await Promise.all([loadOverview(), loadComparison(), loadPapers()]);
+
+      const initialView = resolveInitialView();
+      const hashQuery = (window.location.hash || '').split('?')[1] || '';
+      const hashParams = new URLSearchParams(hashQuery);
+      switchView(initialView, { skipHash: true, paperId: hashParams.get('paper_id') || undefined });
+    } catch (err) {
+      setStatus(err.message, true);
+    }
+  }
+
+  init();
+  </script>
 </body>
 </html>

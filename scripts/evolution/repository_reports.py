@@ -115,12 +115,17 @@ class RepositoryReportStore:
         if self.analytics_run_id != _run_id(execution):
             raise ValueError("Ranking and execution reports refer to different analytics runs")
         self._validate_distributions()
-        convergence = re.search(r"Convergence:\s*\*\*(CONVERGED|NOT_CONVERGED)\*\*", execution)
-        iterations = re.search(r"Iterations:\s*\*\*(\d+)\*\*", execution)
+        convergence = re.search(
+            r"(?:Convergence:\s*\*\*|convergence status:\s*`)(CONVERGED|NOT_CONVERGED)(?:\*\*|`)",
+            execution,
+        )
+        iterations = re.search(r"Iterations(?:\s+run)?:\s*\*\*(\d+)\*\*", execution)
         max_iter = re.search(r"max_iter=(\d+)", execution)
+        code_rev = re.search(r"\*\*Code Revision:\*\*\s*`([0-9a-f]{7,40})`", execution)
         self.convergence = convergence[1] if convergence else "UNKNOWN"
         self.iterations = int(iterations[1]) if iterations else None
         self.max_iter = int(max_iter[1]) if max_iter else None
+        self.analytics_code_revision = code_rev[1] if code_rev else None
         self.correlations = []
         for left, right in (("n_citation_source", "in_degree"), ("in_degree", "pagerank"), ("n_citation_source", "pagerank")):
             match = re.search(rf"- `{left}` vs `{right}`[^\n]*?:\s*\*\*([^*]+)\*\*", ranking_text)
@@ -128,9 +133,19 @@ class RepositoryReportStore:
             if number is not None and (not math.isfinite(number) or not -1 <= number <= 1):
                 raise ValueError("Invalid reported Pearson correlation")
             self.correlations.append({"left": left, "right": right, "value": number})
+        self.ranking_overlap = self._compute_ranking_overlap()
         years = [r["year"] for rows in self.rankings.values() for r in rows if r["year"] is not None]
         self.year_min, self.year_max = (min(years), max(years)) if years else (None, None)
         self.manifest = {"run_id": self.analytics_run_id, "data_mode": "repository_reports"}
+
+    def _compute_ranking_overlap(self):
+        id_sets = {metric: {row["paper_id"] for row in rows} for metric, rows in self.rankings.items()}
+        return {
+            "n_citation_source_vs_in_degree": len(id_sets["n_citation_source"] & id_sets["in_degree"]),
+            "in_degree_vs_pagerank": len(id_sets["in_degree"] & id_sets["pagerank"]),
+            "n_citation_source_vs_pagerank": len(id_sets["n_citation_source"] & id_sets["pagerank"]),
+            "all_three": len(id_sets["n_citation_source"] & id_sets["in_degree"] & id_sets["pagerank"]),
+        }
 
     def _validate_distributions(self):
         counts = self.degree["counts"]
@@ -159,17 +174,33 @@ class RepositoryReportStore:
                 raise ValueError(f"Reported degree summary sum mismatch: {metric}")
 
     def meta(self):
+        warnings = []
+        if self.analytics_code_revision is None:
+            warnings.append(
+                "Historical reports: the original analytics Git revision and exact graph-run linkage were not recorded."
+            )
+        else:
+            warnings.append(
+                "Committed graph_manifest.json and analytics reports share verified counts from separate runs."
+            )
+        if self.convergence != "CONVERGED":
+            warnings.append(f"PageRank {self.convergence} after {self.iterations} iterations.")
+        dataset = self.graph.get("dataset") or {}
         return {
             "data_mode": "repository_reports", "synthetic": False,
             "source_commit": self.revision, "sources": self.sources,
             "analytics_run_id": self.analytics_run_id, "graph_run_id": self.graph["run_id"],
-            "analytics_code_revision": None, "graph_link_verified": False,
+            "analytics_code_revision": self.analytics_code_revision, "graph_link_verified": False,
+            "dataset": {
+                "name": dataset.get("name", "DBLP-Citation-network"),
+                "version": dataset.get("version", "V10"),
+            },
+            "graph_validation_status": self.graph.get("validation_status", "UNKNOWN"),
             "pagerank_convergence_status": self.convergence, "iterations": self.iterations, "max_iter": self.max_iter,
             "ranking_metrics": list(RANK_METRICS), "degree_metrics": list(DEGREE_METRICS),
             "ranking_sizes": {key: len(rows) for key, rows in self.rankings.items()},
             "reported_year_min": self.year_min, "reported_year_max": self.year_max,
-            "warnings": ["Historical reports: the original analytics Git revision and exact graph-run linkage were not recorded."]
-            + ([f"PageRank {self.convergence} after {self.iterations} iterations."] if self.convergence != "CONVERGED" else []),
+            "warnings": warnings,
         }
 
     def overview(self, params):
@@ -178,10 +209,67 @@ class RepositoryReportStore:
         metric = params.get("degree_metric", "in_degree")
         if metric not in DEGREE_METRICS:
             raise ValueError("Unsupported degree_metric")
-        return {"scope": "entire_reported_graph", "counts": self.degree["counts"],
-                "degree_metric": metric, "degree_summary": self.degree["distributions"][metric]["summary"],
-                "histogram": histogram_bins(self.degree["distributions"][metric]["histogram"]),
-                "correlations": self.correlations}
+        counts = self.degree["counts"]
+        n_nodes = counts["node_count"]
+        density = (counts["edge_count"] / (n_nodes * (n_nodes - 1))) if n_nodes >= 2 else None
+        dataset = self.graph.get("dataset") or {}
+        return {
+            "scope": "entire_reported_graph",
+            "counts": counts,
+            "invariants": self.degree.get("invariants", {}),
+            "graph_info": {
+                "dataset_name": dataset.get("name", "DBLP-Citation-network"),
+                "dataset_version": dataset.get("version", "V10"),
+                "validation_status": self.graph.get("validation_status", "UNKNOWN"),
+                "density": density,
+                "edge_direction": self.graph.get("reference_direction_convention", "citing_paper_id -> cited_paper_id"),
+            },
+            "degree_metric": metric,
+            "degree_summary": self.degree["distributions"][metric]["summary"],
+            "histogram": histogram_bins(self.degree["distributions"][metric]["histogram"]),
+            "correlations": self.correlations,
+            "ranking_overlap": self.ranking_overlap,
+        }
+
+    def influence_comparison(self):
+        """Return exact union of reported Top-K tables with cross-metric ranks and overlap counts."""
+        combined = {}
+        for metric in RANK_METRICS:
+            for row in self.rankings[metric]:
+                pid = row["paper_id"]
+                if pid not in combined:
+                    combined[pid] = {
+                        "paper_id": pid,
+                        "title": row["title"],
+                        "year": row["year"],
+                        "n_citation_source": row["n_citation_source"],
+                        "in_degree": row["in_degree"],
+                        "pagerank": row["pagerank"],
+                        "ranks": {m: None for m in RANK_METRICS},
+                    }
+                combined[pid]["ranks"][metric] = row["rank_in_report"]
+        ordered = sorted(
+            combined.values(),
+            key=lambda item: (
+                item["ranks"]["pagerank"] is None,
+                item["ranks"]["pagerank"] or 9999,
+                item["ranks"]["in_degree"] or 9999,
+                item["paper_id"],
+            ),
+        )
+        return {
+            "scope": "reported_top_k_union",
+            "analytics_run_id": self.analytics_run_id,
+            "graph_run_id": self.graph["run_id"],
+            "pagerank_convergence_status": self.convergence,
+            "iterations": self.iterations,
+            "max_iter": self.max_iter,
+            "ranking_sizes": {key: len(rows) for key, rows in self.rankings.items()},
+            "correlations": self.correlations,
+            "overlap": self.ranking_overlap,
+            "papers": ordered,
+            "source_path": REPORT_PATHS[1],
+        }
 
     def papers(self, params):
         if params.get("topic") or params.get("term"):

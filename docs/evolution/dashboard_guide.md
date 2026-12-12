@@ -52,6 +52,41 @@ phải điều kiện tiên quyết để chạy dashboard báo cáo. PySpark 3.
 cho pipeline riêng biệt đó. Dữ liệu mô phỏng (mock), các kiểm thử Spark đi kèm và các báo cáo
 demo tự sinh được giữ cục bộ và loại trừ khỏi Git.
 
+## Điều hướng Hybrid Research Analytics Workbench & Citation Graph Explorer
+
+Dashboard sử dụng một hệ thiết kế thống nhất (**Hybrid Research Analytics Workbench**, không dùng framework frontend ngoài, phục vụ trực tiếp bằng thư viện chuẩn Python) với 4 chế độ xem theo tác vụ nghiên cứu:
+
+`Overview  |  Influence  |  Graph Explorer  |  Evolution`
+
+- **Overview:** Thống kê toàn đồ thị dạng dải biên tập gọn, biểu đồ phân phối bậc (`in_degree`, `out_degree`, `total_degree`, hỗ trợ thang `log(1+n)` và tuyến tính), bảng phân vị (`Min`, `Mean`, `P50`, `P90`, `P99`, `Max`, `Sum`) kèm bất biến kiểm định và tóm tắt tương quan Pearson.
+- **Influence:** Cảnh báo hội tụ PageRank tường minh (`NOT_CONVERGED` / `CONVERGED`), định nghĩa phân biệt `n_citation_source` / `in_degree` / `pagerank`, biểu đồ phân tán trên hợp tập Top-20 đã báo cáo (`/api/influence/comparison`), ma trận chồng lấp Top-20, đối chiếu thứ hạng bài báo đang chọn và bảng xếp hạng có bộ lọc.
+- **Graph Explorer:** Khám phá đồ thị trích dẫn có hướng thật (`citing_paper_id -> cited_paper_id`) ở hai cấp độ:
+  1. **Paper Neighborhood:** Bố cục 3 cột (Tìm kiếm & điều khiển giới hạn | Đồ thị SVG có hướng tương tác hỗ trợ zoom/pan/kéo nút/lịch sử Back–Forward | Bảng Paper Inspector với metadata chuẩn, danh sách bài trích dẫn/được trích dẫn và nút *Focus & Expand Neighborhood*).
+  2. **Global Citation Flow:** Biểu đồ luồng Sankey giữa 11 giai đoạn năm xuất bản tổng hợp từ 100% nút và cạnh của lượt chạy đã công bố.
+- **Evolution:** Hiển thị đầy đủ chuỗi thời gian theo năm xuất bản, độ phủ tóm tắt, tín hiệu thuật ngữ/chủ đề và công bố đại diện khi chạy ở chế độ `--manifest` / `--latest`; ở chế độ mặc định `repository_reports`, tab này giải thích trung thực giới hạn dữ liệu thay vì tạo biểu đồ giả lập.
+- **Provenance:** Nút *Provenance* trên thanh đầu trang hiển thị commit Git đã ghim, `graph_run_id`, `analytics_run_id`, trạng thái hội tụ PageRank, cảnh báo và mã băm SHA-256 của từng tệp nguồn.
+
+Xem chi tiết đặc tả giao diện tại [docs/evolution/dashboard_design_spec.md](dashboard_design_spec.md) và thiết kế kiến trúc Graph Explorer tại [docs/graph/graph_explorer_design.md](../graph/graph_explorer_design.md).
+
+### Gắn chỉ mục Graph Explorer ngoại tuyến (`--graph-index`)
+
+Để kích hoạt **Graph Explorer** trên một lượt chạy CG-02 đã công bố (`validation_status` là `SUCCESS` hoặc `PASS_WITH_WARNINGS`), dựng chỉ mục SQLite chỉ đọc một lần bằng luồng streaming (không cần Spark khi phục vụ HTTP, không bao giờ nạp toàn bộ 25 triệu cạnh vào RAM):
+
+```bash
+python -m scripts.graph.explorer_index \
+  --run-dir '<published-graph-run-dir-or-hdfs-uri>' \
+  --output .tmp/explorer_index.sqlite
+
+# (Tùy chọn) kiểm tra chỉ mục đã dựng
+python -m scripts.graph.explorer_index --check .tmp/explorer_index.sqlite
+
+# Khởi động dashboard kèm Graph Explorer (tương thích cả chế độ báo cáo Git lẫn --manifest/--latest)
+python -m scripts.evolution.dashboard --check --graph-index .tmp/explorer_index.sqlite
+python -m scripts.evolution.dashboard --graph-index .tmp/explorer_index.sqlite
+```
+
+Giới hạn truy vấn phía máy chủ luôn được cưỡng chế: độ sâu mặc định `1` (tối đa `2` hop), số nút mặc định `50` (tối đa `100`), số cạnh mặc định `100` (tối đa `200`), tìm kiếm tối đa `50` kết quả và trần dung lượng phản hồi `512 KiB`. Khi không truyền `--graph-index`, `/api/graph/meta` trả về `available: false` và giao diện hiển thị hướng dẫn cài đặt trung thực thay vì vẽ đồ thị giả lập.
+
 ## Dữ liệu thực cục bộ hoặc trên HDFS
 
 Lấy manifest đồ thị đã ghim của Hiếu và gói bàn giao GA-01 hiện hành của Tuân. Xác nhận
@@ -108,6 +143,7 @@ Chạy kiểm thử:
 ```bash
 python -m pytest -v tests/evolution/test_dashboard.py
 python -m pytest -v tests/evolution/test_repository_reports.py
+python -m pytest -v tests/graph/test_explorer_index.py
 ```
 
 Nghiệm thu trên HDFS/YARN vẫn yêu cầu một lượt chạy thật trên cụm, kèm manifest, số đếm bảng và
