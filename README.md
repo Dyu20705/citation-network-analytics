@@ -213,8 +213,8 @@ Bảng này phản ánh mã nguồn và bằng chứng hiện đang được the
 | Stage A — Data Engineering | Đã xác minh trên cloud (`3,079,007` bài báo, `25,166,994` cạnh, `0` lỗi) | [CLOUD_RESULTS_SUMMARY.md](results/cloud_snapshot_20261210/CLOUD_RESULTS_SUMMARY.md) |
 | Stage B — Spark Graph Construction | Đã xác minh trên cloud (`SUCCESS` / `PASS`, 27 node + 23 edge parts) | [CLOUD_RESULTS_SUMMARY.md](results/cloud_snapshot_20261210/CLOUD_RESULTS_SUMMARY.md) · [reports/graph/](reports/graph/README.md) |
 | Stage C — PySpark Graph Analytics | Đã xác minh trên cloud (**`CONVERGED`** tại iter `50`, `L1=8.84e-7`, `warnings=[]`) | [stage_c_analytics_execution_report.md](results/cloud_snapshot_20261210/stage_c_analytics_execution_report.md) |
-| Stage D — Evolution & Dashboard | Mã nguồn + kiểm thử đã sẵn sàng; **chờ bằng chứng full-cloud** trong snapshot mới nhất | [dashboard_guide.md](docs/evolution/dashboard_guide.md) · [limitations.md](reports/evolution/limitations.md) |
-| Điều phối Apache Airflow | Chưa có bằng chứng chạy DAG hoàn tất trong snapshot commit (`2026-12-10`) | Cổng chặn bắt buộc trong `scripts/release/check_closure_readiness.py` |
+| Stage D — Evolution & Dashboard | Đã xác minh full-cloud (`SUCCESS_WITH_WARNINGS`, `20/73,727` thuật ngữ, `dashboard_check: PASS`) + Citation Atlas tiếng Việt | [cloud_run_lineage.json](results/cloud_snapshot_20261212/cloud_run_lineage.json) · [dashboard_guide.md](docs/evolution/dashboard_guide.md) |
+| Điều phối Apache Airflow | Đã xác minh E2E `8/8` task **`success`** (`failed_tasks: 0`) trên tập mẫu thực `30,000` bài báo (`/cna_airflow_test`) | [cloud_run_lineage.json](results/cloud_snapshot_20261212/cloud_run_lineage.json) · [cna_citation_pipeline.py](airflow/dags/cna_citation_pipeline.py) |
 | Hadoop MapReduce / Java thuần | Đã ngừng sử dụng (gỡ `pom.xml`, `src/`) | [ADR-0001](docs/adr/0001-standardize-on-hdfs-yarn-spark-drop-java-mapreduce.md) |
 | Tự động hóa CI & Chốt dự án | Đã có CI (`ci.yml`), cổng chốt fail-closed và workflow `release-closure.yml` | [.github/workflows/](.github/workflows/README.md) · [scripts/release/](scripts/release/README.md) |
 

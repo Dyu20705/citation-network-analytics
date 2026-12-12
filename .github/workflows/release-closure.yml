@@ -58,21 +58,36 @@ jobs:
 
       - name: Resolve release parameters
         id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG_NAME: ${{ inputs.tag_name }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_DEPLOY_PAGES: ${{ inputs.deploy_pages }}
+          INPUT_MARK_FINAL: ${{ inputs.mark_as_final_closure }}
+          INPUT_LINEAGE_PATH: ${{ inputs.lineage_path }}
         shell: bash
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" = "push" ]; then
+          if [ "${EVENT_NAME}" = "push" ]; then
             TAG_NAME="${GITHUB_REF_NAME}"
             IS_DRY_RUN="false"
             DEPLOY_PAGES="true"
             MARK_FINAL="true"
             LINEAGE_PATH=""
           else
-            TAG_NAME="${{ inputs.tag_name }}"
-            IS_DRY_RUN="${{ inputs.dry_run }}"
-            DEPLOY_PAGES="${{ inputs.deploy_pages }}"
-            MARK_FINAL="${{ inputs.mark_as_final_closure }}"
-            LINEAGE_PATH="${{ inputs.lineage_path }}"
+            TAG_NAME="${INPUT_TAG_NAME}"
+            IS_DRY_RUN="${INPUT_DRY_RUN}"
+            DEPLOY_PAGES="${INPUT_DEPLOY_PAGES}"
+            MARK_FINAL="${INPUT_MARK_FINAL}"
+            LINEAGE_PATH="${INPUT_LINEAGE_PATH}"
+          fi
+          if [[ ! "${TAG_NAME}" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$ ]]; then
+            echo "ERROR: Invalid tag_name format" >&2
+            exit 2
+          fi
+          if [ -n "${LINEAGE_PATH}" ] && [[ "${LINEAGE_PATH}" == *".."* || ! "${LINEAGE_PATH}" =~ ^[A-Za-z0-9_./-]+$ ]]; then
+            echo "ERROR: Invalid lineage_path format" >&2
+            exit 2
           fi
           echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
           echo "is_dry_run=${IS_DRY_RUN}" >> "$GITHUB_OUTPUT"
@@ -99,15 +114,27 @@ jobs:
           pip install -r requirements-spark.txt
 
       - name: Enforce fail-closed Project Closure Readiness Gate (Stage A-D & Airflow)
+        env:
+          LINEAGE_PATH: ${{ steps.resolve.outputs.lineage_path }}
+          IS_DRY_RUN: ${{ steps.resolve.outputs.is_dry_run }}
+          EVENT_NAME: ${{ github.event_name }}
+          TARGET_TAG: ${{ steps.resolve.outputs.tag_name }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist/release
-          CMD=(python -m scripts.release.check_closure_readiness --json-out dist/release/closure_readiness_report.json)
-          if [ -n "${{ steps.resolve.outputs.lineage_path }}" ]; then
-            CMD+=(--lineage "${{ steps.resolve.outputs.lineage_path }}")
+          if [ "${IS_DRY_RUN}" != "true" ]; then
+            git fetch origin main --depth=1 || true
+            if ! git merge-base --is-ancestor HEAD origin/main 2>/dev/null; then
+              echo "ERROR: Release commit must be on main branch." >&2
+              exit 2
+            fi
           fi
-          if [ "${{ steps.resolve.outputs.is_dry_run }}" = "true" ]; then
+          CMD=(python -m scripts.release.check_closure_readiness --json-out dist/release/closure_readiness_report.json)
+          if [ -n "${LINEAGE_PATH}" ]; then
+            CMD+=(--lineage "${LINEAGE_PATH}")
+          fi
+          if [ "${IS_DRY_RUN}" = "true" ]; then
             CMD+=(--allow-missing-screenshot)
           fi
           "${CMD[@]}"
@@ -255,7 +282,7 @@ jobs:
           name: release-bundle
           path: dist/release
 
-      - name: Create or update immutable GitHub Release
+      - name: Create immutable GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ needs.closure-readiness-gate.outputs.tag_name }}
@@ -269,16 +296,13 @@ jobs:
           fi
           ASSETS=(dist/release/*.tar.gz dist/release/closure_readiness_report.json dist/release/SHA256SUMS.txt)
           if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
-            gh release edit "${TAG_NAME}" \
-              --title "${TITLE}" \
-              --notes-file dist/release/RELEASE_NOTES.md
-            gh release upload "${TAG_NAME}" "${ASSETS[@]}" --clobber
-          else
-            gh release create "${TAG_NAME}" "${ASSETS[@]}" \
-              --title "${TITLE}" \
-              --notes-file dist/release/RELEASE_NOTES.md \
-              --latest
+            echo "ERROR: Immutable release '${TAG_NAME}' already exists; refusing to overwrite." >&2
+            exit 2
           fi
+          gh release create "${TAG_NAME}" "${ASSETS[@]}" \
+            --title "${TITLE}" \
+            --notes-file dist/release/RELEASE_NOTES.md \
+            --latest
 
   deploy-github-pages:
     name: Deploy Archival Showcase to GitHub Pages

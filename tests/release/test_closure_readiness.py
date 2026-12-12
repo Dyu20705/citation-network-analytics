@@ -184,3 +184,18 @@ def test_build_closure_site_outputs_html_and_release_notes(tmp_path: Path) -> No
     assert (out_site / "assets" / "dashboard-overview.png").is_file()
     assert "3,079,007" in (out_site / "index.html").read_text(encoding="utf-8")
     assert "FINAL ARCHIVAL RELEASE" in out_notes.read_text(encoding="utf-8")
+
+
+def test_redaction_gate_blocks_leaked_ec2_id_in_docs_reports_and_results(tmp_path: Path) -> None:
+    for idx, rel_path in enumerate(["docs/notes.md", "reports/audit.md", "results/summary.json"]):
+        repo = _create_fake_repo(tmp_path / f"case_{idx}", _complete_lineage_payload(), with_screenshot=True)
+        target = repo / rel_path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("leaked i-0123456789abcdef0", encoding="utf-8")
+
+        report = check_closure_readiness.evaluate_closure_readiness(
+            repo, require_dashboard_image=True, check_git=False
+        )
+        by_id = {c["gate_id"]: c for c in report["checks"]}
+        assert by_id["security.redaction"]["passed"] is False, f"Failed to catch leak in {rel_path}"
+        assert report["ready_for_closure"] is False

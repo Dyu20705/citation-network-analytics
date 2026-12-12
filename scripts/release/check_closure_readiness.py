@@ -68,14 +68,53 @@ def _is_non_empty_str(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
+def _collect_redaction_targets(repo_root: Path, resolved_lineage: Path | None) -> list[Path]:
+    """Thu thập toàn bộ tệp văn bản/tài liệu trong phạm vi đóng gói phát hành để quét rò rỉ."""
+    text_exts = {
+        ".md", ".txt", ".json", ".yaml", ".yml", ".sh", ".py", ".html",
+        ".css", ".js", ".conf", ".xml", ".service", ".timer", ".example", ".csv",
+    }
+    targets: list[Path] = []
+    seen: set[Path] = set()
+
+    def _add(p: Path) -> None:
+        rp = p.resolve()
+        if rp not in seen and p.is_file():
+            seen.add(rp)
+            targets.append(p)
+
+    for single in (repo_root / "README.md", resolved_lineage):
+        if single is not None:
+            _add(single)
+    if resolved_lineage is not None:
+        summary_md = resolved_lineage.parent / "CLOUD_RESULTS_SUMMARY.md"
+        if summary_md.is_file():
+            _add(summary_md)
+
+    for rel_dir in ("docs", "reports", "results", "data/manifests", "airflow"):
+        base = repo_root / rel_dir
+        if not base.is_dir():
+            continue
+        for p in sorted(base.rglob("*")):
+            if p.is_file() and (p.suffix.lower() in text_exts or p.suffix.lower() == ".docx"):
+                _add(p)
+    return targets
+
+
 def _check_sensitive_patterns(paths: list[Path]) -> GateCheck:
+    import zipfile
+
     findings: list[str] = []
     for path in paths:
         if not path.is_file():
             continue
         try:
-            text = path.read_text(encoding="utf-8", errors="ignore")
-        except OSError:
+            if path.suffix.lower() == ".docx":
+                with zipfile.ZipFile(path) as zf:
+                    text = zf.read("word/document.xml").decode("utf-8", errors="ignore")
+            else:
+                text = path.read_text(encoding="utf-8", errors="ignore")
+        except (OSError, zipfile.BadZipFile, KeyError):
             continue
         for label, pattern in SENSITIVE_PATTERNS:
             if pattern.search(text):
@@ -91,7 +130,7 @@ def _check_sensitive_patterns(paths: list[Path]) -> GateCheck:
         gate_id="security.redaction",
         category="security",
         passed=True,
-        message="Không phát hiện EC2 instance ID, private hostname hoặc AWS key trong hồ sơ phát hành.",
+        message=f"Không phát hiện EC2 instance ID, private hostname hoặc AWS key trong {len(paths)} tệp hồ sơ phát hành.",
     )
 
 
@@ -454,11 +493,7 @@ def evaluate_closure_readiness(
     lineage_checks, lineage_data = _check_lineage_document(resolved_lineage)
     checks.extend(lineage_checks)
 
-    redaction_targets = [p for p in [readme_path, resolved_lineage] if p is not None]
-    if resolved_lineage is not None:
-        summary_md = resolved_lineage.parent / "CLOUD_RESULTS_SUMMARY.md"
-        if summary_md.is_file():
-            redaction_targets.append(summary_md)
+    redaction_targets = _collect_redaction_targets(repo_root, resolved_lineage)
     checks.append(_check_sensitive_patterns(redaction_targets))
 
     if check_git:

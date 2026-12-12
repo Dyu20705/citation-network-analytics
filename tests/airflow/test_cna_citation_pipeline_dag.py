@@ -192,3 +192,47 @@ def test_airflow_config_files_have_no_raw_ec2_identifiers() -> None:
             text = path.read_text(encoding="utf-8", errors="ignore")
             assert not re.search(r"\bi-[0-9a-f]{17}\b", text), f"Raw EC2 ID in {path}"
             assert not re.search(r"\bip-172-31-\d+-\d+\b", text), f"Raw private hostname in {path}"
+
+
+def test_dag_tasks_pass_templates_via_env_not_bash_command() -> None:
+    mod = _load_dag_module()
+    dag = mod.dag
+    tasks = dag.task_dict if hasattr(dag, "task_dict") else dag.tasks
+
+    for task_id, task in tasks.items():
+        cmd = task.bash_command
+        assert "{{" not in cmd and "}}" not in cmd, (
+            f"{task_id} must not interpolate Jinja templates directly into bash_command"
+        )
+        env = task.env if hasattr(task, "env") else task.kwargs.get("env", {})
+        assert isinstance(env, dict) and env.get("APP_DIR") == "{{ params.app_dir }}", (
+            f"{task_id} must pass DAG params via env="
+        )
+
+
+def test_validate_dag_params_accepts_defaults_and_rejects_injection() -> None:
+    mod = _load_dag_module()
+    dag = mod.dag
+    params = dag.params if hasattr(dag, "params") else dag.kwargs["params"]
+    defaults = {k: (v.value if hasattr(v, "value") else v.default) for k, v in params.items()}
+
+    mod.validate_dag_params(defaults)
+
+    malicious_cases = [
+        {"app_dir": "/opt/cna/app; rm -rf /"},
+        {"raw_dir": "/opt/cna/shared/$(whoami)"},
+        {"shared_root": "/opt/cna/shared/../../etc"},
+        {"hdfs_root": "/tmp/evil"},
+        {"handoff_id": "bad id; echo pwn"},
+        {"existing_handoff_manifest": "hdfs://namenode:9000/cna/../../etc/passwd"},
+        {"data_contract_version": "1.0.0;id"},
+        {"driver_memory": "1g && id"},
+        {"max_terms": 9999},
+    ]
+    for override in malicious_cases:
+        bad = {**defaults, **override}
+        try:
+            mod.validate_dag_params(bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"Expected ValueError for malicious params: {override!r}")
