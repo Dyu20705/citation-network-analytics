@@ -49,3 +49,7 @@ The security-scan job runs for pull requests and pushes to main. The release wor
 Pattern scanning and OCR reduce accidental disclosure but cannot prove an artifact is safe. OCR can miss small, blurred, rotated, low-contrast or non-Latin text; custom secrets may not match known patterns; binary formats outside the allowlist are not inspected. A human reviewer must inspect every screenshot and binary artifact in the PR, and any new artifact type must be added to the scanner before release.
 
 This is not a historical Git secret scan and does not revoke credentials. If a real credential was committed, rotate/revoke it and investigate history; deleting the current file is insufficient.
+
+## 6. Stage D evidence/source compatibility
+
+The Stage D run identifier must embed one full 40-character Git revision. That revision must exist in repository history, be an ancestor of the release commit, and have no subsequent changes in `scripts/evolution/`, `scripts/graph/run_manager.py` or `scripts/graph/schemas.py`. A mismatch blocks release; rerun Stage D against the current source and capture a new lineage snapshot. The current `cloud_snapshot_20261212` records revision `243269c4f3e97578e70930e95a3adf26d6c4cad3`, which predates the evolution pipeline changes merged after that run, so it is not yet valid release evidence for the current code.

@@ -10,6 +10,8 @@ Tệp [README](../README.md) ở thư mục gốc là trang giới thiệu nhanh
 
 ## Tóm tắt 30 giây
 
+- **Bảo mật & phát hành:** [Release Security Gates](security/release-security-gates.md) mô tả ranh giới tin cậy Airflow, kiểm tra nguồn release, revision drift của Stage D và redaction fail-closed cho tài liệu/ảnh.
+
 - **Bảo mật & phát hành:** [Release Security Gates](security/release-security-gates.md) mô tả ranh giới tin cậy Airflow, kiểm tra nguồn release và redaction fail-closed cho tài liệu/ảnh.
 
 Dự án xử lý bộ dữ liệu AMiner DBLP-Citation-network V10. Pipeline Python streaming chuẩn hóa bản ghi bài báo và danh sách tham chiếu sang định dạng JSONL chuẩn theo Data Contract v1.0.0. Pipeline đồ thị PySpark kiểm định manifest, schema và các bất biến đồ thị, sau đó hiện thực hóa đồ thị trích dẫn có hướng trên hệ thống lưu trữ tương thích Hadoop / HDFS.

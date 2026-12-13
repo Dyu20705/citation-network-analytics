@@ -213,14 +213,14 @@ Bảng này phản ánh mã nguồn và bằng chứng hiện đang được the
 | Stage A — Data Engineering | Đã xác minh trên cloud (`3,079,007` bài báo, `25,166,994` cạnh, `0` lỗi) | [CLOUD_RESULTS_SUMMARY.md](results/cloud_snapshot_20261210/CLOUD_RESULTS_SUMMARY.md) |
 | Stage B — Spark Graph Construction | Đã xác minh trên cloud (`SUCCESS` / `PASS`, 27 node + 23 edge parts) | [CLOUD_RESULTS_SUMMARY.md](results/cloud_snapshot_20261210/CLOUD_RESULTS_SUMMARY.md) · [reports/graph/](reports/graph/README.md) |
 | Stage C — PySpark Graph Analytics | Đã xác minh trên cloud (**`CONVERGED`** tại iter `50`, `L1=8.84e-7`, `warnings=[]`) | [stage_c_analytics_execution_report.md](results/cloud_snapshot_20261210/stage_c_analytics_execution_report.md) |
-| Stage D — Evolution & Dashboard | Đã xác minh full-cloud (`SUCCESS_WITH_WARNINGS`, `20/73,727` thuật ngữ, `dashboard_check: PASS`) + Citation Atlas tiếng Việt | [cloud_run_lineage.json](results/cloud_snapshot_20261212/cloud_run_lineage.json) · [dashboard_guide.md](docs/evolution/dashboard_guide.md) |
+| Stage D — Evolution & Dashboard | Đã chạy full-cloud (`SUCCESS_WITH_WARNINGS`, `dashboard_check: PASS`) trên revision `243269c`; **chưa khớp code evolution hiện tại**, phải chạy lại trước release | [cloud_run_lineage.json](results/cloud_snapshot_20261212/cloud_run_lineage.json) · [Release Security Gates](docs/security/release-security-gates.md) |
 | Điều phối Apache Airflow | Đã xác minh E2E `8/8` task **`success`** (`failed_tasks: 0`) trên tập mẫu thực `30,000` bài báo (`/cna_airflow_test`) | [cloud_run_lineage.json](results/cloud_snapshot_20261212/cloud_run_lineage.json) · [cna_citation_pipeline.py](airflow/dags/cna_citation_pipeline.py) |
 | Hadoop MapReduce / Java thuần | Đã ngừng sử dụng (gỡ `pom.xml`, `src/`) | [ADR-0001](docs/adr/0001-standardize-on-hdfs-yarn-spark-drop-java-mapreduce.md) |
 | Tự động hóa CI & Chốt dự án | Đã có CI (`ci.yml`), cổng chốt fail-closed và workflow `release-closure.yml` | [.github/workflows/](.github/workflows/README.md) · [scripts/release/](scripts/release/README.md) |
 
 ## Chốt dự án, Phát hành & Lưu trữ
 
-Quy trình tạo **Tag → GitHub Release → Deployment lưu trữ → Dừng dự án vĩnh viễn** được thiết kế theo cơ chế **fail-closed** và chỉ do **Repository Owner** tự thực thi **sau khi xác nhận Stage D đã hoàn tất và Airflow chạy ổn định không lỗi**:
+Quy trình tạo **Tag → GitHub Release → Deployment lưu trữ → Dừng dự án vĩnh viễn** được thiết kế theo cơ chế **fail-closed** và chỉ do **Repository Owner** tự thực thi sau khi Stage D chạy từ code evolution hiện tại, Airflow chạy ổn định không lỗi và toàn bộ redaction/provenance gates đều PASS:
 
 1. Cập nhật snapshot cloud cuối cùng (bao gồm Stage D `SUCCESS` + `dashboard_check: PASS` và Airflow `dag_run_state: success`, `failed_tasks: 0`) cùng ảnh minh chứng `docs/assets/dashboard-overview.png`.
 2. Kiểm tra cổng chốt ở chế độ chỉ đọc (`dry-run`):
