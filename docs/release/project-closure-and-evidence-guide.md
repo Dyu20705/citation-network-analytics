@@ -142,6 +142,27 @@ Bộ ảnh minh chứng giúp người đọc, giảng viên hoặc nhà tuyển
 
 ---
 
+## 2.5. Cổng bảo mật bổ sung trước khi phát hành
+
+- Cài Tesseract OCR trên máy chạy kiểm định; GitHub Actions cài công cụ này tự động.
+- Chạy `python -m scripts.release.scan_security_artifacts` để quét cấu hình, mã vận hành, tài liệu, DOCX và ảnh. Scanner fail-closed nếu file không đọc được hoặc OCR không chạy.
+- Airflow DAG không nhận `app_dir` do người trigger cung cấp; deployment phải nằm tại `/opt/cna/releases/app/citation-network-analytics` và không được writable bởi user `airflow`.
+- Release tag phải trỏ chính xác tới commit đã kiểm định. Tag push phải reachable từ `main`; manual release chỉ được dispatch từ HEAD mới nhất của `main` và không được tái sử dụng tag.
+- Chi tiết threat model, dữ liệu được quét và giới hạn scanner: [Release Security Gates](../security/release-security-gates.md).
+
+---
+
+## 2.5. Các gate bảo mật bổ sung trước khi phát hành
+
+- Cài Tesseract OCR trên máy chạy kiểm định; GitHub Actions cài công cụ này tự động.
+- Chạy `python -m scripts.release.scan_security_artifacts` để quét cấu hình, mã vận hành, tài liệu, DOCX và ảnh. Scanner fail-closed nếu file không đọc được hoặc OCR không chạy.
+- Airflow DAG không nhận `app_dir` do người trigger cung cấp; deployment phải nằm tại `/opt/cna/releases/app/citation-network-analytics` và không được writable bởi user `airflow`.
+- Release tag phải trỏ chính xác tới commit đã kiểm định. Tag push phải reachable từ `main`; manual release chỉ được dispatch từ HEAD mới nhất của `main` và không được tái sử dụng tag.
+- Revision trong Stage D `run_id` phải là ancestor của code phát hành và không được có thay đổi trong `scripts/evolution/`, `scripts/graph/run_manager.py` hoặc `scripts/graph/schemas.py` kể từ revision đó. Nếu có drift, cần chạy lại Stage D trên code hiện tại.
+- Chi tiết threat model, dữ liệu được quét và giới hạn scanner: [Release Security Gates](../security/release-security-gates.md).
+
+---
+
 ## 3. Quy trình Owner tự chạy: Tag → Release → Deployment → Chốt dừng dự án vĩnh viễn
 
 ### Bước 1 — Chuẩn bị & Merge nhánh về `main`

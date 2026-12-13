@@ -192,3 +192,75 @@ def test_airflow_config_files_have_no_raw_ec2_identifiers() -> None:
             text = path.read_text(encoding="utf-8", errors="ignore")
             assert not re.search(r"\bi-[0-9a-f]{17}\b", text), f"Raw EC2 ID in {path}"
             assert not re.search(r"\bip-172-31-\d+-\d+\b", text), f"Raw private hostname in {path}"
+
+
+def test_dag_tasks_pass_templates_via_env_not_bash_command() -> None:
+    mod = _load_dag_module()
+    dag = mod.dag
+    tasks = dag.task_dict if hasattr(dag, "task_dict") else dag.tasks
+
+    for task_id, task in tasks.items():
+        cmd = task.bash_command
+        assert "{{" not in cmd and "}}" not in cmd, (
+            f"{task_id} must not interpolate Jinja templates directly into bash_command"
+        )
+        env = task.env if hasattr(task, "env") else task.kwargs.get("env", {})
+        assert isinstance(env, dict) and env.get("APP_DIR") == mod.DEFAULT_APP_DIR, (
+            f"{task_id} must use the pinned deployment path via env="
+        )
+
+
+def test_validate_dag_params_accepts_defaults_and_rejects_injection() -> None:
+    mod = _load_dag_module()
+    dag = mod.dag
+    params = dag.params if hasattr(dag, "params") else dag.kwargs["params"]
+    defaults = {k: (v.value if hasattr(v, "value") else v.default) for k, v in params.items()}
+
+    mod.validate_dag_params(defaults)
+
+    assert "app_dir" not in params
+    assert "shared_root" not in params
+    assert mod.COMMON_PARAM_ENV["APP_DIR"] == mod.DEFAULT_APP_DIR
+    assert mod.COMMON_PARAM_ENV["SHARED_ROOT"] == mod.DEFAULT_SHARED_ROOT
+
+    malicious_cases = [
+        {"raw_dir": "/opt/cna/shared/data/raw/$(whoami)"},
+        {"raw_dir": "/opt/cna/shared/data/raw/../../etc"},
+        {"hdfs_root": "/tmp/evil"},
+        {"handoff_id": "bad id; echo pwn"},
+        {"existing_handoff_manifest": "hdfs://namenode:9000/cna/../../etc/passwd"},
+        {"data_contract_version": "1.0.0;id"},
+        {"driver_memory": "1g && id"},
+        {"max_terms": 9999},
+        {"pagerank_tol": 0},
+        {"pagerank_tol": float("nan")},
+        {"pagerank_tol": float("inf")},
+        {"pagerank_tol": 1.1},
+    ]
+    for override in malicious_cases:
+        bad = {**defaults, **override}
+        try:
+            mod.validate_dag_params(bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"Expected ValueError for malicious params: {override!r}")
+
+
+
+def test_deployed_source_is_pinned_and_runtime_checks_writability() -> None:
+    mod = _load_dag_module()
+    params = mod.dag.params if hasattr(mod.dag, "params") else mod.dag.kwargs["params"]
+    assert "app_dir" not in params
+    assert mod.COMMON_PARAM_ENV["APP_DIR"] == "/opt/cna/releases/app/citation-network-analytics"
+    assert "os.access(directory, os.W_OK)" in mod.COMMON_ENV_PREAMBLE
+    assert "code_root.rglob" in mod.COMMON_ENV_PREAMBLE
+    assert "RAW_DIR escapes the approved raw-data root" in mod.COMMON_ENV_PREAMBLE
+    assert "{{ params.app_dir }}" not in mod.COMMON_ENV_PREAMBLE
+
+
+def test_runtime_contract_regex_accepts_default_contract_version() -> None:
+    mod = _load_dag_module()
+    runtime_pattern = re.search(r'"CONTRACT_VER": \(r"([^"]+)"', mod.COMMON_ENV_PREAMBLE)
+    assert runtime_pattern is not None
+    assert re.fullmatch(runtime_pattern.group(1), "1.0.0")
+    assert not re.fullmatch(runtime_pattern.group(1), "1x0x0")

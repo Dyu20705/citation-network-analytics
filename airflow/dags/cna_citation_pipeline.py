@@ -9,7 +9,10 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+import math
+import re
 from textwrap import dedent
+from typing import Any
 
 from airflow.providers.standard.operators.bash import BashOperator
 from airflow.sdk import DAG, Param
@@ -19,11 +22,167 @@ DEFAULT_RAW_DIR = "/opt/cna/shared/data/raw/aminer-v10-sample"
 DEFAULT_SHARED_ROOT = "/opt/cna/shared"
 DEFAULT_HDFS_ROOT = "/cna"
 
+PARAM_PATTERNS: dict[str, str] = {
+    "raw_dir": r"^/opt/cna/shared/data/raw/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$",
+    "handoff_id": r"^(?:[A-Za-z0-9][A-Za-z0-9._-]{0,127})?$",
+    "existing_handoff_manifest": r"^(?:(?:hdfs://[A-Za-z0-9.:-]+)?/cna(?:_[A-Za-z0-9_-]+)?/[A-Za-z0-9_./=-]+)?$",
+    "data_contract_version": r"^[0-9]+\.[0-9]+\.[0-9]+$",
+    "hdfs_root": r"^/cna(?:_[A-Za-z0-9_-]+|/[A-Za-z0-9_/-]+)?$",
+    "driver_memory": r"^[1-9][0-9]*[gmGM]$",
+}
+
+_PATH_PARAMS = {"raw_dir", "existing_handoff_manifest", "hdfs_root"}
+
+_INT_PARAM_BOUNDS: dict[str, tuple[int, int | None]] = {
+    "shuffle_partitions": (1, 64),
+    "target_part_mib": (16, 512),
+    "progress_interval": (100, None),
+    "pagerank_max_iter": (1, 200),
+    "min_term_papers": (1, None),
+    "max_terms": (1, 500),
+    "top_k_papers": (1, 50),
+    "max_disk_pct": (50, 95),
+}
+
+
+def validate_dag_params(params: dict[str, Any]) -> None:
+    """Validate DAG runtime parameters against strict allowlist patterns and bounds."""
+    for name, pattern in PARAM_PATTERNS.items():
+        if name not in params:
+            continue
+        raw = params[name]
+        if not isinstance(raw, str):
+            raise ValueError(f"Parameter {name!r} must be a string, got {type(raw).__name__}")
+        if name in _PATH_PARAMS and ".." in raw:
+            raise ValueError(f"Parameter {name!r} must not contain '..': {raw!r}")
+        if not re.fullmatch(pattern, raw):
+            raise ValueError(f"Parameter {name!r} failed validation ({pattern}): {raw!r}")
+
+    for name, (min_val, max_val) in _INT_PARAM_BOUNDS.items():
+        if name not in params:
+            continue
+        try:
+            val = int(params[name])
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Parameter {name!r} must be an integer: {params[name]!r}") from exc
+        if val < min_val or (max_val is not None and val > max_val):
+            raise ValueError(f"Parameter {name!r} out of range [{min_val}, {max_val}]: {val}")
+
+    if "pagerank_tol" in params:
+        try:
+            tol = float(params["pagerank_tol"])
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Parameter 'pagerank_tol' must be numeric: {params['pagerank_tol']!r}") from exc
+        if not math.isfinite(tol) or not (0 < tol <= 1):
+            raise ValueError(f"Parameter 'pagerank_tol' must be finite and in (0, 1], got {tol}")
+
+    if "pagerank_strict_convergence" in params:
+        strict = params["pagerank_strict_convergence"]
+        if isinstance(strict, str):
+            if strict.lower() not in {"true", "false"}:
+                raise ValueError(f"Parameter 'pagerank_strict_convergence' invalid: {strict!r}")
+        elif not isinstance(strict, bool):
+            raise ValueError(
+                f"Parameter 'pagerank_strict_convergence' must be bool, got {type(strict).__name__}"
+            )
+
+
+COMMON_PARAM_ENV: dict[str, str] = {
+    "APP_DIR": DEFAULT_APP_DIR,
+    "RAW_DIR": "{{ params.raw_dir }}",
+    "CUSTOM_HANDOFF_ID": "{{ params.handoff_id }}",
+    "EXISTING_MANIFEST": "{{ params.existing_handoff_manifest }}",
+    "CONTRACT_VER": "{{ params.data_contract_version }}",
+    "HDFS_ROOT": "{{ params.hdfs_root }}",
+    "SHARED_ROOT": DEFAULT_SHARED_ROOT,
+    "DRIVER_MEMORY": "{{ params.driver_memory }}",
+    "SHUFFLE_PARTITIONS": "{{ params.shuffle_partitions }}",
+    "TARGET_PART_MIB": "{{ params.target_part_mib }}",
+    "PROGRESS_INTERVAL": "{{ params.progress_interval }}",
+    "PAGERANK_MAX_ITER": "{{ params.pagerank_max_iter }}",
+    "PAGERANK_TOL": "{{ params.pagerank_tol }}",
+    "PAGERANK_STRICT": "{{ params.pagerank_strict_convergence }}",
+    "MIN_TERM_PAPERS": "{{ params.min_term_papers }}",
+    "MAX_TERMS": "{{ params.max_terms }}",
+    "TOP_K_PAPERS": "{{ params.top_k_papers }}",
+    "MAX_DISK_PCT": "{{ params.max_disk_pct }}",
+}
+
 COMMON_ENV_PREAMBLE = dedent(
     """\
     set -euo pipefail
     source /opt/cna/config/cna-env.sh
-    APP_DIR="{{ params.app_dir }}"
+    python - <<'PY'
+    import os, re, sys
+
+    checks = {
+        "APP_DIR": (r"^/opt/cna/releases/app/citation-network-analytics$", False),
+        "RAW_DIR": (r"^/opt/cna/shared/data/raw/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*$", True),
+        "CUSTOM_HANDOFF_ID": (r"^(?:[A-Za-z0-9][A-Za-z0-9._-]{0,127})?$", False),
+        "EXISTING_MANIFEST": (r"^(?:(?:hdfs://[A-Za-z0-9.:-]+)?/cna(?:_[A-Za-z0-9_-]+)?/[A-Za-z0-9_./=-]+)?$", True),
+        "CONTRACT_VER": (r"^[0-9]+\.[0-9]+\.[0-9]+$", False),
+        "HDFS_ROOT": (r"^/cna(?:_[A-Za-z0-9_-]+|/[A-Za-z0-9_/-]+)?$", True),
+        "SHARED_ROOT": (r"^/opt/cna/shared$", False),
+        "DRIVER_MEMORY": (r"^[1-9][0-9]*[gmGM]$", False),
+    }
+    for env_key, (pattern, forbid_dotdot) in checks.items():
+        val = os.environ.get(env_key, "")
+        if forbid_dotdot and ".." in val:
+            print(f"ERROR: Unsafe '..' in {env_key}: {val!r}", file=sys.stderr)
+            sys.exit(2)
+        if not re.fullmatch(pattern, val):
+            print(f"ERROR: Invalid {env_key}: {val!r}", file=sys.stderr)
+            sys.exit(2)
+    PY
+    python - <<'PY'
+    import os
+    from pathlib import Path
+    import sys
+
+    expected = Path("/opt/cna/releases/app/citation-network-analytics")
+    candidate = Path(os.environ.get("APP_DIR", ""))
+    if os.geteuid() == 0:
+        print("ERROR: Airflow tasks must not execute as root.", file=sys.stderr)
+        sys.exit(2)
+    if candidate != expected:
+        print(f"ERROR: APP_DIR is pinned to {expected}; got {candidate}.", file=sys.stderr)
+        sys.exit(2)
+    try:
+        resolved = candidate.resolve(strict=True)
+    except OSError as exc:
+        print(f"ERROR: Cannot resolve trusted APP_DIR: {exc}", file=sys.stderr)
+        sys.exit(2)
+    if resolved != expected:
+        print(f"ERROR: APP_DIR resolves outside the trusted deployment path: {resolved}", file=sys.stderr)
+        sys.exit(2)
+    for directory in (candidate, *candidate.parents):
+        if directory == Path("/"):
+            break
+        if directory.is_symlink() or not directory.is_dir() or os.access(directory, os.W_OK):
+            print(f"ERROR: Untrusted or writable application path component: {directory}", file=sys.stderr)
+            sys.exit(2)
+    for code_root in (candidate / "scripts", candidate / "airflow" / "dags"):
+        if not code_root.is_dir() or os.access(code_root, os.W_OK):
+            print(f"ERROR: Executable code directory is missing or writable: {code_root}", file=sys.stderr)
+            sys.exit(2)
+        for item in code_root.rglob("*"):
+            if item.is_symlink() or os.access(item, os.W_OK):
+                print(f"ERROR: Executable code contains a symlink or writable path: {item}", file=sys.stderr)
+                sys.exit(2)
+    raw_root = Path("/opt/cna/shared/data/raw").resolve(strict=True)
+    raw_candidate = Path(os.environ.get("RAW_DIR", ""))
+    try:
+        raw_resolved = raw_candidate.resolve(strict=True)
+    except OSError as exc:
+        print(f"ERROR: Cannot resolve RAW_DIR: {exc}", file=sys.stderr)
+        sys.exit(2)
+    if raw_candidate.is_symlink() or (raw_resolved != raw_root and raw_root not in raw_resolved.parents):
+        print(f"ERROR: RAW_DIR escapes the approved raw-data root: {raw_candidate}", file=sys.stderr)
+        sys.exit(2)
+    if not raw_resolved.is_dir():
+        print(f"ERROR: RAW_DIR is not a directory: {raw_candidate}", file=sys.stderr)
+        sys.exit(2)
+    PY
     if [ ! -d "${APP_DIR}" ]; then
       echo "ERROR: Application directory not found: ${APP_DIR}" >&2
       exit 1
@@ -59,14 +218,10 @@ with DAG(
     default_args=DEFAULT_ARGS,
     tags=["cna", "citation-network", "orchestration", "or-01"],
     params={
-        "app_dir": Param(
-            DEFAULT_APP_DIR,
-            type="string",
-            description="Reviewed repository checkout path on shared EC2.",
-        ),
         "raw_dir": Param(
             DEFAULT_RAW_DIR,
             type="string",
+            pattern=PARAM_PATTERNS["raw_dir"],
             description=(
                 "Bounded raw sample input directory on EC2 (used when "
                 "existing_handoff_manifest is empty)."
@@ -75,6 +230,7 @@ with DAG(
         "handoff_id": Param(
             "",
             type="string",
+            pattern=PARAM_PATTERNS["handoff_id"],
             description=(
                 "Optional immutable HANDOFF_ID. Leave empty to auto-generate "
                 "a unique ID from the Airflow run_id."
@@ -83,6 +239,7 @@ with DAG(
         "existing_handoff_manifest": Param(
             "",
             type="string",
+            pattern=PARAM_PATTERNS["existing_handoff_manifest"],
             description=(
                 "Optional pinned HDFS manifest.json URI from an already published "
                 "DE handoff (skips local ingestion/upload when provided)."
@@ -91,21 +248,19 @@ with DAG(
         "data_contract_version": Param(
             "1.0.0",
             type="string",
+            pattern=PARAM_PATTERNS["data_contract_version"],
             description="Approved Data Contract version enforced across all stages.",
         ),
         "hdfs_root": Param(
             DEFAULT_HDFS_ROOT,
             type="string",
+            pattern=PARAM_PATTERNS["hdfs_root"],
             description="Provisioned HDFS namespace root on shared EC2.",
-        ),
-        "shared_root": Param(
-            DEFAULT_SHARED_ROOT,
-            type="string",
-            description="Shared local workspace root for sample data and execution reports.",
         ),
         "driver_memory": Param(
             "1g",
             type="string",
+            pattern=PARAM_PATTERNS["driver_memory"],
             description="Conservative Spark driver memory for single-node EC2.",
         ),
         "shuffle_partitions": Param(
@@ -138,7 +293,9 @@ with DAG(
         "pagerank_tol": Param(
             1e-6,
             type="number",
-            description="PageRank L1 convergence tolerance for Stage C (Tuan).",
+            exclusiveMinimum=0,
+            maximum=1,
+            description="Finite PageRank L1 convergence tolerance in (0, 1] for Stage C (Tuan).",
         ),
         "pagerank_strict_convergence": Param(
             True,
@@ -179,13 +336,16 @@ with DAG(
         retries=0,
         execution_timeout=timedelta(minutes=5),
         do_xcom_push=True,
+        env={
+            **COMMON_PARAM_ENV,
+            "AIRFLOW_RUN_ID": "{{ run_id }}",
+        },
         bash_command=COMMON_ENV_PREAMBLE
         + dedent(
             """\
             /opt/cna/scripts/cna-healthcheck >&2
 
             DISK_PCT="$(df -P / | awk 'NR==2 {gsub(/%/, "", $5); print $5}')"
-            MAX_DISK_PCT="{{ params.max_disk_pct }}"
             if [ -z "${DISK_PCT}" ] || [ "${DISK_PCT}" -ge "${MAX_DISK_PCT}" ]; then
               echo "ERROR: Root disk usage ${DISK_PCT}% reached gate ${MAX_DISK_PCT}%." >&2
               exit 1
@@ -198,15 +358,10 @@ with DAG(
             fi
 
             HDFS_URI="$(hdfs getconf -confKey fs.defaultFS)"
-            HDFS_ROOT="{{ params.hdfs_root }}"
-            SHARED_ROOT="{{ params.shared_root }}"
-            RAW_DIR="{{ params.raw_dir }}"
-            EXISTING_MANIFEST="{{ params.existing_handoff_manifest }}"
-            CUSTOM_HANDOFF_ID="{{ params.handoff_id }}"
 
             hdfs dfs -test -d "${HDFS_ROOT}"
 
-            SAFE_RUN_ID="$(printf '%s' '{{ run_id }}' | tr -c 'A-Za-z0-9_-' '_' | sed 's/__*/_/g; s/^_//; s/_$//')"
+            SAFE_RUN_ID="$(printf '%s' "${AIRFLOW_RUN_ID}" | tr -c 'A-Za-z0-9_-' '_' | sed 's/__*/_/g; s/^_//; s/_$//')"
             if [ -n "${CUSTOM_HANDOFF_ID}" ]; then
               HANDOFF_ID="${CUSTOM_HANDOFF_ID}"
             else
@@ -273,10 +428,13 @@ with DAG(
         retry_delay=timedelta(minutes=2),
         execution_timeout=timedelta(minutes=30),
         do_xcom_push=True,
+        env={
+            **COMMON_PARAM_ENV,
+            "PREFLIGHT_JSON": '{{ ti.xcom_pull(task_ids="preflight_check") }}',
+        },
         bash_command=COMMON_ENV_PREAMBLE
         + dedent(
             """\
-            PREFLIGHT_JSON='{{ ti.xcom_pull(task_ids="preflight_check") }}'
             eval "$(python - <<'PY' "${PREFLIGHT_JSON}"
             import json, shlex, sys
             d = json.loads(sys.argv[1])
@@ -285,10 +443,6 @@ with DAG(
             PY
             )"
 
-            SHARED_ROOT="{{ params.shared_root }}"
-            RAW_DIR="{{ params.raw_dir }}"
-            CONTRACT_VER="{{ params.data_contract_version }}"
-            PROGRESS_INTERVAL="{{ params.progress_interval }}"
             LOCAL_HANDOFF="${SHARED_ROOT}/data/processed/${HANDOFF_ID}"
 
             if [ "${INGEST_MODE}" = "reuse_existing_manifest" ]; then
@@ -334,11 +488,14 @@ with DAG(
         retries=0,
         execution_timeout=timedelta(minutes=10),
         do_xcom_push=True,
+        env={
+            **COMMON_PARAM_ENV,
+            "PREFLIGHT_JSON": '{{ ti.xcom_pull(task_ids="preflight_check") }}',
+            "PREPARE_JSON": '{{ ti.xcom_pull(task_ids="prepare_canonical_data") }}',
+        },
         bash_command=COMMON_ENV_PREAMBLE
         + dedent(
             """\
-            PREFLIGHT_JSON='{{ ti.xcom_pull(task_ids="preflight_check") }}'
-            PREPARE_JSON='{{ ti.xcom_pull(task_ids="prepare_canonical_data") }}'
             eval "$(python - <<'PY' "${PREFLIGHT_JSON}" "${PREPARE_JSON}"
             import json, shlex, sys
             pf = json.loads(sys.argv[1])
@@ -349,10 +506,6 @@ with DAG(
             print(f"LOCAL_HANDOFF={shlex.quote(pr.get('local_handoff') or '')}")
             PY
             )"
-
-            HDFS_ROOT="{{ params.hdfs_root }}"
-            CONTRACT_VER="{{ params.data_contract_version }}"
-            EXISTING_MANIFEST="{{ params.existing_handoff_manifest }}"
 
             if [ "${INGEST_MODE}" = "reuse_existing_manifest" ]; then
               HANDOFF_MANIFEST="${EXISTING_MANIFEST}"
@@ -435,11 +588,14 @@ with DAG(
         retry_delay=timedelta(minutes=2),
         execution_timeout=timedelta(minutes=45),
         do_xcom_push=True,
+        env={
+            **COMMON_PARAM_ENV,
+            "PREFLIGHT_JSON": '{{ ti.xcom_pull(task_ids="preflight_check") }}',
+            "HANDOFF_JSON": '{{ ti.xcom_pull(task_ids="verify_and_publish_handoff") }}',
+        },
         bash_command=COMMON_ENV_PREAMBLE
         + dedent(
             """\
-            PREFLIGHT_JSON='{{ ti.xcom_pull(task_ids="preflight_check") }}'
-            HANDOFF_JSON='{{ ti.xcom_pull(task_ids="verify_and_publish_handoff") }}'
             eval "$(python - <<'PY' "${PREFLIGHT_JSON}" "${HANDOFF_JSON}"
             import json, shlex, sys
             pf = json.loads(sys.argv[1])
@@ -450,10 +606,6 @@ with DAG(
             PY
             )"
 
-            HDFS_ROOT="{{ params.hdfs_root }}"
-            SHARED_ROOT="{{ params.shared_root }}"
-            CONTRACT_VER="{{ params.data_contract_version }}"
-            TARGET_PART_MIB="{{ params.target_part_mib }}"
             GRAPH_ROOT="${HDFS_URI}${HDFS_ROOT}/graph/v1"
 
             mkdir -p "${SHARED_ROOT}/reports/graph"
@@ -512,11 +664,14 @@ with DAG(
         retry_delay=timedelta(minutes=2),
         execution_timeout=timedelta(minutes=45),
         do_xcom_push=True,
+        env={
+            **COMMON_PARAM_ENV,
+            "PREFLIGHT_JSON": '{{ ti.xcom_pull(task_ids="preflight_check") }}',
+            "GRAPH_JSON": '{{ ti.xcom_pull(task_ids="build_and_validate_graph") }}',
+        },
         bash_command=COMMON_ENV_PREAMBLE
         + dedent(
             """\
-            PREFLIGHT_JSON='{{ ti.xcom_pull(task_ids="preflight_check") }}'
-            GRAPH_JSON='{{ ti.xcom_pull(task_ids="build_and_validate_graph") }}'
             eval "$(python - <<'PY' "${PREFLIGHT_JSON}" "${GRAPH_JSON}"
             import json, shlex, sys
             pf = json.loads(sys.argv[1])
@@ -528,14 +683,6 @@ with DAG(
             print(f"GRAPH_NODE_COUNT={shlex.quote('' if gr.get('node_count') is None else str(gr['node_count']))}")
             PY
             )"
-
-            HDFS_ROOT="{{ params.hdfs_root }}"
-            SHARED_ROOT="{{ params.shared_root }}"
-            DRIVER_MEMORY="{{ params.driver_memory }}"
-            SHUFFLE_PARTITIONS="{{ params.shuffle_partitions }}"
-            PAGERANK_MAX_ITER="{{ params.pagerank_max_iter }}"
-            PAGERANK_TOL="{{ params.pagerank_tol }}"
-            PAGERANK_STRICT="{{ params.pagerank_strict_convergence }}"
 
             ANALYTICS_ROOT="${HDFS_URI}${HDFS_ROOT}/analytics"
             ANALYTICS_REPORTS="${SHARED_ROOT}/reports/analytics/${GRAPH_RUN_ID}"
@@ -609,12 +756,15 @@ with DAG(
         retry_delay=timedelta(minutes=2),
         execution_timeout=timedelta(minutes=45),
         do_xcom_push=True,
+        env={
+            **COMMON_PARAM_ENV,
+            "PREFLIGHT_JSON": '{{ ti.xcom_pull(task_ids="preflight_check") }}',
+            "GRAPH_JSON": '{{ ti.xcom_pull(task_ids="build_and_validate_graph") }}',
+            "ANALYTICS_JSON": '{{ ti.xcom_pull(task_ids="compute_graph_metrics") }}',
+        },
         bash_command=COMMON_ENV_PREAMBLE
         + dedent(
             """\
-            PREFLIGHT_JSON='{{ ti.xcom_pull(task_ids="preflight_check") }}'
-            GRAPH_JSON='{{ ti.xcom_pull(task_ids="build_and_validate_graph") }}'
-            ANALYTICS_JSON='{{ ti.xcom_pull(task_ids="compute_graph_metrics") }}'
             eval "$(python - <<'PY' "${PREFLIGHT_JSON}" "${GRAPH_JSON}" "${ANALYTICS_JSON}"
             import json, shlex, sys
             pf = json.loads(sys.argv[1])
@@ -628,14 +778,6 @@ with DAG(
             print(f"ANALYTICS_LATEST={shlex.quote(an['analytics_latest'])}")
             PY
             )"
-
-            HDFS_ROOT="{{ params.hdfs_root }}"
-            SHARED_ROOT="{{ params.shared_root }}"
-            DRIVER_MEMORY="{{ params.driver_memory }}"
-            SHUFFLE_PARTITIONS="{{ params.shuffle_partitions }}"
-            MIN_TERM_PAPERS="{{ params.min_term_papers }}"
-            MAX_TERMS="{{ params.max_terms }}"
-            TOP_K_PAPERS="{{ params.top_k_papers }}"
 
             EVOLUTION_ROOT="${HDFS_URI}${HDFS_ROOT}/evolution"
             EVOLUTION_REPORTS="${SHARED_ROOT}/reports/evolution/${GRAPH_RUN_ID}"
@@ -711,10 +853,13 @@ with DAG(
         retries=0,
         execution_timeout=timedelta(minutes=5),
         do_xcom_push=True,
+        env={
+            **COMMON_PARAM_ENV,
+            "EVOLUTION_JSON": '{{ ti.xcom_pull(task_ids="build_evolution_outputs") }}',
+        },
         bash_command=COMMON_ENV_PREAMBLE
         + dedent(
             """\
-            EVOLUTION_JSON='{{ ti.xcom_pull(task_ids="build_evolution_outputs") }}'
             EVOLUTION_MANIFEST="$(python - <<'PY' "${EVOLUTION_JSON}"
             import json, sys
             print(json.loads(sys.argv[1])["evolution_manifest"])
@@ -738,18 +883,21 @@ with DAG(
         retries=0,
         execution_timeout=timedelta(minutes=5),
         do_xcom_push=True,
+        env={
+            **COMMON_PARAM_ENV,
+            "AIRFLOW_DAG_ID": "{{ dag.dag_id }}",
+            "AIRFLOW_RUN_ID": "{{ run_id }}",
+            "PREFLIGHT_JSON": '{{ ti.xcom_pull(task_ids="preflight_check") }}',
+            "HANDOFF_JSON": '{{ ti.xcom_pull(task_ids="verify_and_publish_handoff") }}',
+            "GRAPH_JSON": '{{ ti.xcom_pull(task_ids="build_and_validate_graph") }}',
+            "ANALYTICS_JSON": '{{ ti.xcom_pull(task_ids="compute_graph_metrics") }}',
+            "EVOLUTION_JSON": '{{ ti.xcom_pull(task_ids="build_evolution_outputs") }}',
+            "DASHBOARD_JSON": '{{ ti.xcom_pull(task_ids="dashboard_readiness_check") }}',
+        },
         bash_command=COMMON_ENV_PREAMBLE
         + dedent(
             """\
-            SHARED_ROOT="{{ params.shared_root }}"
-            PREFLIGHT_JSON='{{ ti.xcom_pull(task_ids="preflight_check") }}'
-            HANDOFF_JSON='{{ ti.xcom_pull(task_ids="verify_and_publish_handoff") }}'
-            GRAPH_JSON='{{ ti.xcom_pull(task_ids="build_and_validate_graph") }}'
-            ANALYTICS_JSON='{{ ti.xcom_pull(task_ids="compute_graph_metrics") }}'
-            EVOLUTION_JSON='{{ ti.xcom_pull(task_ids="build_evolution_outputs") }}'
-            DASHBOARD_JSON='{{ ti.xcom_pull(task_ids="dashboard_readiness_check") }}'
-
-            python - <<'PY' "${SHARED_ROOT}" "{{ dag.dag_id }}" "{{ run_id }}" \
+            python - <<'PY' "${SHARED_ROOT}" "${AIRFLOW_DAG_ID}" "${AIRFLOW_RUN_ID}" \
               "${PREFLIGHT_JSON}" "${HANDOFF_JSON}" "${GRAPH_JSON}" \
               "${ANALYTICS_JSON}" "${EVOLUTION_JSON}" "${DASHBOARD_JSON}"
             import json, os, sys

@@ -187,3 +187,23 @@ jobs:
           else:
               lines.append("- **Report:** `test-reports/spark-junit.xml` not generated.")
           summary_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+  security-scan:
+    name: Repository Secret & Artifact Redaction Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install OCR engine
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr
+
+      - name: Scan repository security-sensitive files and images
+        run: python -m scripts.release.scan_security_artifacts

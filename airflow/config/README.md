@@ -42,3 +42,11 @@ Airflow API Server chỉ lắng nghe trên `127.0.0.1:8080` (không mở public 
 5. **Mở đường hầm bổ sung khi cần (trong terminal khác)**:
    - Dashboard (cổng `8090`): thay `8080` bằng `8090`
    - YARN UI (cổng `8088`), HDFS NameNode UI (cổng `9870`), Spark History Server (cổng `18080`)
+
+## Ranh giới tin cậy khi thực thi DAG
+
+- app_dir không còn là tham số có thể thay đổi khi trigger DAG. DAG luôn chạy source tại /opt/cna/releases/app/citation-network-analytics.
+- Tài khoản dịch vụ airflow không được sở hữu hoặc có quyền ghi vào deployment directory, các thư mục cha, scripts/ và airflow/dags/. Runtime preflight kiểm tra quyền truy cập hiệu lực và từ chối symlink/writable code paths.
+- Cài đặt/cập nhật source phải do release owner hoặc quy trình deployment được kiểm soát thực hiện; không triển khai source từ /opt/cna/shared hoặc workspace thành viên.
+- RAW_DIR chỉ được phép nằm dưới /opt/cna/shared/data/raw; đường dẫn symlink hoặc trỏ ra ngoài vùng dữ liệu thô bị từ chối. SHARED_ROOT được pin vào /opt/cna/shared.
+- Các tham số numeric được ràng buộc bằng JSON Schema của Airflow; pagerank_tol phải hữu hạn và nằm trong (0, 1].

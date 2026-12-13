@@ -58,22 +58,43 @@ jobs:
 
       - name: Resolve release parameters
         id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG_NAME: ${{ inputs.tag_name }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_DEPLOY_PAGES: ${{ inputs.deploy_pages }}
+          INPUT_MARK_FINAL: ${{ inputs.mark_as_final_closure }}
+          INPUT_LINEAGE_PATH: ${{ inputs.lineage_path }}
         shell: bash
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" = "push" ]; then
+          if [ "${EVENT_NAME}" = "push" ]; then
             TAG_NAME="${GITHUB_REF_NAME}"
             IS_DRY_RUN="false"
             DEPLOY_PAGES="true"
             MARK_FINAL="true"
             LINEAGE_PATH=""
           else
-            TAG_NAME="${{ inputs.tag_name }}"
-            IS_DRY_RUN="${{ inputs.dry_run }}"
-            DEPLOY_PAGES="${{ inputs.deploy_pages }}"
-            MARK_FINAL="${{ inputs.mark_as_final_closure }}"
-            LINEAGE_PATH="${{ inputs.lineage_path }}"
+            TAG_NAME="${INPUT_TAG_NAME}"
+            IS_DRY_RUN="${INPUT_DRY_RUN}"
+            DEPLOY_PAGES="${INPUT_DEPLOY_PAGES}"
+            MARK_FINAL="${INPUT_MARK_FINAL}"
+            LINEAGE_PATH="${INPUT_LINEAGE_PATH}"
           fi
+          if [[ ! "${TAG_NAME}" =~ ^(project-final|v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?)$ ]]; then
+            echo "ERROR: tag_name must be project-final or a semantic version such as v1.0.0" >&2
+            exit 2
+          fi
+          if [ -n "${LINEAGE_PATH}" ] && [[ ! "${LINEAGE_PATH}" =~ ^results/cloud_snapshot_[0-9]{8}/cloud_run_lineage\.json$ ]]; then
+            echo "ERROR: lineage_path must point to results/cloud_snapshot_YYYYMMDD/cloud_run_lineage.json" >&2
+            exit 2
+          fi
+          for flag in "${IS_DRY_RUN}" "${DEPLOY_PAGES}" "${MARK_FINAL}"; do
+            if [ "${flag}" != "true" ] && [ "${flag}" != "false" ]; then
+              echo "ERROR: Invalid boolean workflow input" >&2
+              exit 2
+            fi
+          done
           echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
           echo "is_dry_run=${IS_DRY_RUN}" >> "$GITHUB_OUTPUT"
           echo "deploy_pages=${DEPLOY_PAGES}" >> "$GITHUB_OUTPUT"
@@ -98,16 +119,38 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-spark.txt
 
+      - name: Install OCR engine for fail-closed artifact scanning
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr
+
       - name: Enforce fail-closed Project Closure Readiness Gate (Stage A-D & Airflow)
+        env:
+          LINEAGE_PATH: ${{ steps.resolve.outputs.lineage_path }}
+          IS_DRY_RUN: ${{ steps.resolve.outputs.is_dry_run }}
+          EVENT_NAME: ${{ github.event_name }}
+          TARGET_TAG: ${{ steps.resolve.outputs.tag_name }}
+          CI_GIT_REF: ${{ github.ref }}
+          CI_GIT_SHA: ${{ github.sha }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist/release
-          CMD=(python -m scripts.release.check_closure_readiness --json-out dist/release/closure_readiness_report.json)
-          if [ -n "${{ steps.resolve.outputs.lineage_path }}" ]; then
-            CMD+=(--lineage "${{ steps.resolve.outputs.lineage_path }}")
+          if [ "${IS_DRY_RUN}" != "true" ]; then
+            git fetch origin main --no-tags
+            python -m scripts.release.validate_release_context \
+              --event-name "${EVENT_NAME}" \
+              --github-ref "${CI_GIT_REF}" \
+              --github-sha "${CI_GIT_SHA}" \
+              --tag-name "${TARGET_TAG}" \
+              --main-ref origin/main
           fi
-          if [ "${{ steps.resolve.outputs.is_dry_run }}" = "true" ]; then
+          CMD=(python -m scripts.release.check_closure_readiness --json-out dist/release/closure_readiness_report.json)
+          if [ -n "${LINEAGE_PATH}" ]; then
+            test -f "${LINEAGE_PATH}"
+            CMD+=(--lineage "${LINEAGE_PATH}")
+          fi
+          if [ "${IS_DRY_RUN}" = "true" ]; then
             CMD+=(--allow-missing-screenshot)
           fi
           "${CMD[@]}"
@@ -184,10 +227,14 @@ jobs:
           path: dist/release
 
       - name: Build static archival showcase and release notes
+        env:
+          TAG_NAME: ${{ needs.closure-readiness-gate.outputs.tag_name }}
+          LINEAGE_PATH: ${{ needs.closure-readiness-gate.outputs.lineage_path }}
+          MARK_FINAL: ${{ needs.closure-readiness-gate.outputs.mark_as_final }}
         shell: bash
         run: |
           set -euo pipefail
-          TAG="${{ needs.closure-readiness-gate.outputs.tag_name }}"
+          TAG="${TAG_NAME}"
           CMD=(
             python -m scripts.release.build_closure_site
             --tag "${TAG}"
@@ -195,19 +242,21 @@ jobs:
             --output-dir dist/site
             --release-notes-out dist/release/RELEASE_NOTES.md
           )
-          if [ -n "${{ needs.closure-readiness-gate.outputs.lineage_path }}" ]; then
-            CMD+=(--lineage "${{ needs.closure-readiness-gate.outputs.lineage_path }}")
+          if [ -n "${LINEAGE_PATH}" ]; then
+            CMD+=(--lineage "${LINEAGE_PATH}")
           fi
-          if [ "${{ needs.closure-readiness-gate.outputs.mark_as_final }}" != "true" ]; then
+          if [ "${MARK_FINAL}" != "true" ]; then
             CMD+=(--not-final)
           fi
           "${CMD[@]}"
 
       - name: Package evidence bundle & SHA-256 checksums
+        env:
+          TAG_NAME: ${{ needs.closure-readiness-gate.outputs.tag_name }}
         shell: bash
         run: |
           set -euo pipefail
-          TAG="${{ needs.closure-readiness-gate.outputs.tag_name }}"
+          TAG="${TAG_NAME}"
           SAFE_TAG="$(printf '%s' "${TAG}" | tr -c 'A-Za-z0-9._-' '_')"
           BUNDLE="dist/release/citation-network-analytics-${SAFE_TAG}-evidence-bundle.tar.gz"
           INCLUDE_PATHS=(README.md LICENSE data/manifests docs/adr reports results)
@@ -255,7 +304,7 @@ jobs:
           name: release-bundle
           path: dist/release
 
-      - name: Create or update immutable GitHub Release
+      - name: Create immutable GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ needs.closure-readiness-gate.outputs.tag_name }}
@@ -269,16 +318,14 @@ jobs:
           fi
           ASSETS=(dist/release/*.tar.gz dist/release/closure_readiness_report.json dist/release/SHA256SUMS.txt)
           if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
-            gh release edit "${TAG_NAME}" \
-              --title "${TITLE}" \
-              --notes-file dist/release/RELEASE_NOTES.md
-            gh release upload "${TAG_NAME}" "${ASSETS[@]}" --clobber
-          else
-            gh release create "${TAG_NAME}" "${ASSETS[@]}" \
-              --title "${TITLE}" \
-              --notes-file dist/release/RELEASE_NOTES.md \
-              --latest
+            echo "ERROR: Immutable release '${TAG_NAME}' already exists; refusing to overwrite." >&2
+            exit 2
           fi
+          gh release create "${TAG_NAME}" "${ASSETS[@]}" \
+            --target "${GITHUB_SHA}" \
+            --title "${TITLE}" \
+            --notes-file dist/release/RELEASE_NOTES.md \
+            --latest
 
   deploy-github-pages:
     name: Deploy Archival Showcase to GitHub Pages

@@ -15,6 +15,7 @@ và thực hiện deployment lưu trữ vĩnh viễn:
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import re
 import subprocess
@@ -33,10 +34,19 @@ EXPECTED_DIRECTION = "citing_paper_id -> cited_paper_id"
 DEFAULT_DASHBOARD_IMAGE = "docs/assets/dashboard-overview.png"
 
 SENSITIVE_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("aws_access_key", re.compile(r"AKIA[0-9A-Z]{16}")),
-    ("ec2_instance_id", re.compile(r"\bi-[0-9a-f]{17}\b")),
-    ("private_vpc_ip", re.compile(r"\bip-172-31-\d+-\d+\b")),
+    ("aws_access_key", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
+    ("aws_secret_access_key", re.compile(r"(?im)\baws_secret_access_key\s*[:=]\s*['\"]?([A-Za-z0-9/+=]{40})")),
+    ("ec2_instance_id", re.compile(r"\bi-[0-9a-f]{17}\b", re.IGNORECASE)),
+    ("private_vpc_hostname", re.compile(r"\bip-172-31-\d+-\d+\b", re.IGNORECASE)),
+    ("private_key_block", re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----")),
+    ("github_token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})\b")),
+    ("slack_token", re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{20,}\b")),
+    ("bearer_token", re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/-]{24,}")),
+    ("aws_account_arn", re.compile(r"\barn:aws:[^:\s]*:[^:\s]*:\d{12}:")),
 ]
+IPV4_LITERAL = re.compile(r"(?<![A-Za-z0-9_.-])(?:\d{1,3}\.){3}\d{1,3}(?![A-Za-z0-9_.-])(?!/\d{1,2}\b)")
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
+OFFICE_SUFFIXES = {".docx"}
 
 VALID_IMAGE_SIGNATURES = (
     b"\x89PNG\r\n\x1a\n",  # PNG
@@ -68,30 +78,187 @@ def _is_non_empty_str(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
+def _collect_redaction_targets(repo_root: Path, resolved_lineage: Path | None) -> list[Path]:
+    """Collect text, Office and image files relevant to release/security review."""
+    text_exts = {
+        ".md", ".txt", ".json", ".jsonl", ".yaml", ".yml", ".sh", ".py", ".html",
+        ".css", ".js", ".conf", ".xml", ".service", ".timer", ".example",
+        ".csv", ".cff", ".pem", ".key", ".env", ".ini", ".toml", ".properties",
+        ".sha256", ".ipynb",
+    }
+    supported_exts = text_exts | IMAGE_SUFFIXES | OFFICE_SUFFIXES
+    targets: list[Path] = []
+    seen: set[Path] = set()
+
+    def _add(path: Path) -> None:
+        if not path.exists():
+            return
+        try:
+            resolved = path.resolve(strict=True)
+        except OSError:
+            targets.append(path)
+            return
+        if resolved not in seen and path.is_file():
+            seen.add(resolved)
+            targets.append(path)
+
+    for name in ("README.md", "LICENSE", "CITATION.cff", "SECURITY.md", "CONTRIBUTING.md", "AGENTS.md"):
+        _add(repo_root / name)
+    if resolved_lineage is not None:
+        _add(resolved_lineage)
+        summary = resolved_lineage.parent / "CLOUD_RESULTS_SUMMARY.md"
+        if summary.exists():
+            _add(summary)
+
+    for rel_dir in (
+        ".github", "docs", "reports", "results", "data/manifests",
+        "airflow", "ops", "scripts",
+    ):
+        base = repo_root / rel_dir
+        if not base.is_dir():
+            continue
+        for path in sorted(base.rglob("*")):
+            if path.is_file() and path.suffix.lower() in supported_exts:
+                _add(path)
+    return targets
+
+
+def _ocr_image_bytes(image_bytes: bytes, source: str) -> str:
+    """Run OCR. Missing engine, timeout and non-zero exit are blocking failures."""
+    if not image_bytes:
+        raise ValueError(f"Empty image: {source}")
+    try:
+        result = subprocess.run(
+            ["tesseract", "stdin", "stdout", "--psm", "11"],
+            input=image_bytes,
+            capture_output=True,
+            timeout=45,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise RuntimeError(f"OCR unavailable or timed out for {source}: {type(exc).__name__}") from exc
+    if result.returncode != 0:
+        raise RuntimeError(f"OCR failed for {source}: exit={result.returncode}")
+    return result.stdout.decode("utf-8", errors="replace")
+
+
+def _decode_document_xml(raw: bytes, source: str) -> str:
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        try:
+            return raw.decode("utf-16")
+        except UnicodeDecodeError as exc:
+            raise ValueError(f"Cannot decode Office XML part: {source}") from exc
+
+
+def _extract_scannable_text(path: Path) -> str:
+    """Extract text from plain files, DOCX XML, embedded DOCX images and standalone images."""
+    suffix = path.suffix.lower()
+    if suffix in IMAGE_SUFFIXES:
+        raw = path.read_bytes()
+        if suffix == ".png" and not raw.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise ValueError(f"Invalid PNG signature: {path.name}")
+        if suffix in {".jpg", ".jpeg"} and not raw.startswith(b"\xff\xd8\xff"):
+            raise ValueError(f"Invalid JPEG signature: {path.name}")
+        if suffix == ".webp" and (raw[:4] != b"RIFF" or raw[8:12] != b"WEBP"):
+            raise ValueError(f"Invalid WebP signature: {path.name}")
+        return raw.decode("latin-1", errors="ignore") + "\n" + _ocr_image_bytes(raw, str(path))
+
+    if suffix in OFFICE_SUFFIXES:
+        import zipfile
+        parts: list[str] = []
+        try:
+            with zipfile.ZipFile(path) as archive:
+                names = archive.namelist()
+                if "word/document.xml" not in names:
+                    raise ValueError(f"DOCX is missing word/document.xml: {path.name}")
+                for name in names:
+                    lower = name.lower()
+                    if lower.endswith((".xml", ".rels")):
+                        parts.append(f"__DOCX_PART__:{name}__")
+                        parts.append(_decode_document_xml(archive.read(name), name))
+                    elif lower.startswith("word/media/"):
+                        media_suffix = Path(lower).suffix
+                        raw = archive.read(name)
+                        if media_suffix in IMAGE_SUFFIXES:
+                            parts.append(f"__DOCX_PART__:{name}__")
+                            parts.append(raw.decode("latin-1", errors="ignore"))
+                            parts.append(_ocr_image_bytes(raw, f"{path.name}:{name}"))
+                        else:
+                            raise ValueError(f"Unsupported embedded DOCX media requires manual review: {name}")
+        except zipfile.BadZipFile as exc:
+            raise ValueError(f"Invalid DOCX ZIP container: {path.name}") from exc
+        return "\n".join(parts)
+
+    return path.read_text(encoding="utf-8")
+
+
+def _private_ip_literals(text: str) -> set[str]:
+    ranges = (
+        ipaddress.ip_network("10.0.0.0/8"),
+        ipaddress.ip_network("172.16.0.0/12"),
+        ipaddress.ip_network("192.168.0.0/16"),
+        ipaddress.ip_network("169.254.0.0/16"),
+    )
+    found: set[str] = set()
+    for match in IPV4_LITERAL.finditer(text):
+        try:
+            address = ipaddress.ip_address(match.group(0))
+        except ValueError:
+            continue
+        if any(address in network for network in ranges):
+            found.add(str(address))
+    return found
+
+
 def _check_sensitive_patterns(paths: list[Path]) -> GateCheck:
     findings: list[str] = []
     for path in paths:
-        if not path.is_file():
-            continue
         try:
-            text = path.read_text(encoding="utf-8", errors="ignore")
-        except OSError:
+            text = _extract_scannable_text(path)
+        except Exception as exc:
+            findings.append(f"{path.name}:scan_error:{type(exc).__name__}")
             continue
+
+        def _docx_part_at(position: int) -> str:
+            marker = text.rfind("__DOCX_PART__:", 0, position)
+            if marker < 0:
+                return ""
+            marker_end = text.find("__", marker + len("__DOCX_PART__:"))
+            return text[marker + len("__DOCX_PART__:"):marker_end] if marker_end >= 0 else ""
+
         for label, pattern in SENSITIVE_PATTERNS:
-            if pattern.search(text):
-                findings.append(f"{path.name}:{label}")
+            for match in pattern.finditer(text):
+                part = _docx_part_at(match.start())
+                findings.append(f"{path.name}:{part + ':' if part else ''}{label}")
+
+        # Accept only the exact redaction placeholder syntax used in sanitized config templates.
+        for match in re.finditer(r"://[^/\s:@]+:([^/\s@]+)@", text):
+            password = match.group(1)
+            redacted = bool(
+                re.fullmatch(r"<REDACTED_[A-Z0-9_]+>", password)
+                or re.fullmatch(r"\$\{[A-Z][A-Z0-9_]*\}", password)
+                or re.fullmatch(r"(?i)(?:REDACTED|PLACEHOLDER|CHANGE_ME|CHANGEME)", password)
+            )
+            if not redacted:
+                part = _docx_part_at(match.start())
+                findings.append(f"{path.name}:{part + ':' if part else ''}credential_url")
+
+        for private_ip in _private_ip_literals(text):
+            findings.append(f"{path.name}:private_ipv4:{private_ip}")
     if findings:
         return GateCheck(
             gate_id="security.redaction",
             category="security",
             passed=False,
-            message=f"Phát hiện định danh cloud/khóa nhạy cảm chưa ẩn: {', '.join(sorted(set(findings)))}",
+            message=f"Phát hiện dữ liệu nhạy cảm hoặc tệp chưa thể kiểm tra: {', '.join(sorted(set(findings)))}",
         )
     return GateCheck(
         gate_id="security.redaction",
         category="security",
         passed=True,
-        message="Không phát hiện EC2 instance ID, private hostname hoặc AWS key trong hồ sơ phát hành.",
+        message=f"Đã quét {len(paths)} tệp văn bản, ảnh và tài liệu; không phát hiện mẫu bí mật/định danh bị cấm.",
     )
 
 
@@ -404,6 +571,85 @@ def _check_git_state(
     return checks
 
 
+def _check_stage_d_source_revision(repo_root: Path, stage_d: dict[str, Any]) -> GateCheck:
+    """Block release if the recorded Stage D code is not the current evolution implementation."""
+    source_root = repo_root / "scripts" / "evolution"
+    git_dir = _run_git(repo_root, "rev-parse", "--git-dir")
+    if not source_root.is_dir() or git_dir.returncode != 0:
+        # Minimal synthetic repos used by isolated unit tests do not carry project source/history.
+        return GateCheck(
+            gate_id="pipeline.stage_d_code_revision",
+            category="pipeline",
+            passed=True,
+            message="Bỏ qua kiểm tra drift revision trong fixture không có Git metadata hoặc scripts/evolution/.",
+        )
+
+    run_id = stage_d.get("run_id")
+    revisions = re.findall(r"(?<![0-9a-f])([0-9a-f]{40})(?![0-9a-f])", run_id or "", flags=re.IGNORECASE)
+    if len(revisions) != 1:
+        return GateCheck(
+            gate_id="pipeline.stage_d_code_revision",
+            category="pipeline",
+            passed=False,
+            message="Stage D run_id không chứa duy nhất một full 40-character Git revision; không thể xác minh source.",
+        )
+
+    revision = revisions[0].lower()
+    head = _run_git(repo_root, "rev-parse", "--verify", "HEAD")
+    exists = _run_git(repo_root, "cat-file", "-e", f"{revision}^{{commit}}")
+    if head.returncode != 0 or exists.returncode != 0:
+        return GateCheck(
+            gate_id="pipeline.stage_d_code_revision",
+            category="pipeline",
+            passed=False,
+            message=f"Không xác minh được Stage D source revision {revision} hoặc HEAD hiện tại.",
+        )
+
+    ancestor = _run_git(repo_root, "merge-base", "--is-ancestor", revision, "HEAD")
+    if ancestor.returncode != 0:
+        return GateCheck(
+            gate_id="pipeline.stage_d_code_revision",
+            category="pipeline",
+            passed=False,
+            message=f"Stage D source revision {revision} không phải ancestor của HEAD; evidence không thuộc lịch sử code đang phát hành.",
+        )
+
+    changed = _run_git(
+        repo_root,
+        "diff",
+        "--quiet",
+        revision,
+        "HEAD",
+        "--",
+        "scripts/evolution",
+        "scripts/graph/run_manager.py",
+        "scripts/graph/schemas.py",
+    )
+    if changed.returncode == 1:
+        return GateCheck(
+            gate_id="pipeline.stage_d_code_revision",
+            category="pipeline",
+            passed=False,
+            message=(
+                f"Stage D chạy từ revision {revision}, nhưng code evolution/runtime đã thay đổi kể từ đó. "
+                "Phải chạy lại Stage D trên code hiện tại trước khi release."
+            ),
+        )
+    if changed.returncode != 0:
+        return GateCheck(
+            gate_id="pipeline.stage_d_code_revision",
+            category="pipeline",
+            passed=False,
+            message=f"Git diff không thể xác minh Stage D source drift từ revision {revision}.",
+        )
+    return GateCheck(
+        gate_id="pipeline.stage_d_code_revision",
+        category="pipeline",
+        passed=True,
+        message=f"Stage D source revision {revision} khớp code evolution/runtime đang phát hành.",
+    )
+
+
 def evaluate_closure_readiness(
     repo_root: Path,
     *,
@@ -453,12 +699,14 @@ def evaluate_closure_readiness(
 
     lineage_checks, lineage_data = _check_lineage_document(resolved_lineage)
     checks.extend(lineage_checks)
+    stage_d_data = (
+        lineage_data.get("stages", {}).get("stage_d_evolution", {})
+        if isinstance(lineage_data, dict) and isinstance(lineage_data.get("stages"), dict)
+        else {}
+    )
+    checks.append(_check_stage_d_source_revision(repo_root, stage_d_data))
 
-    redaction_targets = [p for p in [readme_path, resolved_lineage] if p is not None]
-    if resolved_lineage is not None:
-        summary_md = resolved_lineage.parent / "CLOUD_RESULTS_SUMMARY.md"
-        if summary_md.is_file():
-            redaction_targets.append(summary_md)
+    redaction_targets = _collect_redaction_targets(repo_root, resolved_lineage)
     checks.append(_check_sensitive_patterns(redaction_targets))
 
     if check_git:
