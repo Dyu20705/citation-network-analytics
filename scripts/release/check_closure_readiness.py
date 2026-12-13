@@ -42,10 +42,9 @@ SENSITIVE_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("github_token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})\b")),
     ("slack_token", re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{20,}\b")),
     ("bearer_token", re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/-]{24,}")),
-    ("credential_url", re.compile(r"://[^/\s:@]+:[^/\s@]+@")),
     ("aws_account_arn", re.compile(r"\barn:aws:[^:\s]*:[^:\s]*:\d{12}:")),
 ]
-IPV4_LITERAL = re.compile(r"(?<![0-9])(?:\d{1,3}\.){3}\d{1,3}(?![0-9])")
+IPV4_LITERAL = re.compile(r"(?<![A-Za-z0-9_.-])(?:\d{1,3}\.){3}\d{1,3}(?![A-Za-z0-9_.-])(?!/\d{1,2}\b)")
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
 OFFICE_SUFFIXES = {".docx"}
 
@@ -177,11 +176,13 @@ def _extract_scannable_text(path: Path) -> str:
                 for name in names:
                     lower = name.lower()
                     if lower.endswith((".xml", ".rels")):
+                        parts.append(f"__DOCX_PART__:{name}__")
                         parts.append(_decode_document_xml(archive.read(name), name))
                     elif lower.startswith("word/media/"):
                         media_suffix = Path(lower).suffix
                         raw = archive.read(name)
                         if media_suffix in IMAGE_SUFFIXES:
+                            parts.append(f"__DOCX_PART__:{name}__")
                             parts.append(raw.decode("latin-1", errors="ignore"))
                             parts.append(_ocr_image_bytes(raw, f"{path.name}:{name}"))
                         else:
@@ -219,9 +220,31 @@ def _check_sensitive_patterns(paths: list[Path]) -> GateCheck:
         except Exception as exc:
             findings.append(f"{path.name}:scan_error:{type(exc).__name__}")
             continue
+
+        def _docx_part_at(position: int) -> str:
+            marker = text.rfind("__DOCX_PART__:", 0, position)
+            if marker < 0:
+                return ""
+            marker_end = text.find("__", marker + len("__DOCX_PART__:"))
+            return text[marker + len("__DOCX_PART__:"):marker_end] if marker_end >= 0 else ""
+
         for label, pattern in SENSITIVE_PATTERNS:
-            if pattern.search(text):
-                findings.append(f"{path.name}:{label}")
+            for match in pattern.finditer(text):
+                part = _docx_part_at(match.start())
+                findings.append(f"{path.name}:{part + ':' if part else ''}{label}")
+
+        # Accept only the exact redaction placeholder syntax used in sanitized config templates.
+        for match in re.finditer(r"://[^/\\s:@]+:([^/\\s@]+)@", text):
+            password = match.group(1)
+            redacted = bool(
+                re.fullmatch(r"<REDACTED_[A-Z0-9_]+>", password)
+                or re.fullmatch(r"\\$\\{[A-Z][A-Z0-9_]*\\}", password)
+                or re.fullmatch(r"(?i)(?:REDACTED|PLACEHOLDER|CHANGE_ME|CHANGEME)", password)
+            )
+            if not redacted:
+                part = _docx_part_at(match.start())
+                findings.append(f"{path.name}:{part + ':' if part else ''}credential_url")
+
         for private_ip in _private_ip_literals(text):
             findings.append(f"{path.name}:private_ipv4:{private_ip}")
     if findings:
@@ -237,6 +260,7 @@ def _check_sensitive_patterns(paths: list[Path]) -> GateCheck:
         passed=True,
         message=f"Đã quét {len(paths)} tệp văn bản, ảnh và tài liệu; không phát hiện mẫu bí mật/định danh bị cấm.",
     )
+
 
 def _check_dashboard_image(repo_root: Path, image_rel_path: str, required: bool) -> GateCheck:
     image_path = (repo_root / image_rel_path).resolve()

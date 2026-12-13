@@ -392,3 +392,39 @@ def test_stage_d_source_revision_gate_rejects_missing_full_sha_in_project_repo(t
     blocked = check_closure_readiness._check_stage_d_source_revision(repo, {"run_id": "evolution-run-001"})
     assert blocked.passed is False
     assert "full 40-character Git revision" in blocked.message
+
+
+
+def test_ipv4_scanner_ignores_cidr_and_dotted_versions_but_detects_hosts() -> None:
+    text_value = (
+        "CIDRs 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16; "
+        "jar derby-10.14.2.0.jar; executorHost=10.14.2.10"
+    )
+    assert check_closure_readiness._private_ip_literals(text_value) == {"10.14.2.10"}
+
+
+def test_redacted_credential_url_is_allowed_but_real_password_is_blocked(tmp_path: Path) -> None:
+    template = tmp_path / "airflow.env.example"
+    template.write_text(
+        "DB_URL=postgresql+psycopg2://airflow:<REDACTED_POSTGRES_PASSWORD>@127.0.0.1:5432/airflow",
+        encoding="utf-8",
+    )
+    assert check_closure_readiness._check_sensitive_patterns([template]).passed is True
+    template.write_text(
+        "DB_URL=postgresql+psycopg2://airflow:actual-password-value@127.0.0.1:5432/airflow",
+        encoding="utf-8",
+    )
+    result = check_closure_readiness._check_sensitive_patterns([template])
+    assert result.passed is False
+    assert "credential_url" in result.message
+
+
+def test_docx_findings_identify_part_without_logging_sensitive_hostname(tmp_path: Path) -> None:
+    docx = tmp_path / "parts.docx"
+    with zipfile.ZipFile(docx, "w") as archive:
+        archive.writestr("word/document.xml", "<document><p>safe</p></document>")
+        archive.writestr("word/header1.xml", "<header><p>ip-172-31-44-55</p></header>")
+    result = check_closure_readiness._check_sensitive_patterns([docx])
+    assert result.passed is False
+    assert "word/header1.xml" in result.message
+    assert "172-31-44-55" not in result.message
