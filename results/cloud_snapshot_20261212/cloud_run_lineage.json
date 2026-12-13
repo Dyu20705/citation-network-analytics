@@ -1,6 +1,6 @@
 {
   "snapshot_id": "cloud-snapshot-20261212",
-  "captured_at_utc": "2026-12-12T13:28:00Z",
+  "captured_at_utc": "2026-12-13T05:37:03Z",
   "captured_via": "AWS Systems Manager (SSM); principal/account identifiers redacted",
   "architecture_decision": {
     "adr": "docs/adr/0001-standardize-on-hdfs-yarn-spark-drop-java-mapreduce.md",
@@ -17,7 +17,7 @@
     "python": "3.11.18 (/opt/cna/environments/project-py311)",
     "airflow": "3.4.0",
     "healthcheck_status": "HEALTHY",
-    "github_main_base_commit": "243269c"
+    "github_main_base_commit": "db1816a"
   },
   "stages": {
     "stage_a_data_engineering": {
@@ -77,13 +77,13 @@
     "stage_d_evolution": {
       "status": "SUCCESS_WITH_WARNINGS",
       "owner": "phong",
-      "run_id": "20261212T092124Z-243269c4f3e97578e70930e95a3adf26d6c4cad3-d32b29cb-f7b5-47e9-8563-e75e0e873233",
-      "yarn_application_id": "application_1797056075312_0003",
+      "run_id": "20261213T043852Z-db1816ac0512c40a28f2e08db9ea45958ff1859d-9656d072-dec1-4c85-a497-9c309ff4a495",
+      "yarn_application_id": "application_1797135268206_0002",
       "source_graph_run_id": "20261207T064038Z-bac12cc9ec48a8afde5ea86bb4d84674fc2e701d-3d4043bb-4a01-4c39-9ac7-0182f2f00cfd",
       "source_analytics_run_id": "20261210T061206Z-bac12cc9ec48-4728fa80-bb7a-493b-a6d4-8ed88761ad5e",
       "pagerank_convergence_status": "CONVERGED",
       "hdfs_latest_uri": "hdfs://localhost:9000/cna/evolution/latest.json",
-      "hdfs_manifest_uri": "hdfs://localhost:9000/cna/evolution/runs/20261212T092124Z-243269c4f3e97578e70930e95a3adf26d6c4cad3-d32b29cb-f7b5-47e9-8563-e75e0e873233/evolution_manifest.json",
+      "hdfs_manifest_uri": "hdfs://localhost:9000/cna/evolution/runs/20261213T043852Z-db1816ac0512c40a28f2e08db9ea45958ff1859d-9656d072-dec1-4c85-a497-9c309ff4a495/evolution_manifest.json",
       "bundle_bytes": 19232176,
       "bundle_sha256": "128f7d79ead53e14c3362ba717157e754959bbb106af3160e1c5739bcc786710",
       "year_min": 1936,
