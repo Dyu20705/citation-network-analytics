@@ -547,6 +547,85 @@ def _check_git_state(
     return checks
 
 
+def _check_stage_d_source_revision(repo_root: Path, stage_d: dict[str, Any]) -> GateCheck:
+    """Block release if the recorded Stage D code is not the current evolution implementation."""
+    source_root = repo_root / "scripts" / "evolution"
+    git_dir = _run_git(repo_root, "rev-parse", "--git-dir")
+    if not source_root.is_dir() or git_dir.returncode != 0:
+        # Minimal synthetic repos used by isolated unit tests do not carry project source/history.
+        return GateCheck(
+            gate_id="pipeline.stage_d_code_revision",
+            category="pipeline",
+            passed=True,
+            message="Bỏ qua kiểm tra drift revision trong fixture không có Git metadata hoặc scripts/evolution/.",
+        )
+
+    run_id = stage_d.get("run_id")
+    revisions = re.findall(r"(?<![0-9a-f])([0-9a-f]{40})(?![0-9a-f])", run_id or "", flags=re.IGNORECASE)
+    if len(revisions) != 1:
+        return GateCheck(
+            gate_id="pipeline.stage_d_code_revision",
+            category="pipeline",
+            passed=False,
+            message="Stage D run_id không chứa duy nhất một full 40-character Git revision; không thể xác minh source.",
+        )
+
+    revision = revisions[0].lower()
+    head = _run_git(repo_root, "rev-parse", "--verify", "HEAD")
+    exists = _run_git(repo_root, "cat-file", "-e", f"{revision}^{{commit}}")
+    if head.returncode != 0 or exists.returncode != 0:
+        return GateCheck(
+            gate_id="pipeline.stage_d_code_revision",
+            category="pipeline",
+            passed=False,
+            message=f"Không xác minh được Stage D source revision {revision} hoặc HEAD hiện tại.",
+        )
+
+    ancestor = _run_git(repo_root, "merge-base", "--is-ancestor", revision, "HEAD")
+    if ancestor.returncode != 0:
+        return GateCheck(
+            gate_id="pipeline.stage_d_code_revision",
+            category="pipeline",
+            passed=False,
+            message=f"Stage D source revision {revision} không phải ancestor của HEAD; evidence không thuộc lịch sử code đang phát hành.",
+        )
+
+    changed = _run_git(
+        repo_root,
+        "diff",
+        "--quiet",
+        revision,
+        "HEAD",
+        "--",
+        "scripts/evolution",
+        "scripts/graph/run_manager.py",
+        "scripts/graph/schemas.py",
+    )
+    if changed.returncode == 1:
+        return GateCheck(
+            gate_id="pipeline.stage_d_code_revision",
+            category="pipeline",
+            passed=False,
+            message=(
+                f"Stage D chạy từ revision {revision}, nhưng code evolution/runtime đã thay đổi kể từ đó. "
+                "Phải chạy lại Stage D trên code hiện tại trước khi release."
+            ),
+        )
+    if changed.returncode != 0:
+        return GateCheck(
+            gate_id="pipeline.stage_d_code_revision",
+            category="pipeline",
+            passed=False,
+            message=f"Git diff không thể xác minh Stage D source drift từ revision {revision}.",
+        )
+    return GateCheck(
+        gate_id="pipeline.stage_d_code_revision",
+        category="pipeline",
+        passed=True,
+        message=f"Stage D source revision {revision} khớp code evolution/runtime đang phát hành.",
+    )
+
+
 def evaluate_closure_readiness(
     repo_root: Path,
     *,
@@ -596,6 +675,12 @@ def evaluate_closure_readiness(
 
     lineage_checks, lineage_data = _check_lineage_document(resolved_lineage)
     checks.extend(lineage_checks)
+    stage_d_data = (
+        lineage_data.get("stages", {}).get("stage_d_evolution", {})
+        if isinstance(lineage_data, dict) and isinstance(lineage_data.get("stages"), dict)
+        else {}
+    )
+    checks.append(_check_stage_d_source_revision(repo_root, stage_d_data))
 
     redaction_targets = _collect_redaction_targets(repo_root, resolved_lineage)
     checks.append(_check_sensitive_patterns(redaction_targets))

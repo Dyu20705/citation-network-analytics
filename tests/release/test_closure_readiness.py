@@ -346,3 +346,49 @@ def test_manual_release_rejects_non_main_or_stale_checkout(tmp_path: Path) -> No
             event_name="workflow_dispatch", github_ref="refs/heads/main", github_sha=sha,
             tag_name="v1.0.0", repo_root=repo, main_ref="main",
         )
+
+
+
+def _git_test_command(repo: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", *args], cwd=repo, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def test_stage_d_source_revision_gate_blocks_evolution_code_drift(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    (repo / "scripts" / "evolution").mkdir(parents=True)
+    (repo / "scripts" / "graph").mkdir(parents=True)
+    (repo / "scripts" / "evolution" / "pipeline.py").write_text("VERSION = 1\n", encoding="utf-8")
+    (repo / "scripts" / "graph" / "run_manager.py").write_text("VERSION = 1\n", encoding="utf-8")
+    (repo / "scripts" / "graph" / "schemas.py").write_text("VERSION = 1\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-b", "main"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "config", "user.name", "Release Test"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "config", "user.email", "release-test@example.com"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "add", "."], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-m", "Stage D source"], cwd=repo, check=True, capture_output=True)
+    stage_revision = _git_test_command(repo, "rev-parse", "HEAD")
+    stage = {"run_id": f"20261212T090000Z-{stage_revision}-job-id"}
+
+    passed = check_closure_readiness._check_stage_d_source_revision(repo, stage)
+    assert passed.passed is True
+
+    (repo / "scripts" / "evolution" / "pipeline.py").write_text("VERSION = 2\n", encoding="utf-8")
+    subprocess.run(["git", "commit", "-am", "change evolution pipeline"], cwd=repo, check=True, capture_output=True)
+    blocked = check_closure_readiness._check_stage_d_source_revision(repo, stage)
+    assert blocked.passed is False
+    assert "Phải chạy lại Stage D" in blocked.message
+
+
+def test_stage_d_source_revision_gate_rejects_missing_full_sha_in_project_repo(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    (repo / "scripts" / "evolution").mkdir(parents=True)
+    subprocess.run(["git", "init", "-b", "main"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "config", "user.name", "Release Test"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "config", "user.email", "release-test@example.com"], cwd=repo, check=True, capture_output=True)
+    (repo / "scripts" / "evolution" / "pipeline.py").write_text("VERSION = 1\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-m", "initial"], cwd=repo, check=True, capture_output=True)
+    blocked = check_closure_readiness._check_stage_d_source_revision(repo, {"run_id": "evolution-run-001"})
+    assert blocked.passed is False
+    assert "full 40-character Git revision" in blocked.message
