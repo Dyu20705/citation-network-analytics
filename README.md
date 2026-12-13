@@ -6,7 +6,7 @@
 
 Citation Network Analytics xử lý bộ dữ liệu **AMiner DBLP-Citation-network V10**, chuẩn hóa siêu dữ liệu (metadata) bài báo và quan hệ trích dẫn thành dữ liệu chuẩn (canonical), xây dựng đồ thị trích dẫn có hướng bằng **PySpark + HDFS/YARN**, tính toán phân bố bậc và **PageRank hội tụ**, sau đó tổng hợp xu hướng tiến hóa theo năm xuất bản cùng [giao diện Dashboard không phụ thuộc thư viện ngoài](docs/evolution/dashboard_guide.md).
 
-[Trung tâm tài liệu](docs/README.md) · [Bắt đầu nhanh](docs/getting-started.md) · [Kết quả Cloud](results/cloud_snapshot_20261210/CLOUD_RESULTS_SUMMARY.md) · [Chốt dự án & Hướng dẫn chụp ảnh](docs/release/project-closure-and-evidence-guide.md) · [Xử lý sự cố](docs/troubleshooting.md) · [Đóng góp](CONTRIBUTING.md)
+[Trung tâm tài liệu](docs/README.md) · [Bắt đầu nhanh](docs/getting-started.md) · [Cổng bảo mật & Release](docs/security/release-security-gates.md) · [Kết quả Cloud](results/cloud_snapshot_20261210/CLOUD_RESULTS_SUMMARY.md) · [Chốt dự án & Hướng dẫn chụp ảnh](docs/release/project-closure-and-evidence-guide.md) · [Xử lý sự cố](docs/troubleshooting.md) · [Đóng góp](CONTRIBUTING.md)
 
 ---
 
