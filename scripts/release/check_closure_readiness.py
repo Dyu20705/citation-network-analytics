@@ -234,11 +234,11 @@ def _check_sensitive_patterns(paths: list[Path]) -> GateCheck:
                 findings.append(f"{path.name}:{part + ':' if part else ''}{label}")
 
         # Accept only the exact redaction placeholder syntax used in sanitized config templates.
-        for match in re.finditer(r"://[^/\\s:@]+:([^/\\s@]+)@", text):
+        for match in re.finditer(r"://[^/\s:@]+:([^/\s@]+)@", text):
             password = match.group(1)
             redacted = bool(
                 re.fullmatch(r"<REDACTED_[A-Z0-9_]+>", password)
-                or re.fullmatch(r"\\$\\{[A-Z][A-Z0-9_]*\\}", password)
+                or re.fullmatch(r"\$\{[A-Z][A-Z0-9_]*\}", password)
                 or re.fullmatch(r"(?i)(?:REDACTED|PLACEHOLDER|CHANGE_ME|CHANGEME)", password)
             )
             if not redacted:
