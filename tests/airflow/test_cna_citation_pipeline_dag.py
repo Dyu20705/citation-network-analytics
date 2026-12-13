@@ -260,5 +260,7 @@ def test_deployed_source_is_pinned_and_runtime_checks_writability() -> None:
 
 def test_runtime_contract_regex_accepts_default_contract_version() -> None:
     mod = _load_dag_module()
-    assert r'CONTRACT_VER": (r"^[0-9]+\.[0-9]+\.[0-9]+$"' not in mod.COMMON_ENV_PREAMBLE
-    assert r'CONTRACT_VER": (r"^[0-9]+.[0-9]+.[0-9]+$"' in mod.COMMON_ENV_PREAMBLE
+    runtime_pattern = re.search(r'"CONTRACT_VER": \(r"([^"]+)"', mod.COMMON_ENV_PREAMBLE)
+    assert runtime_pattern is not None
+    assert re.fullmatch(runtime_pattern.group(1), "1.0.0")
+    assert not re.fullmatch(runtime_pattern.group(1), "1x0x0")

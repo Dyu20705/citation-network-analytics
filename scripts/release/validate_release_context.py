@@ -1,12 +1,13 @@
 """Validate GitHub ref/tag/commit provenance before publishing an immutable release."""
 from __future__ import annotations
+
 import argparse
 import re
 import subprocess
 import sys
 from pathlib import Path
 
-TAG_PATTERN = re.compile(r"^(?:project-final|v[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?)$")
+TAG_PATTERN = re.compile(r"^(?:project-final|v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)$")
 
 
 def _git(repo_root: Path, *args: str, allow_failure: bool = False) -> subprocess.CompletedProcess[str]:

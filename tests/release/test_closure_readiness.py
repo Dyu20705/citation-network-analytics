@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -202,6 +203,67 @@ def test_redaction_gate_blocks_leaked_ec2_id_in_docs_reports_and_results(tmp_pat
         assert by_id["security.redaction"]["passed"] is False, f"Failed to catch leak in {rel_path}"
         assert report["ready_for_closure"] is False
 
+
+
+@pytest.fixture(autouse=True)
+def _stub_ocr_for_unit_tests(monkeypatch):
+    """Unit tests are deterministic; CI separately runs the real OCR engine."""
+    monkeypatch.setattr(check_closure_readiness, "_ocr_image_bytes", lambda image_bytes, source: "")
+
+
+def test_redaction_detects_text_in_image_ocr(tmp_path: Path, monkeypatch) -> None:
+    image = tmp_path / "capture.png"
+    image.write_bytes(MINIMAL_PNG_HEADER)
+    monkeypatch.setattr(
+        check_closure_readiness,
+        "_ocr_image_bytes",
+        lambda image_bytes, source: "EC2 i-0123456789abcdef0",
+    )
+    result = check_closure_readiness._check_sensitive_patterns([image])
+    assert result.passed is False
+    assert "ec2_instance_id" in result.message
+
+
+def test_redaction_scans_docx_xml_parts_and_embedded_image(tmp_path: Path) -> None:
+    docx = tmp_path / "evidence.docx"
+    with zipfile.ZipFile(docx, "w") as archive:
+        archive.writestr("word/document.xml", "<doc><t>body</t></doc>")
+        archive.writestr("word/header1.xml", "<header><t>i-0123456789abcdef0</t></header>")
+        archive.writestr("word/footer1.xml", "<footer><t>safe footer</t></header>")
+        archive.writestr("word/comments.xml", "<comments><t>safe</t></comments>")
+        archive.writestr("word/media/image1.png", MINIMAL_PNG_HEADER)
+    result = check_closure_readiness._check_sensitive_patterns([docx])
+    assert result.passed is False
+    assert "ec2_instance_id" in result.message
+
+
+def test_redaction_fails_closed_on_corrupt_docx_or_invalid_utf8(tmp_path: Path) -> None:
+    corrupt = tmp_path / "corrupt.docx"
+    corrupt.write_bytes(b"not a valid docx")
+    invalid = tmp_path / "invalid.json"
+    invalid.write_bytes(b"\\xff\\xfe\\xfa")
+    result = check_closure_readiness._check_sensitive_patterns([corrupt, invalid])
+    assert result.passed is False
+    assert "scan_error" in result.message
+
+
+def test_redaction_detects_private_ipv4_and_token_patterns(tmp_path: Path) -> None:
+    note = tmp_path / "security.txt"
+    note.write_text("internal=10.20.30.40 token=ghp_" + ("A" * 40), encoding="utf-8")
+    result = check_closure_readiness._check_sensitive_patterns([note])
+    assert result.passed is False
+    assert "private_ipv4" in result.message
+    assert "github_token" in result.message
+
+
+def test_redaction_target_collection_includes_bundle_images_and_jsonl(tmp_path: Path) -> None:
+    repo = _create_fake_repo(tmp_path, _complete_lineage_payload(), with_screenshot=True)
+    (repo / "results" / "data.jsonl").write_text('{"safe": true}\\n', encoding="utf-8")
+    targets = check_closure_readiness._collect_redaction_targets(repo, None)
+    relative = {path.relative_to(repo).as_posix() for path in targets}
+    assert "README.md" in relative
+    assert "docs/assets/dashboard-overview.png" in relative
+    assert "results/data.jsonl" in relative
 
 
 def _init_release_context_repo(repo: Path) -> tuple[Path, str]:
