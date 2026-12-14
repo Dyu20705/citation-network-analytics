@@ -806,7 +806,6 @@ with DAG(
                 --output-root "${EVOLUTION_ROOT}" \
                 --reports-dir "${EVOLUTION_REPORTS}" \
                 --output-format parquet \
-              --export-json \
                 --master yarn \
                 --driver-memory "${DRIVER_MEMORY}" \
                 --shuffle-partitions "${SHUFFLE_PARTITIONS}" \

@@ -190,6 +190,7 @@ def test_dag_enforces_stage_c_convergence_and_stage_d_bundle_bounds() -> None:
     assert "--demo-pointer" in dash_cmd
 
     evolution_cmd = tasks["build_evolution_outputs"].bash_command
+    assert "--export-json" not in evolution_cmd
     assert '--max-terms "${MAX_TERMS}"' in evolution_cmd
     assert '--top-k-papers "${TOP_K_PAPERS}"' in evolution_cmd
 
