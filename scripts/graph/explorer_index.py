@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote, urlparse
 
-from scripts.evolution.handoff import normalize_path, resolve_path
+from scripts.evolution.handoff import normalize_path, read_json, resolve_path
 from scripts.graph.preview import local_path, part_records, read_manifest
 from scripts.graph.run_manager import EXPECTED_REFERENCE_DIRECTION, PUBLISHABLE_STATUSES
 
@@ -199,9 +199,7 @@ def _iter_json_records(path: str):
 def _load_analytics_pointer(analytics_latest: str, expected_graph_run_id: str) -> dict[str, Any]:
     """Read and validate an optional GA-01 latest.json pointer matching `expected_graph_run_id`."""
     norm = normalize_path(analytics_latest)
-    if norm.startswith("hdfs://"):
-        raise ValueError("HDFS analytics pointer loading requires local JSONL metrics for offline SQLite indexing")
-    pointer = json.loads(local_path(norm).read_text(encoding="utf-8"))
+    pointer = read_json(norm)
     if not isinstance(pointer, dict):
         raise ValueError("Analytics pointer must be a JSON object")
     if pointer.get("status") not in {"SUCCESS", "SUCCESS_WITH_WARNINGS"}:
@@ -215,13 +213,19 @@ def _load_analytics_pointer(analytics_latest: str, expected_graph_run_id: str) -
     if not pointer.get("paper_metrics_path"):
         raise ValueError("Analytics pointer is missing paper_metrics_path")
     output_format = pointer.get("output_format", "json")
-    if output_format != "json":
+    if output_format == "json":
+        raw_metrics_path = pointer["paper_metrics_path"]
+        raw_comm_path = pointer.get("communities_path")
+    elif pointer.get("paper_metrics_json_path"):
+        raw_metrics_path = pointer["paper_metrics_json_path"]
+        raw_comm_path = pointer.get("communities_json_path")
+    else:
         raise ValueError(
             f"Offline SQLite builder supports JSONL paper_metrics (got output_format={output_format!r}); "
             "export JSONL metrics or omit --analytics-latest to index graph topology without PageRank."
         )
-    metrics_path = resolve_path(norm, pointer["paper_metrics_path"])
-    communities_path = resolve_path(norm, pointer["communities_path"]) if pointer.get("communities_path") else None
+    metrics_path = resolve_path(norm, raw_metrics_path)
+    communities_path = resolve_path(norm, raw_comm_path) if raw_comm_path else None
     return {
         "analytics_run_id": pointer["run_id"],
         "pagerank_convergence_status": pointer.get("pagerank_convergence_status", "UNKNOWN"),
@@ -275,8 +279,8 @@ def build_explorer_index(
     try:
         conn.execute("PRAGMA journal_mode = OFF")
         conn.execute("PRAGMA synchronous = OFF")
-        conn.execute("PRAGMA temp_store = MEMORY")
-        conn.execute("PRAGMA cache_size = -65536")
+        conn.execute("PRAGMA temp_store = FILE")
+        conn.execute("PRAGMA cache_size = -131072")
 
         has_fts5 = _supports_fts5(conn)
 
@@ -371,6 +375,7 @@ def build_explorer_index(
 
         if node_count != expected_nodes:
             raise ValueError(f"Ingested node count ({node_count}) does not match manifest ({expected_nodes})")
+        print(f"[explorer_index] Loaded {node_count:,} nodes", file=sys.stderr, flush=True)
 
         # 2. Stream directed edges (`citing_paper_id -> cited_paper_id`), rejecting self-loops and duplicates.
         edge_batch: list[tuple[str, str]] = []
@@ -407,6 +412,7 @@ def build_explorer_index(
 
         if edge_count != expected_edges:
             raise ValueError(f"Ingested edge count ({edge_count}) does not match manifest ({expected_edges})")
+        print(f"[explorer_index] Loaded {edge_count:,} edges", file=sys.stderr, flush=True)
 
         # 3. Verify no dangling edge endpoints exist outside canonical nodes.
         dangling_src = conn.execute(
@@ -421,14 +427,35 @@ def build_explorer_index(
             raise ValueError("Published edge has a cited_paper_id outside the node dataset")
 
         # 4. Build reverse adjacency index and compute exact degrees + global period flows inside SQLite.
+        print("[explorer_index] Building reverse edge index...", file=sys.stderr, flush=True)
         conn.execute("CREATE INDEX idx_edges_cited ON edges (cited_paper_id, citing_paper_id)")
-        conn.execute(
-            """
-            UPDATE papers
-            SET out_degree = COALESCE((SELECT COUNT(*) FROM edges e WHERE e.citing_paper_id = papers.paper_id), 0),
-                in_degree = COALESCE((SELECT COUNT(*) FROM edges e WHERE e.cited_paper_id = papers.paper_id), 0)
-            """
-        )
+        print("[explorer_index] Computing exact in/out degrees...", file=sys.stderr, flush=True)
+        if sqlite3.sqlite_version_info >= (3, 33, 0):
+            conn.execute(
+                """
+                UPDATE papers
+                SET out_degree = d.cnt
+                FROM (SELECT citing_paper_id AS paper_id, COUNT(*) AS cnt FROM edges GROUP BY citing_paper_id) AS d
+                WHERE papers.paper_id = d.paper_id
+                """
+            )
+            conn.execute(
+                """
+                UPDATE papers
+                SET in_degree = d.cnt
+                FROM (SELECT cited_paper_id AS paper_id, COUNT(*) AS cnt FROM edges GROUP BY cited_paper_id) AS d
+                WHERE papers.paper_id = d.paper_id
+                """
+            )
+        else:
+            conn.execute(
+                """
+                UPDATE papers
+                SET out_degree = COALESCE((SELECT COUNT(*) FROM edges e WHERE e.citing_paper_id = papers.paper_id), 0),
+                    in_degree = COALESCE((SELECT COUNT(*) FROM edges e WHERE e.cited_paper_id = papers.paper_id), 0)
+                """
+            )
+        conn.commit()
 
         sums = conn.execute(
             "SELECT COALESCE(SUM(in_degree), 0), COALESCE(SUM(out_degree), 0), "
@@ -440,6 +467,7 @@ def build_explorer_index(
                 f"Degree invariant mismatch: sum(in)={sum_in}, sum(out)={sum_out}, expected={expected_edges}"
             )
 
+        print("[explorer_index] Computing period citation flows...", file=sys.stderr, flush=True)
         conn.executemany(
             "INSERT INTO period_counts (period_idx, label, paper_count) VALUES (?, ?, ?)",
             [(idx, label, period_counts.get(idx, 0)) for idx, label in enumerate(PERIODS)],
@@ -503,6 +531,7 @@ def build_explorer_index(
                 communities_included = True
 
         # 6. Create query indexes and FTS5 title index.
+        print("[explorer_index] Building query & FTS5 indexes...", file=sys.stderr, flush=True)
         conn.execute("CREATE INDEX idx_papers_in_degree ON papers (in_degree DESC, paper_id ASC)")
         conn.execute("CREATE INDEX idx_papers_title_lower ON papers (title_lower)")
         if has_fts5:

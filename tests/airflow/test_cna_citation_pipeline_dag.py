@@ -120,6 +120,7 @@ def test_dag_topology_concurrency_and_spark_pool() -> None:
         "build_and_validate_graph",
         "compute_graph_metrics",
         "build_evolution_outputs",
+        "build_graph_explorer_index",
         "dashboard_readiness_check",
         "publish_run_lineage_summary",
     ]
@@ -179,6 +180,14 @@ def test_dag_enforces_stage_c_convergence_and_stage_d_bundle_bounds() -> None:
 
     analytics_cmd = tasks["compute_graph_metrics"].bash_command
     assert "--strict-convergence" in analytics_cmd
+    assert "--export-json" in analytics_cmd
+
+    index_cmd = tasks["build_graph_explorer_index"].bash_command
+    assert "scripts.graph.explorer_index" in index_cmd
+    assert "explorer_index.sqlite" in index_cmd
+
+    dash_cmd = tasks["dashboard_readiness_check"].bash_command
+    assert "--demo-pointer" in dash_cmd
 
     evolution_cmd = tasks["build_evolution_outputs"].bash_command
     assert '--max-terms "${MAX_TERMS}"' in evolution_cmd

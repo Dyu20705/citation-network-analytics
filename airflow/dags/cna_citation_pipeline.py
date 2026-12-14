@@ -41,6 +41,7 @@ _INT_PARAM_BOUNDS: dict[str, tuple[int, int | None]] = {
     "min_term_papers": (1, None),
     "max_terms": (1, 500),
     "top_k_papers": (1, 50),
+    "max_bundle_bytes": (16 * 1024 * 1024, 128 * 1024 * 1024),
     "max_disk_pct": (50, 95),
 }
 
@@ -105,6 +106,7 @@ COMMON_PARAM_ENV: dict[str, str] = {
     "MIN_TERM_PAPERS": "{{ params.min_term_papers }}",
     "MAX_TERMS": "{{ params.max_terms }}",
     "TOP_K_PAPERS": "{{ params.top_k_papers }}",
+    "MAX_BUNDLE_BYTES": "{{ params.max_bundle_bytes }}",
     "MAX_DISK_PCT": "{{ params.max_disk_pct }}",
 }
 
@@ -322,6 +324,13 @@ with DAG(
             maximum=50,
             description="Top-K representative papers per scope/year in Stage D dashboard bundle.",
         ),
+        "max_bundle_bytes": Param(
+            33554432,
+            type="integer",
+            minimum=16777216,
+            maximum=134217728,
+            description="Maximum Stage D dashboard_bundle.json size in bytes (32 MiB default supports full 3.08M corpus).",
+        ),
         "max_disk_pct": Param(
             80,
             type="integer",
@@ -426,7 +435,7 @@ with DAG(
         task_id="prepare_canonical_data",
         retries=1,
         retry_delay=timedelta(minutes=2),
-        execution_timeout=timedelta(minutes=30),
+        execution_timeout=timedelta(minutes=90),
         do_xcom_push=True,
         env={
             **COMMON_PARAM_ENV,
@@ -486,7 +495,7 @@ with DAG(
     t_verify_publish_handoff = BashOperator(
         task_id="verify_and_publish_handoff",
         retries=0,
-        execution_timeout=timedelta(minutes=10),
+        execution_timeout=timedelta(minutes=20),
         do_xcom_push=True,
         env={
             **COMMON_PARAM_ENV,
@@ -570,6 +579,10 @@ with DAG(
 
             hdfs dfs -test -e "${HANDOFF_MANIFEST}"
 
+            if [ "${INGEST_MODE}" != "reuse_existing_manifest" ] && [ -n "${LOCAL_HANDOFF}" ] && [ -d "${LOCAL_HANDOFF}" ]; then
+              rm -rf "${LOCAL_HANDOFF}"
+            fi
+
             python - <<'PY' "${HANDOFF_ID}" "${HANDOFF_MANIFEST}" "${SUMMARY_JSON}"
             import json, sys
             out = json.loads(sys.argv[3])
@@ -586,7 +599,7 @@ with DAG(
         pool="spark_pool",
         retries=1,
         retry_delay=timedelta(minutes=2),
-        execution_timeout=timedelta(minutes=45),
+        execution_timeout=timedelta(minutes=90),
         do_xcom_push=True,
         env={
             **COMMON_PARAM_ENV,
@@ -662,7 +675,7 @@ with DAG(
         pool="spark_pool",
         retries=1,
         retry_delay=timedelta(minutes=2),
-        execution_timeout=timedelta(minutes=45),
+        execution_timeout=timedelta(minutes=90),
         do_xcom_push=True,
         env={
             **COMMON_PARAM_ENV,
@@ -700,6 +713,7 @@ with DAG(
               --output-root "${ANALYTICS_ROOT}" \
               --reports-dir "${ANALYTICS_REPORTS}" \
               --output-format parquet \
+              --export-json \
               --driver-memory "${DRIVER_MEMORY}" \
               --shuffle-partitions "${SHUFFLE_PARTITIONS}" \
               --max-iter "${PAGERANK_MAX_ITER}" \
@@ -737,6 +751,7 @@ with DAG(
                 "analytics_run_id": ptr.get("run_id"),
                 "analytics_latest": latest_path,
                 "paper_metrics_path": ptr.get("paper_metrics_path"),
+                "paper_metrics_json_path": ptr.get("paper_metrics_json_path"),
                 "status": ptr.get("status"),
                 "pagerank_convergence_status": ptr.get("pagerank_convergence_status"),
                 "node_count": ptr.get("node_count"),
@@ -754,7 +769,7 @@ with DAG(
         pool="spark_pool",
         retries=1,
         retry_delay=timedelta(minutes=2),
-        execution_timeout=timedelta(minutes=45),
+        execution_timeout=timedelta(minutes=150),
         do_xcom_push=True,
         env={
             **COMMON_PARAM_ENV,
@@ -791,12 +806,14 @@ with DAG(
                 --output-root "${EVOLUTION_ROOT}" \
                 --reports-dir "${EVOLUTION_REPORTS}" \
                 --output-format parquet \
+              --export-json \
                 --master yarn \
                 --driver-memory "${DRIVER_MEMORY}" \
                 --shuffle-partitions "${SHUFFLE_PARTITIONS}" \
                 --min-term-papers "${MIN_TERM_PAPERS}" \
                 --max-terms "${MAX_TERMS}" \
                 --top-k-papers "${TOP_K_PAPERS}" \
+                --max-bundle-bytes "${MAX_BUNDLE_BYTES}" \
                 --run-id "${EVOLUTION_RUN_ID}" \
                 2> "${LOG_FILE}"
             )"
@@ -848,6 +865,81 @@ with DAG(
         ),
     )
 
+    t_build_graph_index = BashOperator(
+        task_id="build_graph_explorer_index",
+        retries=1,
+        retry_delay=timedelta(minutes=2),
+        execution_timeout=timedelta(minutes=90),
+        do_xcom_push=True,
+        env={
+            **COMMON_PARAM_ENV,
+            "PREFLIGHT_JSON": '{{ ti.xcom_pull(task_ids="preflight_check") }}',
+            "GRAPH_JSON": '{{ ti.xcom_pull(task_ids="build_and_validate_graph") }}',
+            "ANALYTICS_JSON": '{{ ti.xcom_pull(task_ids="compute_graph_metrics") }}',
+        },
+        bash_command=COMMON_ENV_PREAMBLE
+        + dedent(
+            """\
+            eval "$(python - <<'PY' "${GRAPH_JSON}" "${ANALYTICS_JSON}"
+            import json, shlex, sys
+            gr = json.loads(sys.argv[1])
+            an = json.loads(sys.argv[2])
+            print(f"GRAPH_RUN_ID={shlex.quote(gr['graph_run_id'])}")
+            print(f"GRAPH_MANIFEST={shlex.quote(gr['graph_manifest'])}")
+            print(f"ANALYTICS_RUN_ID={shlex.quote(an['analytics_run_id'])}")
+            print(f"ANALYTICS_LATEST={shlex.quote(an['analytics_latest'])}")
+            PY
+            )"
+
+            DASHBOARD_DIR="${SHARED_ROOT}/dashboard"
+            RUN_INDEX_DIR="${DASHBOARD_DIR}/runs/${GRAPH_RUN_ID}/${ANALYTICS_RUN_ID}"
+            GRAPH_INDEX_PATH="${RUN_INDEX_DIR}/explorer_index.sqlite"
+            LATEST_INDEX_PATH="${DASHBOARD_DIR}/explorer_index.sqlite"
+            LOG_FILE="${RUN_INDEX_DIR}/explorer_index.log"
+            mkdir -p "${RUN_INDEX_DIR}"
+
+            if [ ! -f "${GRAPH_INDEX_PATH}" ]; then
+              python -m scripts.graph.explorer_index \
+                --graph-manifest "${GRAPH_MANIFEST}" \
+                --analytics-latest "${ANALYTICS_LATEST}" \
+                --output "${GRAPH_INDEX_PATH}" \
+                2>&1 | tee "${LOG_FILE}" >&2
+            else
+              echo "Reusing existing immutable SQLite index: ${GRAPH_INDEX_PATH}" | tee "${LOG_FILE}" >&2
+            fi
+
+            CHECK_JSON="$(python -m scripts.graph.explorer_index --check "${GRAPH_INDEX_PATH}")"
+
+            ln -sfn "${GRAPH_INDEX_PATH}" "${LATEST_INDEX_PATH}.tmp"
+            mv -Tf "${LATEST_INDEX_PATH}.tmp" "${LATEST_INDEX_PATH}"
+
+            python - <<'PY' "${CHECK_JSON}" "${GRAPH_INDEX_PATH}" "${LATEST_INDEX_PATH}" "${GRAPH_RUN_ID}" "${ANALYTICS_RUN_ID}" "${LOG_FILE}"
+            import json, sys
+            meta = json.loads(sys.argv[1])
+            index_path, latest_path, expected_graph, expected_analytics, log_file = sys.argv[2:7]
+            if not meta.get("available"):
+                print("ERROR: Graph Explorer SQLite index is not available after build.", file=sys.stderr)
+                sys.exit(2)
+            if meta.get("graph_run_id") != expected_graph:
+                print(f"ERROR: SQLite graph_run_id={meta.get('graph_run_id')!r} != {expected_graph!r}", file=sys.stderr)
+                sys.exit(2)
+            if meta.get("analytics_run_id") != expected_analytics:
+                print(f"ERROR: SQLite analytics_run_id={meta.get('analytics_run_id')!r} != {expected_analytics!r}", file=sys.stderr)
+                sys.exit(2)
+            print(json.dumps({
+                "graph_index_path": index_path,
+                "latest_graph_index_path": latest_path,
+                "graph_run_id": meta.get("graph_run_id"),
+                "analytics_run_id": meta.get("analytics_run_id"),
+                "node_count": meta.get("node_count"),
+                "edge_count": meta.get("edge_count"),
+                "log_file": log_file,
+            }))
+            PY
+            """
+        ),
+    )
+
     t_dashboard_check = BashOperator(
         task_id="dashboard_readiness_check",
         retries=0,
@@ -855,24 +947,72 @@ with DAG(
         do_xcom_push=True,
         env={
             **COMMON_PARAM_ENV,
+            "PREFLIGHT_JSON": '{{ ti.xcom_pull(task_ids="preflight_check") }}',
             "EVOLUTION_JSON": '{{ ti.xcom_pull(task_ids="build_evolution_outputs") }}',
+            "GRAPH_INDEX_JSON": '{{ ti.xcom_pull(task_ids="build_graph_explorer_index") }}',
         },
         bash_command=COMMON_ENV_PREAMBLE
         + dedent(
             """\
-            EVOLUTION_MANIFEST="$(python - <<'PY' "${EVOLUTION_JSON}"
-            import json, sys
-            print(json.loads(sys.argv[1])["evolution_manifest"])
+            eval "$(python - <<'PY' "${PREFLIGHT_JSON}" "${EVOLUTION_JSON}" "${GRAPH_INDEX_JSON}"
+            import json, shlex, sys
+            pf = json.loads(sys.argv[1])
+            ev = json.loads(sys.argv[2])
+            gi = json.loads(sys.argv[3])
+            print(f"HDFS_URI={shlex.quote(pf['hdfs_uri'])}")
+            print(f"EVOLUTION_RUN_ID={shlex.quote(ev['evolution_run_id'])}")
+            print(f"EVOLUTION_MANIFEST={shlex.quote(ev['evolution_manifest'])}")
+            print(f"GRAPH_RUN_ID={shlex.quote(gi['graph_run_id'])}")
+            print(f"ANALYTICS_RUN_ID={shlex.quote(gi['analytics_run_id'])}")
+            print(f"GRAPH_INDEX_PATH={shlex.quote(gi['graph_index_path'])}")
+            print(f"LATEST_GRAPH_INDEX_PATH={shlex.quote(gi['latest_graph_index_path'])}")
             PY
             )"
 
             python -m scripts.evolution.dashboard \
               --check \
-              --manifest "${EVOLUTION_MANIFEST}" >&2
+              --manifest "${EVOLUTION_MANIFEST}" \
+              --graph-index "${GRAPH_INDEX_PATH}" >&2
 
-            python - <<'PY' "${EVOLUTION_MANIFEST}"
+            DASHBOARD_DIR="${SHARED_ROOT}/dashboard"
+            LATEST_DEMO_POINTER="${DASHBOARD_DIR}/latest_demo.json"
+            TMP_DEMO_POINTER="${DASHBOARD_DIR}/.latest_demo.json.tmp"
+            mkdir -p "${DASHBOARD_DIR}"
+
+            python - <<'PY' "${TMP_DEMO_POINTER}" "${HDFS_URI}${HDFS_ROOT}/evolution/latest.json" "${EVOLUTION_MANIFEST}" "${GRAPH_INDEX_PATH}" "${LATEST_GRAPH_INDEX_PATH}" "${GRAPH_RUN_ID}" "${ANALYTICS_RUN_ID}" "${EVOLUTION_RUN_ID}"
             import json, sys
-            print(json.dumps({"dashboard_check": "PASS", "evolution_manifest": sys.argv[1]}))
+            from datetime import datetime, timezone
+
+            tmp_path, evo_latest, evo_manifest, graph_idx, latest_idx, graph_id, analytics_id, evo_id = sys.argv[1:9]
+            payload = {
+                "updated_at_utc": datetime.now(timezone.utc).isoformat(),
+                "graph_run_id": graph_id,
+                "analytics_run_id": analytics_id,
+                "evolution_run_id": evo_id,
+                "evolution_latest": evo_latest,
+                "evolution_manifest": evo_manifest,
+                "graph_index": graph_idx,
+                "latest_graph_index": latest_idx,
+            }
+            with open(tmp_path, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh, indent=2, ensure_ascii=False)
+            PY
+
+            mv -f "${TMP_DEMO_POINTER}" "${LATEST_DEMO_POINTER}"
+
+            python -m scripts.evolution.dashboard \
+              --check \
+              --demo-pointer "${LATEST_DEMO_POINTER}" >&2
+
+            python - <<'PY' "${EVOLUTION_MANIFEST}" "${GRAPH_INDEX_PATH}" "${LATEST_GRAPH_INDEX_PATH}" "${LATEST_DEMO_POINTER}"
+            import json, sys
+            print(json.dumps({
+                "dashboard_check": "PASS",
+                "evolution_manifest": sys.argv[1],
+                "graph_index_path": sys.argv[2],
+                "latest_graph_index_path": sys.argv[3],
+                "latest_demo_pointer": sys.argv[4],
+            }))
             PY
             """
         ),
@@ -940,6 +1080,7 @@ with DAG(
         >> t_build_graph
         >> t_graph_analytics
         >> t_evolution
+        >> t_build_graph_index
         >> t_dashboard_check
         >> t_lineage_summary
     )

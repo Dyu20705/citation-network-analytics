@@ -267,6 +267,7 @@ def main(argv=None):
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--manifest")
     source.add_argument("--latest")
+    source.add_argument("--demo-pointer", help="Path to latest_demo.json pointer (loads evolution + graph_index)")
     source.add_argument("--repo-root", help="Git checkout containing committed reports (default: this repository)")
     parser.add_argument(
         "--graph-index",
@@ -278,14 +279,25 @@ def main(argv=None):
     args = parser.parse_args(argv)
     graph_store = None
     try:
-        if args.latest:
+        graph_index_path = args.graph_index
+        if args.demo_pointer:
+            demo_ptr = read_json(args.demo_pointer)
+            if demo_ptr.get("evolution_manifest"):
+                store = EvolutionDataStore(demo_ptr["evolution_manifest"])
+            elif demo_ptr.get("evolution_latest"):
+                store = EvolutionDataStore.from_latest(demo_ptr["evolution_latest"])
+            else:
+                raise ValueError("Demo pointer missing evolution_manifest and evolution_latest")
+            if not graph_index_path:
+                graph_index_path = demo_ptr.get("graph_index") or demo_ptr.get("latest_graph_index")
+        elif args.latest:
             store = EvolutionDataStore.from_latest(args.latest)
         elif args.manifest:
             store = EvolutionDataStore(args.manifest)
         else:
             store = RepositoryReportStore(args.repo_root)
-        if args.graph_index:
-            graph_store = GraphExplorerStore(args.graph_index)
+        if graph_index_path:
+            graph_store = GraphExplorerStore(graph_index_path)
         if args.check:
             suffix = f" · graph_index={graph_store.meta()['graph_run_id']}" if graph_store else ""
             print(f"Ready: {store.manifest['run_id']}{suffix}")

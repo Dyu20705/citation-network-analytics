@@ -450,6 +450,45 @@ def test_cli_build_and_check_and_http_endpoints(tmp_path):
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
+
+
+def test_build_with_parquet_analytics_and_exported_json_sidecar(tmp_path):
+    run_dir = _write_published_run(tmp_path)
+    metrics_json_dir = tmp_path / "analytics" / "runs" / "ga-run-json-1" / "paper_metrics_json"
+    metrics_json_dir.mkdir(parents=True)
+    (metrics_json_dir / "part-00000.json").write_text(
+        json.dumps({"paper_id": "p-center", "pagerank": 0.42}) + "\n",
+        encoding="utf-8",
+    )
+    latest_path = tmp_path / "analytics" / "latest.json"
+    latest_path.write_text(
+        json.dumps(
+            {
+                "run_id": "ga-run-json-1",
+                "source_run_id": run_dir.name.replace("run_id=", ""),
+                "status": "SUCCESS",
+                "output_format": "parquet",
+                "pagerank_convergence_status": "CONVERGED",
+                "paper_metrics_path": "../runs/ga-run-json-1/paper_metrics",
+                "paper_metrics_json_path": "runs/ga-run-json-1/paper_metrics_json",
+            }
+        ),
+        encoding="utf-8",
+    )
+    idx_path = tmp_path / "explorer_parquet_sidecar.sqlite"
+    summary = build_explorer_index(
+        idx_path,
+        run_dir=str(run_dir),
+        analytics_latest=str(latest_path),
+    )
+    assert summary["analytics_run_id"] == "ga-run-json-1"
+    store = GraphExplorerStore(idx_path)
+    try:
+        paper = store.paper({"paper_id": "p-center"})
+        assert paper["paper"]["pagerank"] == pytest.approx(0.42)
+    finally:
+        store.close()
+
         graph_store.close()
 
 
@@ -471,3 +510,42 @@ def test_http_unattached_graph_explorer_returns_honest_503():
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
+
+
+def test_build_with_parquet_analytics_and_exported_json_sidecar(tmp_path):
+    run_dir = _write_published_run(tmp_path)
+    metrics_json_dir = tmp_path / "analytics" / "runs" / "ga-run-json-1" / "paper_metrics_json"
+    metrics_json_dir.mkdir(parents=True)
+    (metrics_json_dir / "part-00000.json").write_text(
+        json.dumps({"paper_id": "p-center", "pagerank": 0.42}) + "\n",
+        encoding="utf-8",
+    )
+    latest_path = tmp_path / "analytics" / "latest.json"
+    latest_path.write_text(
+        json.dumps(
+            {
+                "run_id": "ga-run-json-1",
+                "source_run_id": run_dir.name.replace("run_id=", ""),
+                "status": "SUCCESS",
+                "output_format": "parquet",
+                "pagerank_convergence_status": "CONVERGED",
+                "paper_metrics_path": "../runs/ga-run-json-1/paper_metrics",
+                "paper_metrics_json_path": "runs/ga-run-json-1/paper_metrics_json",
+            }
+        ),
+        encoding="utf-8",
+    )
+    idx_path = tmp_path / "explorer_parquet_sidecar.sqlite"
+    summary = build_explorer_index(
+        idx_path,
+        run_dir=str(run_dir),
+        analytics_latest=str(latest_path),
+    )
+    assert summary["analytics_run_id"] == "ga-run-json-1"
+    store = GraphExplorerStore(idx_path)
+    try:
+        paper = store.paper({"paper_id": "p-center"})
+        assert paper["paper"]["pagerank"] == pytest.approx(0.42)
+    finally:
+        store.close()
+

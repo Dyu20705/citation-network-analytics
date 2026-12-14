@@ -153,3 +153,46 @@ def test_http_ui_and_invalid_combination(handoff):
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
+
+
+def test_demo_pointer_check_loads_evolution_and_graph_index(handoff, tmp_path, capsys):
+    from scripts.evolution.dashboard import main as dashboard_main
+    from scripts.graph.explorer_index import build_explorer_index
+
+    graph_run = tmp_path / "runs" / "run_id=graph-run-1"
+    (graph_run / "manifest").mkdir(parents=True)
+    (graph_run / "nodes").mkdir()
+    (graph_run / "edges" / "internal").mkdir(parents=True)
+    (graph_run / "nodes" / "part-00000.json").write_text(
+        json.dumps({"paper_id": "p1", "title": "Alpha", "year": 2020}) + "\n",
+        encoding="utf-8",
+    )
+    (graph_run / "edges" / "internal" / "part-00000.json").write_text("", encoding="utf-8")
+    (graph_run / "manifest" / "graph_manifest.json").write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0.0",
+                "graph_contract_version": "1.0.0",
+                "data_contract_version": "1.0.0",
+                "run_id": "graph-run-1",
+                "validation_status": "SUCCESS",
+                "reference_direction_status": "RESOLVED",
+                "reference_direction_convention": "citing_paper_id -> cited_paper_id",
+                "counts": {"node_count": 1, "published_edge_count": 0},
+                "outputs": {"nodes_path": "nodes", "edges_path": "edges/internal"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    idx_path = tmp_path / "explorer_index.sqlite"
+    build_explorer_index(idx_path, run_dir=str(graph_run))
+
+    demo_pointer = tmp_path / "latest_demo.json"
+    demo_pointer.write_text(
+        json.dumps({"evolution_manifest": str(handoff[0]), "graph_index": str(idx_path)}),
+        encoding="utf-8",
+    )
+    assert dashboard_main(["--check", "--demo-pointer", str(demo_pointer)]) == 0
+    out = capsys.readouterr().out
+    assert "graph_index=graph-run-1" in out
+

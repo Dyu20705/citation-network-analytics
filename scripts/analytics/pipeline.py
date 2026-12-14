@@ -57,6 +57,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default="parquet",
         help="Output format for paper_metrics (default: parquet).",
     )
+    parser.add_argument(
+        "--export-json",
+        action="store_true",
+        help="Also write JSONL paper_metrics_json alongside parquet for offline SQLite indexing.",
+    )
     parser.add_argument("--damping", type=float, default=0.85, help="PageRank damping factor (default: 0.85).")
     parser.add_argument("--max-iter", type=int, default=100, help="PageRank max iterations (default: 100).")
     parser.add_argument("--tol", type=float, default=1e-6, help="PageRank L1 convergence tolerance (default: 1e-6).")
@@ -246,9 +251,12 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
     output_fs = filesystem_for_path(output_root, spark)
     staging_root = output_fs.join(output_root, "_staging", run_id)
     staging_metrics = output_fs.join(staging_root, "paper_metrics")
+    staging_metrics_json = output_fs.join(staging_root, "paper_metrics_json")
     run_root = output_fs.join(output_root, "runs", run_id)
     final_metrics = output_fs.join(run_root, "paper_metrics")
+    final_metrics_json = output_fs.join(run_root, "paper_metrics_json")
     final_communities = output_fs.join(run_root, "communities")
+    final_communities_json = output_fs.join(run_root, "communities_json")
     latest_pointer_path = output_fs.join(output_root, "latest.json")
     reports_dir.mkdir(parents=True, exist_ok=True)
     degree_df = None
@@ -326,9 +334,13 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
         # Ghi ra vùng staging và đối chiếu số dòng TRƯỚC khi công bố.
         output_fs.make_directories(output_fs.parent(staging_metrics))
         staging_metrics_uri = _to_spark_uri(staging_metrics, spark)
+        exported_json = False
         if args.output_format == "parquet":
             paper_metrics_df.write.mode("overwrite").parquet(staging_metrics_uri)
             written_count = spark.read.parquet(staging_metrics_uri).count()
+            if getattr(args, "export_json", False):
+                paper_metrics_df.write.mode("overwrite").json(_to_spark_uri(staging_metrics_json, spark))
+                exported_json = True
         else:
             paper_metrics_df.write.mode("overwrite").json(staging_metrics_uri)
             written_count = spark.read.json(staging_metrics_uri).count()
@@ -355,6 +367,7 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
         # P1: Phát hiện cộng đồng Label Propagation tùy chọn (không chặn pipeline nếu lỗi).
         p1_status: dict[str, Any] = {"executed": False, "status": "SKIPPED", "reason": "Not requested (--run-p1-lpa not set)"}
         staging_comm: str | None = None
+        exported_comm_json = False
         if args.run_p1_lpa:
             t_lpa = time.monotonic()
             try:
@@ -365,6 +378,10 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
                 staging_comm_uri = _to_spark_uri(staging_comm, spark)
                 if args.output_format == "parquet":
                     comm_df.write.mode("overwrite").parquet(staging_comm_uri)
+                    if getattr(args, "export_json", False):
+                        staging_comm_json = output_fs.join(staging_root, "communities_json")
+                        comm_df.write.mode("overwrite").json(_to_spark_uri(staging_comm_json, spark))
+                        exported_comm_json = True
                 else:
                     comm_df.write.mode("overwrite").json(staging_comm_uri)
                 p1_status = {
@@ -452,7 +469,9 @@ def run_analytics(args: argparse.Namespace, spark: SparkSession | None = None) -
                 "status": job_status,
                 "pagerank_convergence_status": pr_meta["convergence_status"],
                 "paper_metrics_path": final_metrics,
+                "paper_metrics_json_path": final_metrics_json if exported_json else None,
                 "communities_path": final_communities if staging_comm is not None else None,
+                "communities_json_path": final_communities_json if exported_comm_json else None,
                 "output_format": args.output_format,
                 "node_count": node_count,
                 "edge_count": edge_count,
