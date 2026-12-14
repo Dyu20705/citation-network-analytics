@@ -1,0 +1,1515 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Citation Network Atlas — Toàn bộ đồ thị 6.55 GB</title>
+  <style>
+    :root {
+      --bg-0: #050814;
+      --bg-1: #0b1123;
+      --bg-2: #111932;
+      --bg-glass: rgba(11, 17, 35, 0.84);
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.30);
+      --text-1: #f1f5f9;
+      --text-2: #cbd5e1;
+      --text-3: #8a9bb5;
+      --accent: #38bdf8;
+      --accent-2: #a855f7;
+      --citing: #fbbf24;
+      --cited: #22d3ee;
+      --good: #34d399;
+      --radius: 12px;
+      --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: var(--bg-0); color: var(--text-1);
+      font-family: var(--font-sans); overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Header */
+    .topbar {
+      height: 58px; display: flex; align-items: center; justify-content: space-between;
+      padding: 0 18px; gap: 14px;
+      background: linear-gradient(180deg, rgba(11,17,35,0.98), rgba(7,11,24,0.94));
+      border-bottom: 1px solid var(--border);
+      position: relative; z-index: 30;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .brand-dot {
+      width: 30px; height: 30px; border-radius: 9px; flex: 0 0 auto;
+      background: radial-gradient(circle at 30% 30%, #38bdf8, #6366f1 55%, #ec4899);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.45);
+      display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #040814;
+    }
+    .brand-text h1 {
+      margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap;
+    }
+    .brand-sub {
+      font-size: 11.5px; color: var(--text-3); display: flex; gap: 8px; flex-wrap: wrap;
+      font-family: var(--font-mono);
+    }
+    .brand-sub strong { color: var(--text-2); font-weight: 600; }
+
+    .nav-tabs {
+      display: flex; gap: 4px; background: rgba(255,255,255,0.04);
+      padding: 4px; border-radius: 10px; border: 1px solid var(--border);
+    }
+    .nav-tab {
+      border: 0; background: transparent; color: var(--text-2);
+      padding: 7px 13px; border-radius: 7px; font-size: 12.5px; font-weight: 600;
+      cursor: pointer; transition: all 0.16s ease; white-space: nowrap;
+    }
+    .nav-tab:hover { color: var(--text-1); background: rgba(255,255,255,0.06); }
+    .nav-tab.active {
+      background: linear-gradient(135deg, rgba(56,189,248,0.22), rgba(168,85,247,0.22));
+      color: #fff; box-shadow: inset 0 0 0 1px rgba(56,189,248,0.45);
+    }
+
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .pill-badge {
+      font-size: 11px; font-family: var(--font-mono); padding: 4px 9px;
+      border-radius: 999px; border: 1px solid rgba(52,211,153,0.35);
+      background: rgba(52,211,153,0.10); color: var(--good); white-space: nowrap;
+    }
+    .btn {
+      border: 1px solid var(--border-strong); background: rgba(255,255,255,0.05);
+      color: var(--text-1); padding: 6px 11px; border-radius: 8px;
+      font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 6px; transition: 0.15s ease;
+    }
+    .btn:hover { background: rgba(56,189,248,0.16); border-color: rgba(56,189,248,0.5); }
+
+    /* Main Workspace */
+    .workspace {
+      position: relative; width: 100%; height: calc(100vh - 58px);
+      display: flex; overflow: hidden;
+    }
+
+    /* Map View Container */
+    .map-shell {
+      position: relative; flex: 1 1 auto; display: flex; width: 100%; height: 100%;
+    }
+    .map-shell.hidden, .analytics-shell.hidden { display: none; }
+
+    /* Left Sidebar */
+    .sidebar {
+      width: 320px; flex: 0 0 320px; height: 100%;
+      background: var(--bg-glass); backdrop-filter: blur(16px);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; z-index: 20;
+      transition: transform 0.2s ease, width 0.2s ease;
+    }
+    .sidebar.collapsed { width: 0; flex-basis: 0; overflow: hidden; border-right: 0; }
+    .sidebar-inner {
+      padding: 14px; overflow-y: auto; flex: 1 1 auto; display: flex; flex-direction: column; gap: 14px;
+    }
+    .sidebar-inner::-webkit-scrollbar, .inspector-body::-webkit-scrollbar, .analytics-shell::-webkit-scrollbar {
+      width: 6px; height: 6px;
+    }
+    .sidebar-inner::-webkit-scrollbar-thumb, .inspector-body::-webkit-scrollbar-thumb, .analytics-shell::-webkit-scrollbar-thumb {
+      background: rgba(148,163,184,0.25); border-radius: 3px;
+    }
+
+    .panel-card {
+      background: rgba(17, 25, 50, 0.65); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 12px;
+    }
+    .panel-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--text-3); margin: 0 0 9px 0; display: flex; justify-content: space-between; align-items: center;
+    }
+
+    /* Search */
+    .search-wrap { position: relative; }
+    .search-input {
+      width: 100%; padding: 8px 11px; border-radius: 8px;
+      border: 1px solid var(--border-strong); background: rgba(5,8,20,0.8);
+      color: var(--text-1); font-size: 12.5px; outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56,189,248,0.18); }
+    .search-results {
+      margin-top: 6px; max-height: 220px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .search-item {
+      padding: 7px 9px; border-radius: 8px; background: rgba(255,255,255,0.03);
+      border: 1px solid transparent; cursor: pointer; text-align: left; color: var(--text-1);
+      transition: 0.12s ease;
+    }
+    .search-item:hover { background: rgba(56,189,248,0.14); border-color: rgba(56,189,248,0.35); }
+    .search-item-title { font-size: 12px; font-weight: 600; line-height: 1.3; margin-bottom: 2px; }
+    .search-item-meta { font-size: 10.5px; color: var(--text-3); font-family: var(--font-mono); }
+
+    /* Controls */
+    .control-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12px; color: var(--text-2); padding: 4px 0;
+    }
+    .control-row label { display: flex; align-items: center; gap: 7px; cursor: pointer; }
+    .control-row input[type="checkbox"] { accent-color: var(--accent); width: 14px; height: 14px; }
+    .slider-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .slider-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+    .slider-val { font-family: var(--font-mono); font-size: 11px; color: var(--text-3); width: 34px; text-align: right; }
+
+    /* Domain Legend */
+    .domain-list { display: flex; flex-direction: column; gap: 4px; }
+    .domain-item {
+      display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px;
+      cursor: pointer; border: 1px solid transparent; transition: 0.14s ease;
+      background: rgba(255,255,255,0.02);
+    }
+    .domain-item:hover { background: rgba(255,255,255,0.06); }
+    .domain-item.active {
+      background: rgba(56,189,248,0.14); border-color: rgba(56,189,248,0.45);
+    }
+    .swatch {
+      width: 11px; height: 11px; border-radius: 50%; flex: 0 0 auto;
+      box-shadow: 0 0 8px currentColor;
+    }
+    .domain-info { flex: 1; min-width: 0; }
+    .domain-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .domain-sub { font-size: 10.5px; color: var(--text-3); font-family: var(--font-mono); }
+
+    /* Viewport Canvas */
+    .viewport {
+      position: relative; flex: 1 1 auto; height: 100%; overflow: hidden;
+      background: radial-gradient(circle at center, #091026 0%, #050814 70%);
+      cursor: grab;
+    }
+    .viewport.dragging { cursor: grabbing; }
+    #mapCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+    /* Floating Map HUD */
+    .hud-top-left {
+      position: absolute; top: 14px; left: 14px; z-index: 15; display: flex; gap: 8px; align-items: center;
+    }
+    .hud-chip {
+      background: var(--bg-glass); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 9px; padding: 6px 11px;
+      font-size: 11.5px; color: var(--text-2); display: flex; align-items: center; gap: 8px;
+    }
+    .hud-bottom-left {
+      position: absolute; bottom: 14px; left: 14px; z-index: 15; display: flex; flex-direction: column; gap: 6px;
+      max-width: 440px; pointer-events: none;
+    }
+    .hud-note {
+      background: rgba(5, 8, 20, 0.78); backdrop-filter: blur(10px);
+      border: 1px solid var(--border); border-radius: 9px; padding: 8px 12px;
+      font-size: 11.5px; color: var(--text-2); line-height: 1.45;
+    }
+    .hud-note strong { color: #fff; }
+
+    .zoom-controls {
+      position: absolute; bottom: 16px; right: 16px; z-index: 15;
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    .zoom-btn {
+      width: 36px; height: 36px; border-radius: 9px;
+      border: 1px solid var(--border-strong); background: var(--bg-glass);
+      color: var(--text-1); font-size: 16px; font-weight: 700; cursor: pointer;
+      backdrop-filter: blur(10px); display: grid; place-items: center;
+    }
+    .zoom-btn:hover { background: rgba(56,189,248,0.22); border-color: var(--accent); }
+    .zoom-readout {
+      font-family: var(--font-mono); font-size: 10.5px; text-align: center; color: var(--text-3);
+      background: var(--bg-glass); border: 1px solid var(--border); border-radius: 7px; padding: 3px 5px;
+    }
+
+    /* Right Inspector Drawer */
+    .inspector {
+      width: 360px; flex: 0 0 360px; height: 100%;
+      background: var(--bg-glass); backdrop-filter: blur(18px);
+      border-left: 1px solid var(--border);
+      display: flex; flex-direction: column; z-index: 20;
+    }
+    .inspector.hidden { display: none; }
+    .inspector-head {
+      padding: 13px 15px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .inspector-head h2 { margin: 0; font-size: 13.5px; font-weight: 700; }
+    .inspector-body { padding: 14px 15px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 13px; }
+    .kv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .kv-box {
+      background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+      border-radius: 9px; padding: 8px 10px;
+    }
+    .kv-label { font-size: 10.5px; color: var(--text-3); margin-bottom: 3px; }
+    .kv-val { font-size: 14px; font-weight: 700; font-family: var(--font-mono); color: var(--text-1); }
+
+    .neighbor-list { display: flex; flex-direction: column; gap: 5px; }
+    .neighbor-item {
+      padding: 7px 9px; border-radius: 8px; background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border); cursor: pointer; text-align: left; color: var(--text-1);
+    }
+    .neighbor-item:hover { border-color: var(--accent); background: rgba(56,189,248,0.12); }
+
+    /* Tooltip */
+    .tooltip {
+      position: fixed; z-index: 50; pointer-events: none;
+      max-width: 340px; padding: 9px 12px; border-radius: 9px;
+      background: rgba(6, 10, 24, 0.95); border: 1px solid rgba(56,189,248,0.45);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.55); font-size: 12px; color: var(--text-1);
+      display: none;
+    }
+    .tooltip.visible { display: block; }
+    .tooltip-title { font-weight: 700; margin-bottom: 4px; line-height: 1.3; }
+    .tooltip-meta { font-size: 11px; color: var(--text-3); font-family: var(--font-mono); line-height: 1.45; }
+
+    /* Analytics Shell */
+    .analytics-shell {
+      flex: 1 1 auto; width: 100%; height: 100%; overflow-y: auto;
+      padding: 20px 24px 48px; background: radial-gradient(circle at top, #0d1630 0%, #050814 55%);
+    }
+    .kpi-strip {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px; margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: rgba(17, 25, 50, 0.72); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px 16px;
+    }
+    .kpi-card .k-label { font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; }
+    .kpi-card .k-val { font-size: 22px; font-weight: 800; font-family: var(--font-mono); margin-top: 5px; color: #fff; }
+    .kpi-card .k-sub { font-size: 11.5px; color: var(--text-3); margin-top: 3px; }
+
+    .analytics-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px;
+    }
+    @media (max-width: 1120px) { .analytics-grid { grid-template-columns: 1fr; } }
+    .chart-card {
+      background: rgba(13, 20, 40, 0.85); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .chart-card.full-span { grid-column: 1 / -1; }
+    .chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .chart-head h3 { margin: 0; font-size: 15px; font-weight: 700; }
+    .chart-head p { margin: 3px 0 0; font-size: 12px; color: var(--text-3); }
+    .chart-box { position: relative; width: 100%; overflow: auto; }
+
+    /* Table */
+    .data-table {
+      width: 100%; border-collapse: collapse; font-size: 12px;
+    }
+    .data-table th {
+      text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border-strong);
+      color: var(--text-3); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;
+      cursor: pointer; user-select: none; white-space: nowrap;
+    }
+    .data-table th:hover { color: var(--accent); }
+    .data-table td {
+      padding: 8px 10px; border-bottom: 1px solid rgba(148,163,184,0.09); vertical-align: top;
+    }
+    .data-table tr:hover td { background: rgba(56,189,248,0.08); }
+    .data-table .num { font-family: var(--font-mono); text-align: right; white-space: nowrap; }
+    .tag-dot {
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle;
+    }
+    .loading-banner {
+      position: absolute; inset: 0; display: grid; place-items: center;
+      background: rgba(5,8,20,0.82); z-index: 25; font-size: 14px; color: var(--text-2);
+    }
+    .loading-banner.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot">CG</div>
+      <div class="brand-text">
+        <h1>Citation Network Atlas — Toàn bộ đồ thị AMiner DBLP V10</h1>
+        <div class="brand-sub" id="headerStats">Đang tải siêu dữ liệu đồ thị…</div>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-view="constellation">1. Bản đồ Mạng (Constellation)</button>
+      <button class="nav-tab" data-view="temporal">2. Thiên hà Thời gian (1936–2018)</button>
+      <button class="nav-tab" data-view="analytics">3. Ma trận &amp; Thống kê Toàn đồ thị</button>
+    </nav>
+
+    <div class="top-actions">
+      <span class="pill-badge" id="reconcileBadge">100% ĐỐI SOÁT</span>
+      <a class="btn" id="downloadPngBtn" href="constellation_full.png" download="constellation_full.png">Tải PNG 3K</a>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- MAP VIEWS (Constellation + Temporal Galaxy) -->
+    <section class="map-shell" id="mapShell">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-inner">
+          <div class="panel-card">
+            <div class="panel-title">
+              <span>Tìm kiếm bài báo lõi (Top Hubs)</span>
+              <span id="hubCountBadge" style="font-family:var(--font-mono);color:var(--accent)"></span>
+            </div>
+            <div class="search-wrap">
+              <input class="search-input" id="searchInput" type="search"
+                     placeholder="Tìm tiêu đề, tác giả, hội nghị, paper_id…" autocomplete="off" />
+              <div class="search-results" id="searchResults"></div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-title"><span>Lớp hiển thị (100% dữ liệu)</span></div>
+            <div class="control-row">
+              <label><input type="checkbox" id="chkEdges" checked /> Cạnh trích dẫn (25.17M)</label>
+            </div>
+            <div class="slider-row">
+              <input type="range" id="rngEdges" min="0" max="100" value="95" />
+              <span class="slider-val" id="valEdges">95%</span>
+            </div>
+            <div class="control-row">
+              <label><input type="checkbox" id="chkNodes" checked /> Nút bài báo (3.08M)</label>
+            </div>
+            <div class="slider-row">
+              <input type="range" id="rngNodes" min="0" max="100" value="95" />
+              <span class="slider-val" id="valNodes">95%</span>
+            </div>
+            <div class="control-row">
+              <label><input type="checkbox" id="chkHubs" checked /> Điểm mốc Top Hubs &amp; liên kết</label>
+            </div>
+            <div class="control-row">
+              <label><input type="checkbox" id="chkLabels" checked /> Nhãn lĩnh vực &amp; vòng hướng dẫn</label>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-title">
+              <span>12 Lĩnh vực nghiên cứu</span>
+              <button class="btn" id="clearDomainBtn" style="padding:2px 7px;font-size:10.5px;display:none">Bỏ lọc</button>
+            </div>
+            <div class="domain-list" id="domainList"></div>
+          </div>
+        </div>
+      </aside>
+
+      <div class="viewport" id="viewport">
+        <canvas id="mapCanvas"></canvas>
+        <div class="loading-banner" id="loadingBanner">Đang nạp ảnh độ phân giải cao 3072×3072 (3.08M nút · 25.17M cạnh)…</div>
+
+        <div class="hud-top-left">
+          <button class="btn" id="toggleSidebarBtn">☰ Điều khiển</button>
+          <div class="hud-chip" id="modeHintChip">Chiều cạnh: citing → cited · Kéo để di chuyển, cuộn để phóng to</div>
+        </div>
+
+        <div class="hud-bottom-left">
+          <div class="hud-note" id="layoutExplainer"></div>
+        </div>
+
+        <div class="zoom-controls">
+          <button class="zoom-btn" id="zoomInBtn" title="Phóng to">+</button>
+          <button class="zoom-btn" id="zoomOutBtn" title="Thu nhỏ">−</button>
+          <button class="zoom-btn" id="zoomResetBtn" title="Đưa về toàn cảnh">⟲</button>
+          <div class="zoom-readout" id="zoomReadout">100%</div>
+        </div>
+      </div>
+
+      <aside class="inspector hidden" id="inspector">
+        <div class="inspector-head">
+          <h2 id="inspectorTitle">Chi tiết</h2>
+          <button class="btn" id="closeInspectorBtn" style="padding:4px 8px">✕</button>
+        </div>
+        <div class="inspector-body" id="inspectorBody"></div>
+      </aside>
+    </section>
+
+    <!-- ANALYTICS & MATRICES VIEW -->
+    <section class="analytics-shell hidden" id="analyticsShell">
+      <div class="kpi-strip" id="kpiStrip"></div>
+
+      <div class="analytics-grid">
+        <div class="chart-card">
+          <div class="chart-head">
+            <div>
+              <h3>Ma trận Trích dẫn Liên lĩnh vực (12 × 12)</h3>
+              <p>Toàn bộ 25,166,994 cạnh có hướng: hàng = lĩnh vực bài trích dẫn (citing), cột = lĩnh vực được trích dẫn (cited).</p>
+            </div>
+          </div>
+          <div class="chart-box" id="domainMatrixBox"></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-head">
+            <div>
+              <h3>Bản đồ Nhiệt Trích dẫn theo Năm (1960–2018)</h3>
+              <p>Trục dọc: năm bài trích dẫn · Trục ngang: năm bài được trích dẫn · Cường độ màu theo log₁₀(số cạnh).</p>
+            </div>
+          </div>
+          <div class="chart-box" id="yearHeatmapBox"></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-head">
+            <div>
+              <h3>Phân phối Bậc Power-Law (Log-Log CCDF — 100% nút)</h3>
+              <p>Xác suất P(degree ≥ k) trên toàn bộ 3,079,007 bài báo cho cả bậc vào (in_degree) và bậc ra (out_degree).</p>
+            </div>
+          </div>
+          <div class="chart-box" id="ccdfBox"></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-head">
+            <div>
+              <h3>Tăng trưởng Xuất bản &amp; Trích dẫn theo Năm (1936–2018)</h3>
+              <p>Số lượng bài báo mỗi năm (cột) và tổng lượt trích dẫn đi ra / đi vào hàng năm (đường).</p>
+            </div>
+          </div>
+          <div class="chart-box" id="timelineBox"></div>
+        </div>
+
+        <div class="chart-card full-span">
+          <div class="chart-head">
+            <div>
+              <h3>Bảng xếp hạng Top 50 Bài báo Ảnh hưởng nhất Toàn đồ thị</h3>
+              <p>Nhấn tiêu đề cột để sắp xếp · Nhấn vào bất kỳ hàng nào để bay thẳng tới vị trí bài báo trên Bản đồ Mạng 3.08M nút.</p>
+            </div>
+          </div>
+          <div class="chart-box" style="max-height:480px">
+            <table class="data-table" id="topPapersTable">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Tiêu đề &amp; Hội nghị</th>
+                  <th>Lĩnh vực</th>
+                  <th data-sort="year" class="num">Năm</th>
+                  <th data-sort="pagerank" class="num">PageRank ▼</th>
+                  <th data-sort="in_degree" class="num">In-Degree (nội bộ)</th>
+                  <th data-sort="out_degree" class="num">Out-Degree</th>
+                  <th data-sort="n_citation_source" class="num">AMiner n_citation</th>
+                </tr>
+              </thead>
+              <tbody id="topPapersBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="tooltip" id="tooltip"></div>
+
+  <script src="atlas_data.js"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    const DATA = window.__FULL_GRAPH_ATLAS_DATA__;
+    if (!DATA) {
+      document.body.innerHTML = '<div style="padding:40px;font-family:sans-serif;color:#fca5a5">Không tìm thấy atlas_data.js. Hãy chạy scripts/graph/full_graph_viz.py trước.</div>';
+      return;
+    }
+
+    const fmtInt = v => (v === null || v === undefined) ? '—' : Number(v).toLocaleString('en-US');
+    const fmtSci = v => (v === null || v === undefined) ? '—' : Number(v).toExponential(3);
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    const DOMAINS = DATA.domains;
+    const DOMAIN_BY_ID = new Map(DOMAINS.map(d => [d.id, d]));
+    const HUBS = DATA.hubs;
+    const BACKBONE = DATA.backbone_edges;
+
+    // Build adjacency lists among top hubs for instant highlight & inspector
+    const hubCiting = Array.from({ length: HUBS.length }, () => []); // hubs that cite this hub (u -> this)
+    const hubCited = Array.from({ length: HUBS.length }, () => []);  // hubs cited by this hub (this -> v)
+    for (const [u, v] of BACKBONE) {
+      hubCited[u].push(v);
+      hubCiting[v].push(u);
+    }
+
+    // Header stats
+    const S = DATA.summary;
+    const P = DATA.provenance;
+    document.getElementById('headerStats').innerHTML =
+      `<strong>${fmtInt(S.node_count)}</strong> bài báo · ` +
+      `<strong>${fmtInt(S.edge_count)}</strong> cạnh · ` +
+      `<strong>${P.input_size_gb} GB</strong> dữ liệu nguồn · ` +
+      `PageRank ${S.pagerank.converged ? 'hội tụ' : 'dừng'} (${S.pagerank.iterations} vòng, L1=${fmtSci(S.pagerank.l1_diff)})`;
+    document.getElementById('hubCountBadge').textContent = `${HUBS.length} hubs`;
+
+    // State
+    let activeView = 'constellation'; // 'constellation' | 'temporal' | 'analytics'
+    let activeDomainFilter = null;
+    let selectedHubIdx = null;
+    let hoveredHubIdx = null;
+    let analyticsRendered = false;
+    let tableSortKey = 'pagerank';
+    let tableSortDir = -1;
+
+    // Camera state in normalized image space: image spans [-1, 1] x [-1, 1] -> pixel [0, size]
+    // World coordinates match normalized layout coordinates [-1, 1] scaled by 0.48 * size around center.
+    let cam = { x: 0, y: 0, scale: 1 };
+    let targetCam = null;
+
+    // Images
+    const imgCache = {};
+    function loadImage(key, src) {
+      return new Promise(resolve => {
+        const im = new Image();
+        im.onload = () => { imgCache[key] = im; resolve(im); };
+        im.onerror = () => resolve(null);
+        im.src = src;
+      });
+    }
+
+    const canvas = document.getElementById('mapCanvas');
+    const ctx = canvas.getContext('2d');
+    const viewport = document.getElementById('viewport');
+    const tooltip = document.getElementById('tooltip');
+
+    const chkEdges = document.getElementById('chkEdges');
+    const chkNodes = document.getElementById('chkNodes');
+    const chkHubs = document.getElementById('chkHubs');
+    const chkLabels = document.getElementById('chkLabels');
+    const rngEdges = document.getElementById('rngEdges');
+    const rngNodes = document.getElementById('rngNodes');
+    const valEdges = document.getElementById('valEdges');
+    const valNodes = document.getElementById('valNodes');
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = viewport.getBoundingClientRect();
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      renderMap();
+    }
+
+    function baseFitPixels() {
+      const rect = viewport.getBoundingClientRect();
+      return Math.min(rect.width, rect.height) * 0.94;
+    }
+
+    // Map normalized graph coordinate (gx, gy in [-1, 1]) to screen pixels
+    function worldToScreen(gx, gy) {
+      const rect = viewport.getBoundingClientRect();
+      const base = baseFitPixels() * cam.scale;
+      // Note: rasterizer places gx in [-1, 1] at px = width*(0.5 + 0.48*gx)
+      const sx = rect.width * 0.5 + (gx * 0.48 - cam.x) * base;
+      const sy = rect.height * 0.5 + (gy * 0.48 - cam.y) * base;
+      return [sx, sy];
+    }
+
+    function screenToNorm(sx, sy) {
+      const rect = viewport.getBoundingClientRect();
+      const base = baseFitPixels() * cam.scale;
+      return [
+        (sx - rect.width * 0.5) / base + cam.x,
+        (sy - rect.height * 0.5) / base + cam.y,
+      ];
+    }
+
+    function hubCoords(hub) {
+      return activeView === 'temporal' ? [hub.tx, hub.ty] : [hub.cx, hub.cy];
+    }
+
+    function renderMap() {
+      if (activeView === 'analytics') return;
+      const rect = viewport.getBoundingClientRect();
+      const W = rect.width;
+      const H = rect.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const base = baseFitPixels() * cam.scale;
+      const imgX = W * 0.5 + (-0.5 - cam.x) * base;
+      const imgY = H * 0.5 + (-0.5 - cam.y) * base;
+
+      const edgesImg = imgCache[activeView === 'temporal' ? 'temporal_edges' : 'constellation_edges'];
+      const nodesImg = imgCache[activeView === 'temporal' ? 'temporal_nodes' : 'constellation_nodes'];
+
+      // Layer 1: All 25.17M directed edges (screen/additive blend)
+      if (chkEdges.checked && edgesImg) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.globalAlpha = Number(rngEdges.value) / 100;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(edgesImg, imgX, imgY, base, base);
+        ctx.restore();
+      }
+
+      // Layer 2: All 3.08M nodes starfield (screen/additive blend)
+      if (chkNodes.checked && nodesImg) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.globalAlpha = Number(rngNodes.value) / 100;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(nodesImg, imgX, imgY, base, base);
+        ctx.restore();
+      }
+
+      // Layer 3: Guide Rings & Domain Labels
+      if (chkLabels.checked) {
+        ctx.save();
+        const [cx0, cy0] = worldToScreen(0, 0);
+        if (activeView === 'constellation') {
+          // Subtle dashed guide separating giant connected network (88.5%) and outer isolated halo (11.5%)
+          ctx.beginPath();
+          ctx.setLineDash([4, 6]);
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+          ctx.lineWidth = 1;
+          ctx.arc(cx0, cy0, 0.892 * 0.48 * base, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.font = '600 11px var(--font-mono)';
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.65)';
+          ctx.textAlign = 'center';
+          ctx.fillText(
+            `Vành đai bài báo cô lập (bậc 0 · ${fmtInt(S.isolated_nodes)} bài · ${S.isolated_pct}%)`,
+            cx0,
+            cy0 - 0.945 * 0.48 * base - 6
+          );
+        } else {
+          // Concentric decade rings for Temporal Galaxy
+          ctx.font = '600 10.5px var(--font-mono)';
+          ctx.textAlign = 'left';
+          for (const ring of DATA.year_rings) {
+            const rPx = ring.radius * 0.48 * base;
+            ctx.beginPath();
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+            ctx.lineWidth = 1;
+            ctx.arc(cx0, cy0, rPx, 0, Math.PI * 2);
+            ctx.stroke();
+            if (rPx > 26) {
+              ctx.fillStyle = 'rgba(203, 213, 225, 0.72)';
+              ctx.fillText(String(ring.year), cx0 + 4, cy0 - rPx + 12);
+            }
+          }
+        }
+
+        // Domain Labels
+        for (const d of DOMAINS) {
+          if (d.id === 11 && d.node_count < 1000) continue;
+          const isDimmed = activeDomainFilter !== null && activeDomainFilter !== d.id;
+          let lx, ly;
+          if (activeView === 'constellation') {
+            [lx, ly] = worldToScreen(d.cx, d.cy);
+          } else {
+            const ang = Math.atan2(d.cy, d.cx);
+            const rLabel = d.id === 11 ? 0.0 : 0.985;
+            [lx, ly] = worldToScreen(Math.cos(ang) * rLabel, Math.sin(ang) * rLabel);
+          }
+          if (lx < -120 || lx > W + 120 || ly < -40 || ly > H + 40) continue;
+
+          ctx.globalAlpha = isDimmed ? 0.22 : 0.92;
+          const text = d.short;
+          ctx.font = '700 12px Inter, system-ui, sans-serif';
+          const tw = ctx.measureText(text).width;
+          ctx.fillStyle = 'rgba(5, 8, 20, 0.76)';
+          ctx.strokeStyle = d.color;
+          ctx.lineWidth = activeDomainFilter === d.id ? 2 : 1;
+          const bw = tw + 18, bh = 22;
+          roundRect(ctx, lx - bw / 2, ly - bh / 2, bw, bh, 11);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#f8fafc';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(text, lx, ly + 0.5);
+        }
+        ctx.restore();
+      }
+
+      // Layer 4: Interactive Top-Hubs Star Overlay & Directed Ego Backbone
+      if (chkHubs.checked) {
+        const focusIdx = selectedHubIdx !== null ? selectedHubIdx : hoveredHubIdx;
+
+        // Draw directed citation curves for focused hub first
+        if (focusIdx !== null) {
+          const h = HUBS[focusIdx];
+          const [hx, hy] = worldToScreen(...hubCoords(h));
+          ctx.save();
+          // Papers citing this hub (u -> h) in amber
+          for (const u of hubCiting[focusIdx]) {
+            const [ux, uy] = worldToScreen(...hubCoords(HUBS[u]));
+            drawCurvedArrow(ctx, ux, uy, hx, hy, 'rgba(251, 191, 36, 0.78)', 1.5);
+          }
+          // Papers cited by this hub (h -> v) in cyan
+          for (const v of hubCited[focusIdx]) {
+            const [vx, vy] = worldToScreen(...hubCoords(HUBS[v]));
+            drawCurvedArrow(ctx, hx, hy, vx, vy, 'rgba(34, 211, 238, 0.85)', 1.7);
+          }
+          ctx.restore();
+        }
+
+        const focusNbrs = new Set();
+        if (focusIdx !== null) {
+          focusNbrs.add(focusIdx);
+          for (const u of hubCiting[focusIdx]) focusNbrs.add(u);
+          for (const v of hubCited[focusIdx]) focusNbrs.add(v);
+        }
+
+        const maxLogDeg = Math.log1p(Math.max(S.max_in_degree, 1));
+        for (let i = 0; i < HUBS.length; i++) {
+          const h = HUBS[i];
+          const [sx, sy] = worldToScreen(...hubCoords(h));
+          if (sx < -20 || sx > W + 20 || sy < -20 || sy > H + 20) continue;
+
+          const dom = DOMAIN_BY_ID.get(h.domain);
+          const inDomain = activeDomainFilter === null || h.domain === activeDomainFilter;
+          const isFocus = i === focusIdx;
+          const isNbr = focusNbrs.has(i);
+          const r = (2.1 + 3.6 * (Math.log1p(h.in_degree) / maxLogDeg)) * Math.min(1.6, Math.pow(cam.scale, 0.25));
+
+          ctx.save();
+          let alpha = inDomain ? 0.78 : 0.10;
+          if (focusIdx !== null && !isNbr) alpha *= 0.25;
+          if (isNbr || isFocus) alpha = 1.0;
+
+          ctx.globalAlpha = alpha;
+          ctx.beginPath();
+          ctx.arc(sx, sy, isFocus ? r + 2.5 : r, 0, Math.PI * 2);
+          ctx.fillStyle = isFocus ? '#ffffff' : (dom ? dom.color : '#cbd5e1');
+          ctx.fill();
+
+          if (isFocus || isNbr || (cam.scale >= 2.6 && inDomain && i < 120)) {
+            ctx.strokeStyle = isFocus ? '#38bdf8' : 'rgba(255,255,255,0.75)';
+            ctx.lineWidth = isFocus ? 2.4 : 1;
+            ctx.stroke();
+          }
+
+          // Label top hubs when zoomed in or selected
+          if (isFocus || (cam.scale >= 3.2 && i < 120 && inDomain) || (cam.scale >= 6.0 && inDomain)) {
+            const lbl = h.title.length > 36 ? h.title.slice(0, 35) + '…' : h.title;
+            ctx.font = isFocus ? '700 12px Inter, system-ui, sans-serif' : '500 10.5px Inter, system-ui, sans-serif';
+            ctx.fillStyle = 'rgba(5, 8, 20, 0.82)';
+            const tw = ctx.measureText(lbl).width;
+            roundRect(ctx, sx + r + 5, sy - 9, tw + 10, 18, 5);
+            ctx.fill();
+            ctx.fillStyle = isFocus ? '#ffffff' : '#e2e8f0';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(lbl, sx + r + 10, sy);
+          }
+          ctx.restore();
+        }
+      }
+
+      document.getElementById('zoomReadout').textContent = `${Math.round(cam.scale * 100)}%`;
+    }
+
+    function roundRect(c, x, y, w, h, r) {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.arcTo(x + w, y, x + w, y + h, r);
+      c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r);
+      c.arcTo(x, y, x + w, y, r);
+      c.closePath();
+    }
+
+    function drawCurvedArrow(c, x1, y1, x2, y2, color, lw) {
+      const dx = x2 - x1, dy = y2 - y1;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 4) return;
+      const mx = (x1 + x2) * 0.5 - dy * 0.14;
+      const my = (y1 + y2) * 0.5 + dx * 0.14;
+      c.beginPath();
+      c.moveTo(x1, y1);
+      c.quadraticCurveTo(mx, my, x2, y2);
+      c.strokeStyle = color;
+      c.lineWidth = lw;
+      c.stroke();
+
+      // Arrowhead near target
+      const ang = Math.atan2(y2 - my, x2 - mx);
+      const ax = x2 - Math.cos(ang) * 7;
+      const ay = y2 - Math.sin(ang) * 7;
+      c.beginPath();
+      c.moveTo(ax, ay);
+      c.lineTo(ax - Math.cos(ang - 0.42) * 7, ay - Math.sin(ang - 0.42) * 7);
+      c.lineTo(ax - Math.cos(ang + 0.42) * 7, ay - Math.sin(ang + 0.42) * 7);
+      c.closePath();
+      c.fillStyle = color;
+      c.fill();
+    }
+
+    // Smooth camera animation
+    function animateCamera() {
+      if (!targetCam) return;
+      const k = 0.18;
+      cam.x += (targetCam.x - cam.x) * k;
+      cam.y += (targetCam.y - cam.y) * k;
+      cam.scale += (targetCam.scale - cam.scale) * k;
+      renderMap();
+      if (
+        Math.abs(targetCam.x - cam.x) < 1e-4 &&
+        Math.abs(targetCam.y - cam.y) < 1e-4 &&
+        Math.abs(targetCam.scale - cam.scale) < 1e-3
+      ) {
+        cam = { ...targetCam };
+        targetCam = null;
+        renderMap();
+      } else {
+        requestAnimationFrame(animateCamera);
+      }
+    }
+
+    function flyToWorld(gx, gy, scale = 4.2) {
+      targetCam = { x: gx * 0.48, y: gy * 0.48, scale };
+      requestAnimationFrame(animateCamera);
+    }
+
+    // Hit test hubs
+    function findNearestHub(sx, sy, maxDist = 14) {
+      if (!chkHubs.checked) return null;
+      let best = null, bestD = maxDist;
+      for (let i = 0; i < HUBS.length; i++) {
+        const h = HUBS[i];
+        if (activeDomainFilter !== null && h.domain !== activeDomainFilter) continue;
+        const [hx, hy] = worldToScreen(...hubCoords(h));
+        const d = Math.hypot(sx - hx, sy - hy);
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      return best;
+    }
+
+    // Pointer Interactions (Pan / Zoom / Hover / Click)
+    let isDragging = false, dragMoved = false, lastPt = [0, 0];
+
+    viewport.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      isDragging = true;
+      dragMoved = false;
+      targetCam = null;
+      lastPt = [e.clientX, e.clientY];
+      viewport.classList.add('dragging');
+    });
+
+    window.addEventListener('pointermove', e => {
+      if (isDragging) {
+        const dx = e.clientX - lastPt[0];
+        const dy = e.clientY - lastPt[1];
+        if (Math.hypot(dx, dy) > 2) dragMoved = true;
+        const base = baseFitPixels() * cam.scale;
+        cam.x -= dx / base;
+        cam.y -= dy / base;
+        lastPt = [e.clientX, e.clientY];
+        renderMap();
+        return;
+      }
+      if (activeView === 'analytics') return;
+      const rect = viewport.getBoundingClientRect();
+      if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+        tooltip.classList.remove('visible');
+        return;
+      }
+      const hit = findNearestHub(e.clientX - rect.left, e.clientY - rect.top);
+      if (hit !== hoveredHubIdx) {
+        hoveredHubIdx = hit;
+        renderMap();
+      }
+      if (hit !== null) {
+        const h = HUBS[hit];
+        const dom = DOMAIN_BY_ID.get(h.domain);
+        tooltip.innerHTML =
+          `<div class="tooltip-title">${esc(h.title || h.paper_id)}</div>` +
+          `<div class="tooltip-meta">` +
+          `<span class="tag-dot" style="background:${dom.color}"></span>${esc(dom.name)} · ${h.year ?? '—'}<br/>` +
+          `PageRank: <b>${fmtSci(h.pagerank)}</b> · In-deg: <b>${fmtInt(h.in_degree)}</b> · Out-deg: ${fmtInt(h.out_degree)}<br/>` +
+          `Nhấn để mở bảng chi tiết &amp; liên kết trích dẫn` +
+          `</div>`;
+        tooltip.style.left = Math.min(window.innerWidth - 360, e.clientX + 16) + 'px';
+        tooltip.style.top = Math.min(window.innerHeight - 130, e.clientY + 14) + 'px';
+        tooltip.classList.add('visible');
+        viewport.style.cursor = 'pointer';
+      } else {
+        tooltip.classList.remove('visible');
+        viewport.style.cursor = isDragging ? 'grabbing' : 'grab';
+      }
+    });
+
+    window.addEventListener('pointerup', e => {
+      if (!isDragging) return;
+      isDragging = false;
+      viewport.classList.remove('dragging');
+      if (!dragMoved && activeView !== 'analytics') {
+        const rect = viewport.getBoundingClientRect();
+        const hit = findNearestHub(e.clientX - rect.left, e.clientY - rect.top, 16);
+        if (hit !== null) {
+          selectHub(hit, false);
+        }
+      }
+    });
+
+    viewport.addEventListener('wheel', e => {
+      e.preventDefault();
+      targetCam = null;
+      const rect = viewport.getBoundingClientRect();
+      const sx = e.clientX - rect.left;
+      const sy = e.clientY - rect.top;
+      const [beforeX, beforeY] = screenToNorm(sx, sy);
+      const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
+      cam.scale = Math.max(0.65, Math.min(20, cam.scale * factor));
+      const base = baseFitPixels() * cam.scale;
+      cam.x = beforeX - (sx - rect.width * 0.5) / base;
+      cam.y = beforeY - (sy - rect.height * 0.5) / base;
+      renderMap();
+    }, { passive: false });
+
+    document.getElementById('zoomInBtn').onclick = () => { targetCam = { ...cam, scale: Math.min(20, cam.scale * 1.45) }; requestAnimationFrame(animateCamera); };
+    document.getElementById('zoomOutBtn').onclick = () => { targetCam = { ...cam, scale: Math.max(0.65, cam.scale / 1.45) }; requestAnimationFrame(animateCamera); };
+    document.getElementById('zoomResetBtn').onclick = () => { targetCam = { x: 0, y: 0, scale: 1 }; requestAnimationFrame(animateCamera); };
+    document.getElementById('toggleSidebarBtn').onclick = () => {
+      document.getElementById('sidebar').classList.toggle('collapsed');
+      setTimeout(resizeCanvas, 220);
+    };
+
+    // Layer controls
+    for (const el of [chkEdges, chkNodes, chkHubs, chkLabels]) el.onchange = renderMap;
+    rngEdges.oninput = () => { valEdges.textContent = rngEdges.value + '%'; renderMap(); };
+    rngNodes.oninput = () => { valNodes.textContent = rngNodes.value + '%'; renderMap(); };
+
+    // Domain Legend
+    const domainListEl = document.getElementById('domainList');
+    const clearDomainBtn = document.getElementById('clearDomainBtn');
+    const orderedDomains = [...DOMAINS].sort((a, b) => a.ring_order - b.ring_order);
+
+    function renderDomainLegend() {
+      domainListEl.innerHTML = orderedDomains.map(d => `
+        <div class="domain-item ${activeDomainFilter === d.id ? 'active' : ''}" data-dom="${d.id}">
+          <span class="swatch" style="background:${d.color};color:${d.color}"></span>
+          <div class="domain-info">
+            <div class="domain-name">${esc(d.name)}</div>
+            <div class="domain-sub">${fmtInt(d.node_count)} bài (${d.pct_nodes}%) · nội cụm ${d.cohesion_pct}%</div>
+          </div>
+        </div>
+      `).join('');
+      clearDomainBtn.style.display = activeDomainFilter === null ? 'none' : 'inline-flex';
+      domainListEl.querySelectorAll('.domain-item').forEach(el => {
+        el.onclick = () => {
+          const id = Number(el.dataset.dom);
+          if (activeDomainFilter === id) {
+            activeDomainFilter = null;
+          } else {
+            activeDomainFilter = id;
+            showDomainInspector(id);
+            const d = DOMAIN_BY_ID.get(id);
+            if (activeView === 'constellation') flyToWorld(d.cx, d.cy, 2.1);
+          }
+          renderDomainLegend();
+          renderMap();
+        };
+      });
+    }
+    clearDomainBtn.onclick = () => {
+      activeDomainFilter = null;
+      renderDomainLegend();
+      renderMap();
+    };
+
+    // Search
+    const searchInput = document.getElementById('searchInput');
+    const searchResultsEl = document.getElementById('searchResults');
+    function updateSearch() {
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) {
+        searchResultsEl.innerHTML = HUBS.slice(0, 6).map(renderSearchRow).join('');
+      } else {
+        const matches = [];
+        for (const h of HUBS) {
+          const hay = `${h.title} ${h.venue} ${h.authors.join(' ')} ${h.paper_id} ${h.year ?? ''}`.toLowerCase();
+          if (hay.includes(q)) {
+            matches.push(h);
+            if (matches.length >= 18) break;
+          }
+        }
+        searchResultsEl.innerHTML = matches.length
+          ? matches.map(renderSearchRow).join('')
+          : '<div style="font-size:11.5px;color:var(--text-3);padding:6px">Không tìm thấy trong danh sách Top Hubs.</div>';
+      }
+      searchResultsEl.querySelectorAll('.search-item').forEach(btn => {
+        btn.onclick = () => selectHub(Number(btn.dataset.idx), true);
+      });
+    }
+    function renderSearchRow(h) {
+      const dom = DOMAIN_BY_ID.get(h.domain);
+      return `<button class="search-item" data-idx="${h.idx}">
+        <div class="search-item-title"><span class="tag-dot" style="background:${dom.color}"></span>${esc(h.title || h.paper_id)}</div>
+        <div class="search-item-meta">${h.year ?? '—'} · PR ${fmtSci(h.pagerank)} · In ${fmtInt(h.in_degree)}</div>
+      </button>`;
+    }
+    searchInput.addEventListener('input', updateSearch);
+
+    // Inspector
+    const inspector = document.getElementById('inspector');
+    const inspectorTitle = document.getElementById('inspectorTitle');
+    const inspectorBody = document.getElementById('inspectorBody');
+    document.getElementById('closeInspectorBtn').onclick = () => {
+      inspector.classList.add('hidden');
+      selectedHubIdx = null;
+      setTimeout(resizeCanvas, 50);
+    };
+
+    function selectHub(idx, fly = true) {
+      selectedHubIdx = idx;
+      const h = HUBS[idx];
+      const dom = DOMAIN_BY_ID.get(h.domain);
+      inspector.classList.remove('hidden');
+      inspectorTitle.textContent = 'Chi tiết Bài báo Lõi';
+
+      const citingList = hubCiting[idx]
+        .slice().sort((a, b) => HUBS[b].pagerank - HUBS[a].pagerank).slice(0, 10);
+      const citedList = hubCited[idx]
+        .slice().sort((a, b) => HUBS[b].pagerank - HUBS[a].pagerank).slice(0, 10);
+
+      inspectorBody.innerHTML = `
+        <div>
+          <span style="display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(255,255,255,0.06);border:1px solid ${dom.color};color:#fff;margin-bottom:8px">
+            <span class="tag-dot" style="background:${dom.color};margin:0"></span>${esc(dom.name)}
+          </span>
+          <div style="font-size:15px;font-weight:700;line-height:1.38;margin-bottom:6px">${esc(h.title || '(Thiếu tiêu đề)')}</div>
+          <div style="font-size:12px;color:var(--text-2);line-height:1.45">
+            ${h.authors.length ? esc(h.authors.join(', ')) + (h.author_count > h.authors.length ? ` (+${h.author_count - h.authors.length})` : '') : 'Thiếu tác giả'}
+          </div>
+          <div style="font-size:11.5px;color:var(--text-3);margin-top:4px">${esc(h.venue || 'Không rõ hội nghị/tạp chí')} · <b>${h.year ?? '—'}</b></div>
+          <div style="font-size:10.5px;font-family:var(--font-mono);color:var(--text-3);margin-top:4px">ID: ${esc(h.paper_id)}</div>
+        </div>
+
+        <div class="kv-grid">
+          <div class="kv-box"><div class="kv-label">PageRank (3.08M nút)</div><div class="kv-val" style="color:var(--accent)">${fmtSci(h.pagerank)}</div></div>
+          <div class="kv-box"><div class="kv-label">In-Degree (nội bộ)</div><div class="kv-val">${fmtInt(h.in_degree)}</div></div>
+          <div class="kv-box"><div class="kv-label">Out-Degree (nội bộ)</div><div class="kv-val">${fmtInt(h.out_degree)}</div></div>
+          <div class="kv-box"><div class="kv-label">AMiner n_citation</div><div class="kv-val">${fmtInt(h.n_citation_source)}</div></div>
+        </div>
+
+        <div>
+          <div class="panel-title" style="color:var(--cited)"><span>Được bài này trích dẫn (đang chọn → ${hubCited[idx].length} hubs)</span></div>
+          <div class="neighbor-list">
+            ${citedList.length ? citedList.map(v => renderNbrBtn(v)).join('') : '<div style="font-size:11.5px;color:var(--text-3)">Không có liên kết trực tiếp trong nhóm Top Hubs.</div>'}
+          </div>
+        </div>
+
+        <div>
+          <div class="panel-title" style="color:var(--citing)"><span>Trích dẫn bài này (${hubCiting[idx].length} hubs → đang chọn)</span></div>
+          <div class="neighbor-list">
+            ${citingList.length ? citingList.map(u => renderNbrBtn(u)).join('') : '<div style="font-size:11.5px;color:var(--text-3)">Không có liên kết trực tiếp trong nhóm Top Hubs.</div>'}
+          </div>
+        </div>
+      `;
+
+      inspectorBody.querySelectorAll('.neighbor-item').forEach(btn => {
+        btn.onclick = () => selectHub(Number(btn.dataset.idx), true);
+      });
+
+      if (fly) {
+        const [gx, gy] = hubCoords(h);
+        flyToWorld(gx, gy, Math.max(cam.scale, 4.5));
+      }
+      setTimeout(resizeCanvas, 30);
+    }
+
+    function renderNbrBtn(idx) {
+      const n = HUBS[idx];
+      const d = DOMAIN_BY_ID.get(n.domain);
+      return `<button class="neighbor-item" data-idx="${idx}">
+        <div style="font-size:12px;font-weight:600;line-height:1.3"><span class="tag-dot" style="background:${d.color}"></span>${esc(n.title || n.paper_id)}</div>
+        <div style="font-size:10.5px;color:var(--text-3);font-family:var(--font-mono);margin-top:2px">${n.year ?? '—'} · In ${fmtInt(n.in_degree)} · PR ${fmtSci(n.pagerank)}</div>
+      </button>`;
+    }
+
+    function showDomainInspector(domId) {
+      const d = DOMAIN_BY_ID.get(domId);
+      inspector.classList.remove('hidden');
+      inspectorTitle.textContent = 'Tổng quan Lĩnh vực';
+      const topDomHubs = HUBS.filter(h => h.domain === domId).slice(0, 10);
+      inspectorBody.innerHTML = `
+        <div>
+          <span style="display:inline-flex;align-items:center;gap:7px;font-size:16px;font-weight:700;color:#fff">
+            <span class="swatch" style="background:${d.color};color:${d.color}"></span>${esc(d.name)}
+          </span>
+        </div>
+        <div class="kv-grid">
+          <div class="kv-box"><div class="kv-label">Tổng bài báo</div><div class="kv-val">${fmtInt(d.node_count)}</div></div>
+          <div class="kv-box"><div class="kv-label">Tỷ trọng đồ thị</div><div class="kv-val">${d.pct_nodes}%</div></div>
+          <div class="kv-box"><div class="kv-label">Cạnh đi ra (citing)</div><div class="kv-val">${fmtInt(d.outgoing_edges)}</div></div>
+          <div class="kv-box"><div class="kv-label">Cạnh nhận vào (cited)</div><div class="kv-val">${fmtInt(d.incoming_edges)}</div></div>
+          <div class="kv-box"><div class="kv-label">Cạnh nội lĩnh vực</div><div class="kv-val">${fmtInt(d.internal_edges)}</div></div>
+          <div class="kv-box"><div class="kv-label">Độ gắn kết nội cụm</div><div class="kv-val" style="color:${d.color}">${d.cohesion_pct}%</div></div>
+        </div>
+        <div>
+          <div class="panel-title"><span>Hội nghị / Tạp chí tiêu biểu</span></div>
+          <div style="display:flex;flex-direction:column;gap:5px">
+            ${d.top_venues.map(v => `<div style="font-size:11.5px;display:flex;justify-content:space-between;gap:8px;padding:5px 8px;background:rgba(255,255,255,0.03);border-radius:7px"><span style="color:var(--text-2)">${esc(v.venue)}</span><span style="font-family:var(--font-mono);color:var(--text-3)">${fmtInt(v.count)}</span></div>`).join('')}
+          </div>
+        </div>
+        <div>
+          <div class="panel-title"><span>Top bài báo ảnh hưởng nhất lĩnh vực</span></div>
+          <div class="neighbor-list">
+            ${topDomHubs.map(h => renderNbrBtn(h.idx)).join('')}
+          </div>
+        </div>
+      `;
+      inspectorBody.querySelectorAll('.neighbor-item').forEach(btn => {
+        btn.onclick = () => selectHub(Number(btn.dataset.idx), true);
+      });
+      setTimeout(resizeCanvas, 30);
+    }
+
+    // View Switching
+    const mapShell = document.getElementById('mapShell');
+    const analyticsShell = document.getElementById('analyticsShell');
+    const downloadPngBtn = document.getElementById('downloadPngBtn');
+    const layoutExplainer = document.getElementById('layoutExplainer');
+
+    function updateExplainer() {
+      if (activeView === 'constellation') {
+        layoutExplainer.innerHTML =
+          `<strong>Bản đồ Cấu trúc Mạng (3,079,007 nút · 25,166,994 cạnh):</strong> ` +
+          `Toàn bộ 11 lĩnh vực CS được sắp xếp theo độ tương đồng trích dẫn phổ (spectral ordering), sau đó thư giãn lực Laplacian trên toàn bộ 25.17M cạnh. ` +
+          `Các dải sáng nối giữa cụm là <strong>cầu trích dẫn liên ngành</strong>; vành ngoài cùng là <strong>${fmtInt(S.isolated_nodes)} bài báo cô lập</strong>.`;
+        downloadPngBtn.href = DATA.images.constellation_full;
+        downloadPngBtn.download = DATA.images.constellation_full;
+      } else if (activeView === 'temporal') {
+        layoutExplainer.innerHTML =
+          `<strong>Thiên hà Thời gian (${S.year_min}–${S.year_max}):</strong> ` +
+          `Góc phương vị giữ cấu trúc lĩnh vực từ đồ thị; bán kính biểu diễn <strong>năm xuất bản</strong> (tâm = các công trình nền tảng thế kỷ 20, vòng ngoài = biên tri thức 2015–${S.year_max}). ` +
+          `25.17M đường cong xoáy hướng từ ngoài vào tâm thể hiện <strong>dòng tri thức kế thừa qua 82 năm</strong>.`;
+        downloadPngBtn.href = DATA.images.temporal_full;
+        downloadPngBtn.download = DATA.images.temporal_full;
+      }
+    }
+
+    document.querySelectorAll('.nav-tab').forEach(tab => {
+      tab.onclick = () => {
+        document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        activeView = tab.dataset.view;
+        if (activeView === 'analytics') {
+          mapShell.classList.add('hidden');
+          analyticsShell.classList.remove('hidden');
+          if (!analyticsRendered) {
+            renderAnalyticsView();
+            analyticsRendered = true;
+          }
+        } else {
+          analyticsShell.classList.add('hidden');
+          mapShell.classList.remove('hidden');
+          updateExplainer();
+          cam = { x: 0, y: 0, scale: 1 };
+          targetCam = null;
+          resizeCanvas();
+        }
+      };
+    });
+
+    // =========================================================================
+    // VIEW 3: FULL-GRAPH ANALYTICS & MATRICES (100% OF 3.08M NODES & 25.17M EDGES)
+    // =========================================================================
+    function renderAnalyticsView() {
+      // KPI Strip
+      document.getElementById('kpiStrip').innerHTML = [
+        ['Tổng số nút (Papers)', fmtInt(S.node_count), `${P.input_size_gb} GB JSONL đã đối soát`],
+        ['Tổng cạnh nội bộ', fmtInt(S.edge_count), `Chiều chuẩn: citing → cited`],
+        ['Nút liên kết (deg > 0)', fmtInt(S.connected_nodes), `${(100 - S.isolated_pct).toFixed(2)}% toàn mạng`],
+        ['Nút cô lập (in=0, out=0)', fmtInt(S.isolated_nodes), `${S.isolated_pct}% toàn mạng`],
+        ['Bậc trung bình & Max In', `${S.avg_degree} / ${fmtInt(S.max_in_degree)}`, `Dangling out=0: ${fmtInt(S.dangling_out_nodes)}`],
+        ['Mật độ & PageRank', fmtSci(S.density), `${S.pagerank.iterations} vòng · L1=${fmtSci(S.pagerank.l1_diff)}`],
+      ].map(([l, v, sub]) => `
+        <div class="kpi-card">
+          <div class="k-label">${l}</div>
+          <div class="k-val">${v}</div>
+          <div class="k-sub">${sub}</div>
+        </div>
+      `).join('');
+
+      renderDomainMatrix();
+      renderYearHeatmap();
+      renderDegreeCCDF();
+      renderYearlyTimeline();
+      renderTopPapersTable();
+    }
+
+    function renderDomainMatrix() {
+      const box = document.getElementById('domainMatrixBox');
+      const order = orderedDomains.map(d => d.id);
+      const M = DATA.domain_matrix;
+      let maxVal = 1;
+      for (const i of order) for (const j of order) if (M[i][j] > maxVal) maxVal = M[i][j];
+
+      const n = order.length;
+      const cell = 28, padL = 132, padT = 104, padR = 16, padB = 18;
+      const W = padL + n * cell + padR;
+      const H = padT + n * cell + padB;
+
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block">`;
+      for (let r = 0; r < n; r++) {
+        const di = DOMAIN_BY_ID.get(order[r]);
+        const y = padT + r * cell;
+        svg += `<text x="${padL - 8}" y="${y + cell * 0.65}" text-anchor="end" fill="#cbd5e1" font-size="11" font-weight="600">${esc(di.short)}</text>`;
+        const x = padL + r * cell;
+        svg += `<text transform="translate(${x + cell * 0.55},${padT - 8}) rotate(-42)" text-anchor="start" fill="#cbd5e1" font-size="11" font-weight="600">${esc(di.short)}</text>`;
+      }
+      for (let r = 0; r < n; r++) {
+        const rowDom = order[r];
+        const rowTotal = Math.max(1, M[rowDom].reduce((a, b) => a + b, 0));
+        for (let c = 0; c < n; c++) {
+          const colDom = order[c];
+          const v = M[rowDom][colDom];
+          const t = v > 0 ? Math.log1p(v) / Math.log1p(maxVal) : 0;
+          const color = heatColor(t);
+          const x = padL + c * cell;
+          const y = padT + r * cell;
+          const pct = (100 * v / rowTotal).toFixed(1);
+          const title = `${DOMAIN_BY_ID.get(rowDom).name} → ${DOMAIN_BY_ID.get(colDom).name}: ${fmtInt(v)} cạnh (${pct}%)`;
+          svg += `<rect x="${x + 1}" y="${y + 1}" width="${cell - 2}" height="${cell - 2}" rx="4" fill="${color}" stroke="${r === c ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.05)'}">
+            <title>${esc(title)}</title>
+          </rect>`;
+          if (t > 0.52) {
+            const shortV = v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? Math.round(v / 1e3) + 'k' : String(v);
+            svg += `<text x="${x + cell / 2}" y="${y + cell * 0.63}" text-anchor="middle" fill="#040814" font-size="8.5" font-weight="700" pointer-events="none">${shortV}</text>`;
+          }
+        }
+      }
+      svg += '</svg>';
+      box.innerHTML = svg;
+    }
+
+    function heatColor(t) {
+      if (t <= 0) return '#0b1224';
+      const stops = [
+        [14, 24, 56], [30, 64, 138], [14, 145, 194], [52, 211, 153], [250, 204, 21], [255, 112, 67]
+      ];
+      const pos = Math.min(stops.length - 1.001, t * (stops.length - 1));
+      const i = Math.floor(pos), f = pos - i;
+      const a = stops[i], b = stops[i + 1];
+      const r = Math.round(a[0] + (b[0] - a[0]) * f);
+      const g = Math.round(a[1] + (b[1] - a[1]) * f);
+      const bl = Math.round(a[2] + (b[2] - a[2]) * f);
+      return `rgb(${r},${g},${bl})`;
+    }
+
+    function renderYearHeatmap() {
+      const box = document.getElementById('yearHeatmapBox');
+      const hm = DATA.year_heatmap;
+      const years = hm.years;
+      const M = hm.matrix;
+      const n = years.length;
+      if (!n) return;
+
+      let maxVal = 1;
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (M[i][j] > maxVal) maxVal = M[i][j];
+
+      const padL = 44, padT = 16, padR = 16, padB = 38;
+      const plotSize = 360;
+      const W = padL + plotSize + padR;
+      const H = padT + plotSize + padB;
+      const c = document.createElement('canvas');
+      c.width = W * 2; c.height = H * 2;
+      c.style.width = W + 'px'; c.style.height = H + 'px'; c.style.maxWidth = '100%';
+      const g = c.getContext('2d');
+      g.scale(2, 2);
+
+      const cell = plotSize / n;
+      for (let r = 0; r < n; r++) {
+        for (let col = 0; col < n; col++) {
+          const v = M[r][col];
+          const t = v > 0 ? Math.log1p(v) / Math.log1p(maxVal) : 0;
+          g.fillStyle = heatColor(t);
+          g.fillRect(padL + col * cell, padT + (n - 1 - r) * cell, Math.ceil(cell), Math.ceil(cell));
+        }
+      }
+      // Diagonal y_citing == y_cited
+      g.strokeStyle = 'rgba(255,255,255,0.35)';
+      g.setLineDash([4, 4]);
+      g.beginPath();
+      g.moveTo(padL, padT + plotSize);
+      g.lineTo(padL + plotSize, padT);
+      g.stroke();
+      g.setLineDash([]);
+
+      g.fillStyle = '#94a3b8';
+      g.font = '10px ui-monospace, monospace';
+      for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 6))) {
+        const yr = years[i];
+        const px = padL + i * cell;
+        const py = padT + (n - 1 - i) * cell;
+        g.textAlign = 'center';
+        g.fillText(String(yr), px + cell * 0.5, padT + plotSize + 15);
+        g.textAlign = 'right';
+        g.fillText(String(yr), padL - 6, py + 4);
+      }
+      g.textAlign = 'center';
+      g.fillStyle = '#cbd5e1';
+      g.fillText('Năm được trích dẫn (cited_year) →', padL + plotSize / 2, H - 6);
+
+      const info = document.createElement('div');
+      info.style.cssText = 'font-family:var(--font-mono);font-size:11.5px;color:var(--text-2);margin-top:6px;min-height:18px';
+      info.textContent = 'Rê chuột vào bản đồ nhiệt để xem số cạnh chính xác giữa hai năm.';
+      c.addEventListener('mousemove', e => {
+        const rect = c.getBoundingClientRect();
+        const scaleX = W / rect.width, scaleY = H / rect.height;
+        const mx = (e.clientX - rect.left) * scaleX - padL;
+        const my = (e.clientY - rect.top) * scaleY - padT;
+        const col = Math.floor(mx / cell);
+        const r = n - 1 - Math.floor(my / cell);
+        if (r >= 0 && r < n && col >= 0 && col < n) {
+          const ySrc = years[r], yDst = years[col], cnt = M[r][col];
+          info.innerHTML = `<b>${ySrc} → ${yDst}</b> (độ trễ ${ySrc - yDst} năm): <span style="color:var(--accent)">${fmtInt(cnt)}</span> cạnh`;
+        }
+      });
+      box.innerHTML = '';
+      box.appendChild(c);
+      box.appendChild(info);
+    }
+
+    function renderDegreeCCDF() {
+      const box = document.getElementById('ccdfBox');
+      const inPts = DATA.degree_ccdf.in_degree.filter(p => p.k >= 1);
+      const outPts = DATA.degree_ccdf.out_degree.filter(p => p.k >= 1);
+      const W = 540, H = 300, padL = 56, padR = 20, padT = 20, padB = 42;
+      const pw = W - padL - padR, ph = H - padT - padB;
+      const maxK = Math.max(10, ...inPts.map(p => p.k), ...outPts.map(p => p.k));
+      const minPct = Math.min(0.0001, ...inPts.map(p => p.pct_ge), ...outPts.map(p => p.pct_ge));
+      const logMinK = 0, logMaxK = Math.log10(maxK);
+      const logMinP = Math.log10(Math.max(minPct, 1e-5)), logMaxP = 2; // 100%
+
+      const sx = k => padL + ((Math.log10(Math.max(1, k)) - logMinK) / Math.max(logMaxK - logMinK, 1)) * pw;
+      const sy = pct => padT + (1 - (Math.log10(Math.max(pct, 1e-5)) - logMinP) / Math.max(logMaxP - logMinP, 1)) * ph;
+
+      const toPath = pts => pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${sx(p.k).toFixed(1)},${sy(p.pct_ge).toFixed(1)}`).join(' ');
+
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">`;
+      // Grid lines
+      for (const dec of [1, 10, 100, 1000, 10000]) {
+        if (dec > maxK * 1.2) continue;
+        const x = sx(dec);
+        svg += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + ph}" stroke="rgba(148,163,184,0.14)"/>`;
+        svg += `<text x="${x}" y="${padT + ph + 16}" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="monospace">${fmtInt(dec)}</text>`;
+      }
+      for (const pct of [100, 10, 1, 0.1, 0.01, 0.001]) {
+        if (Math.log10(pct) < logMinP - 0.1) continue;
+        const y = sy(pct);
+        svg += `<line x1="${padL}" y1="${y}" x2="${padL + pw}" y2="${y}" stroke="rgba(148,163,184,0.14)"/>`;
+        svg += `<text x="${padL - 8}" y="${y + 3}" text-anchor="end" fill="#94a3b8" font-size="10" font-family="monospace">${pct}%</text>`;
+      }
+      svg += `<path d="${toPath(inPts)}" fill="none" stroke="#38bdf8" stroke-width="2.6"/>`;
+      svg += `<path d="${toPath(outPts)}" fill="none" stroke="#fbbf24" stroke-width="2.2" stroke-dasharray="6 3"/>`;
+      for (const p of inPts) {
+        svg += `<circle cx="${sx(p.k)}" cy="${sy(p.pct_ge)}" r="3" fill="#38bdf8"><title>In-degree ≥ ${fmtInt(p.k)}: ${fmtInt(p.count_ge)} bài (${p.pct_ge}%)</title></circle>`;
+      }
+      for (const p of outPts) {
+        svg += `<circle cx="${sx(p.k)}" cy="${sy(p.pct_ge)}" r="2.6" fill="#fbbf24"><title>Out-degree ≥ ${fmtInt(p.k)}: ${fmtInt(p.count_ge)} bài (${p.pct_ge}%)</title></circle>`;
+      }
+      // Legend
+      svg += `<rect x="${padL + pw - 175}" y="${padT + 8}" width="165" height="44" rx="8" fill="rgba(5,8,20,0.78)" stroke="rgba(148,163,184,0.2)"/>`;
+      svg += `<line x1="${padL + pw - 163}" y1="${padT + 22}" x2="${padL + pw - 143}" y2="${padT + 22}" stroke="#38bdf8" stroke-width="2.6"/>`;
+      svg += `<text x="${padL + pw - 137}" y="${padT + 26}" fill="#e2e8f0" font-size="11">In-Degree (được trích dẫn)</text>`;
+      svg += `<line x1="${padL + pw - 163}" y1="${padT + 39}" x2="${padL + pw - 143}" y2="${padT + 39}" stroke="#fbbf24" stroke-width="2.2" stroke-dasharray="5 3"/>`;
+      svg += `<text x="${padL + pw - 137}" y="${padT + 43}" fill="#e2e8f0" font-size="11">Out-Degree (đi trích dẫn)</text>`;
+      svg += `<text x="${padL + pw / 2}" y="${H - 6}" text-anchor="middle" fill="#cbd5e1" font-size="11">Ngưỡng bậc k (thang log₁₀)</text>`;
+      svg += '</svg>';
+      box.innerHTML = svg;
+    }
+
+    function renderYearlyTimeline() {
+      const box = document.getElementById('timelineBox');
+      const rows = DATA.yearly_timeline.filter(r => r.year >= Math.max(1965, S.year_min));
+      if (!rows.length) return;
+      const W = 540, H = 300, padL = 56, padR = 54, padT = 20, padB = 40;
+      const pw = W - padL - padR, ph = H - padT - padB;
+      const maxP = Math.max(1, ...rows.map(r => r.papers));
+      const maxC = Math.max(1, ...rows.map(r => Math.max(r.outgoing_citations, r.incoming_citations)));
+      const bw = pw / rows.length;
+
+      let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">`;
+      for (let i = 0; i <= 4; i++) {
+        const y = padT + ph * (1 - i / 4);
+        svg += `<line x1="${padL}" y1="${y}" x2="${padL + pw}" y2="${y}" stroke="rgba(148,163,184,0.12)"/>`;
+        svg += `<text x="${padL - 6}" y="${y + 3}" text-anchor="end" fill="#94a3b8" font-size="9.5" font-family="monospace">${Math.round(maxP * i / 4 / 1000)}k</text>`;
+        svg += `<text x="${padL + pw + 6}" y="${y + 3}" text-anchor="start" fill="#fbbf24" font-size="9.5" font-family="monospace">${(maxC * i / 4 / 1e6).toFixed(1)}M</text>`;
+      }
+      // Paper bars
+      rows.forEach((r, i) => {
+        const bh = (r.papers / maxP) * ph;
+        const x = padL + i * bw;
+        svg += `<rect x="${x + 0.5}" y="${padT + ph - bh}" width="${Math.max(1.5, bw - 1.2)}" height="${bh}" fill="rgba(99,102,241,0.48)">
+          <title>Năm ${r.year}: ${fmtInt(r.papers)} bài · ${fmtInt(r.outgoing_citations)} trích dẫn đi · ${fmtInt(r.incoming_citations)} trích dẫn nhận</title>
+        </rect>`;
+        if (r.year % 10 === 0 || i === rows.length - 1) {
+          svg += `<text x="${x + bw / 2}" y="${padT + ph + 16}" text-anchor="middle" fill="#94a3b8" font-size="10" font-family="monospace">${r.year}</text>`;
+        }
+      });
+      const outPath = rows.map((r, i) => `${i === 0 ? 'M' : 'L'}${(padL + (i + 0.5) * bw).toFixed(1)},${(padT + ph - (r.outgoing_citations / maxC) * ph).toFixed(1)}`).join(' ');
+      const inPath = rows.map((r, i) => `${i === 0 ? 'M' : 'L'}${(padL + (i + 0.5) * bw).toFixed(1)},${(padT + ph - (r.incoming_citations / maxC) * ph).toFixed(1)}`).join(' ');
+      svg += `<path d="${outPath}" fill="none" stroke="#fbbf24" stroke-width="2.2"/>`;
+      svg += `<path d="${inPath}" fill="none" stroke="#34d399" stroke-width="2.2"/>`;
+      svg += `<text x="${padL + 8}" y="${padT + 14}" fill="#818cf8" font-size="10.5">■ Số bài/năm</text>`;
+      svg += `<text x="${padL + 98}" y="${padT + 14}" fill="#fbbf24" font-size="10.5">— Trích dẫn đi ra</text>`;
+      svg += `<text x="${padL + 206}" y="${padT + 14}" fill="#34d399" font-size="10.5">— Trích dẫn nhận vào</text>`;
+      svg += '</svg>';
+      box.innerHTML = svg;
+    }
+
+    function renderTopPapersTable() {
+      const sorted = [...HUBS].sort((a, b) => {
+        const av = a[tableSortKey] ?? -1, bv = b[tableSortKey] ?? -1;
+        return (av - bv) * tableSortDir;
+      }).slice(0, 50);
+
+      const tbody = document.getElementById('topPapersBody');
+      tbody.innerHTML = sorted.map((h, i) => {
+        const dom = DOMAIN_BY_ID.get(h.domain);
+        return `<tr style="cursor:pointer" data-idx="${h.idx}">
+          <td class="num" style="color:var(--text-3)">${i + 1}</td>
+          <td>
+            <div style="font-weight:600;color:#fff">${esc(h.title || h.paper_id)}</div>
+            <div style="font-size:11px;color:var(--text-3)">${esc(h.venue || '—')}</div>
+          </td>
+          <td style="white-space:nowrap"><span class="tag-dot" style="background:${dom.color}"></span>${esc(dom.short)}</td>
+          <td class="num">${h.year ?? '—'}</td>
+          <td class="num" style="color:var(--accent);font-weight:700">${fmtSci(h.pagerank)}</td>
+          <td class="num">${fmtInt(h.in_degree)}</td>
+          <td class="num">${fmtInt(h.out_degree)}</td>
+          <td class="num">${fmtInt(h.n_citation_source)}</td>
+        </tr>`;
+      }).join('');
+
+      tbody.querySelectorAll('tr').forEach(tr => {
+        tr.onclick = () => {
+          const idx = Number(tr.dataset.idx);
+          document.querySelector('.nav-tab[data-view="constellation"]').click();
+          selectHub(idx, true);
+        };
+      });
+    }
+
+    document.querySelectorAll('#topPapersTable th[data-sort]').forEach(th => {
+      th.onclick = () => {
+        const k = th.dataset.sort;
+        if (tableSortKey === k) tableSortDir *= -1;
+        else { tableSortKey = k; tableSortDir = -1; }
+        renderTopPapersTable();
+      };
+    });
+
+    // Boot
+    renderDomainLegend();
+    updateSearch();
+    updateExplainer();
+    window.addEventListener('resize', resizeCanvas);
+
+    Promise.all([
+      loadImage('constellation_edges', DATA.images.constellation_edges),
+      loadImage('constellation_nodes', DATA.images.constellation_nodes),
+      loadImage('temporal_edges', DATA.images.temporal_edges),
+      loadImage('temporal_nodes', DATA.images.temporal_nodes),
+    ]).then(() => {
+      document.getElementById('loadingBanner').classList.add('hidden');
+      resizeCanvas();
+    });
+  })();
+  </script>
+</body>
+</html>
